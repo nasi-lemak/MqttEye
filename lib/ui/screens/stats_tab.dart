@@ -1,0 +1,413 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+
+import '../../core/formatters.dart';
+import '../../core/payload_codec.dart';
+import '../../services/broker_session.dart';
+import '../theme.dart';
+import '../widgets/common.dart';
+import 'topic_detail_screen.dart';
+
+/// Live traffic statistics, broker info and the connection log.
+class StatsTab extends StatefulWidget {
+  const StatsTab({super.key, required this.session});
+  final BrokerSession session;
+
+  @override
+  State<StatsTab> createState() => _StatsTabState();
+}
+
+class _StatsTabState extends State<StatsTab> {
+  Timer? _ticker;
+
+  BrokerSession get session => widget.session;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    final s = session.stats;
+    final theme = Theme.of(context);
+    final history = s
+        .incomingHistory(60, now)
+        .map((e) => e.toDouble())
+        .toList();
+    final busiest = session.tree.busiestTopics(8);
+    final uptime = s.uptime(now);
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+      children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    StatusDot(state: session.state),
+                    const SizedBox(width: 8),
+                    Text(
+                      stateLabel(session.state),
+                      style: theme.textTheme.titleMedium,
+                    ),
+                    const Spacer(),
+                    if (uptime != null)
+                      Text(
+                        Fmt.duration(uptime),
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                _kv(context, 'Broker', session.profile.uri),
+                _kv(
+                  context,
+                  'Protocol',
+                  'MQTT ${session.profile.version.label}',
+                ),
+                if (session.connectedClientId != null)
+                  _kv(context, 'Client ID', session.connectedClientId!),
+                if (s.latencyMs != null)
+                  _kv(context, 'Ping latency', '${s.latencyMs} ms'),
+                _kv(context, 'Reconnects', '${s.reconnects}'),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        GridView.count(
+          crossAxisCount: 3,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          childAspectRatio: 1.35,
+          children: [
+            _tile(
+              context,
+              'Received',
+              Fmt.compact(s.messagesIn),
+              Icons.south_west,
+              AppTheme.success,
+            ),
+            _tile(
+              context,
+              'Published',
+              Fmt.compact(s.messagesOut),
+              Icons.north_east,
+              AppTheme.outgoing,
+            ),
+            _tile(
+              context,
+              'Topics',
+              Fmt.compact(session.tree.topicCount),
+              Icons.account_tree_outlined,
+              theme.colorScheme.primary,
+            ),
+            _tile(
+              context,
+              'Data in',
+              PayloadCodec.formatBytes(s.bytesIn),
+              Icons.download,
+              AppTheme.success,
+            ),
+            _tile(
+              context,
+              'Data out',
+              PayloadCodec.formatBytes(s.bytesOut),
+              Icons.upload,
+              AppTheme.outgoing,
+            ),
+            _tile(
+              context,
+              'Retained',
+              Fmt.compact(session.tree.retainedCount),
+              Icons.inventory_2_outlined,
+              AppTheme.warning,
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      'Messages / second',
+                      style: theme.textTheme.titleSmall,
+                    ),
+                    const Spacer(),
+                    Text(
+                      s.incomingRate(now).toStringAsFixed(1),
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+                Text(
+                  '${PayloadCodec.formatBytes(s.bytesRate(now).round())}/s · '
+                  'peak ${Fmt.compact(history.fold<double>(0, max).round())} msg/s in last 60 s',
+                  style: theme.textTheme.bodySmall,
+                ),
+                const SizedBox(height: 12),
+                Sparkline(values: history, height: 80),
+              ],
+            ),
+          ),
+        ),
+        if (busiest.isNotEmpty) ...[
+          const SectionHeader(
+            'Busiest topics',
+            padding: EdgeInsets.fromLTRB(4, 20, 4, 8),
+          ),
+          Card(
+            child: Column(
+              children: [
+                for (final n in busiest)
+                  InkWell(
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            TopicDetailScreen(session: session, topic: n.path),
+                      ),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  n.path,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTheme.mono(context, size: 12.5),
+                                ),
+                              ),
+                              Text(
+                                Fmt.compact(n.messageCount),
+                                style: theme.textTheme.labelMedium,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(2),
+                            child: LinearProgressIndicator(
+                              value:
+                                  n.messageCount /
+                                  max(1, busiest.first.messageCount),
+                              minHeight: 4,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+        ..._brokerInfo(context),
+        SectionHeader(
+          'Connection log',
+          padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
+          trailing: TextButton(
+            onPressed: session.clearEvents,
+            child: const Text('Clear'),
+          ),
+        ),
+        Card(
+          child: Column(
+            children: [
+              if (session.events.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(16),
+                  child: Text('No events'),
+                ),
+              for (final e in session.events.toList().reversed.take(100))
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 6,
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        _eventIcon(e.level),
+                        size: 16,
+                        color: _eventColor(e.level, theme),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        Fmt.time(e.time),
+                        style: AppTheme.mono(
+                          context,
+                          size: 11,
+                          color: theme.colorScheme.outline,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          e.message,
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Well known `$SYS` topics published by Mosquitto, EMQX, HiveMQ & co.
+  static const _sysTopics = {
+    r'$SYS/broker/version': 'Version',
+    r'$SYS/broker/uptime': 'Uptime',
+    r'$SYS/broker/clients/connected': 'Clients connected',
+    r'$SYS/broker/clients/total': 'Clients total',
+    r'$SYS/broker/subscriptions/count': 'Subscriptions',
+    r'$SYS/broker/retained messages/count': 'Retained messages',
+    r'$SYS/broker/messages/received': 'Messages received',
+    r'$SYS/broker/messages/sent': 'Messages sent',
+    r'$SYS/broker/load/messages/received/1min': 'Msgs in (1 min)',
+    r'$SYS/broker/load/messages/sent/1min': 'Msgs out (1 min)',
+    r'$SYS/broker/heap/current': 'Heap',
+  };
+
+  List<Widget> _brokerInfo(BuildContext context) {
+    final rows = <Widget>[];
+    _sysTopics.forEach((topic, label) {
+      final v = session.tree.find(topic)?.last?.decoded.text;
+      if (v != null) rows.add(_kv(context, label, v));
+    });
+    if (rows.isEmpty) return const [];
+    return [
+      const SectionHeader(
+        r'Broker ($SYS)',
+        padding: EdgeInsets.fromLTRB(4, 20, 4, 8),
+      ),
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(children: rows),
+        ),
+      ),
+    ];
+  }
+
+  IconData _eventIcon(EventLevel l) => switch (l) {
+    EventLevel.success => Icons.check_circle_outline,
+    EventLevel.warning => Icons.warning_amber_outlined,
+    EventLevel.error => Icons.error_outline,
+    EventLevel.info => Icons.info_outline,
+  };
+
+  Color _eventColor(EventLevel l, ThemeData theme) => switch (l) {
+    EventLevel.success => AppTheme.success,
+    EventLevel.warning => AppTheme.warning,
+    EventLevel.error => AppTheme.danger,
+    EventLevel.info => theme.colorScheme.outline,
+  };
+
+  Widget _kv(BuildContext context, String k, String v) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 120,
+            child: Text(
+              k,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          Expanded(
+            child: SelectableText(
+              v,
+              style: theme.textTheme.bodySmall?.copyWith(
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _tile(
+    BuildContext context,
+    String label,
+    String value,
+    IconData icon,
+    Color color,
+  ) {
+    final theme = Theme.of(context);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Icon(icon, size: 18, color: color),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                value,
+                style: theme.textTheme.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            Text(
+              label,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

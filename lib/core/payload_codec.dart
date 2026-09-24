@@ -1,0 +1,258 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+/// The detected shape of a payload.
+enum PayloadKind { empty, json, text, binary }
+
+/// How a payload should be rendered in the UI.
+enum PayloadFormat {
+  auto('Auto'),
+  text('Text'),
+  json('JSON'),
+  hex('Hex'),
+  base64('Base64');
+
+  const PayloadFormat(this.label);
+  final String label;
+}
+
+/// How a payload typed by the user should be encoded before publishing.
+enum PayloadEncoding {
+  text('Text'),
+  json('JSON'),
+  hex('Hex'),
+  base64('Base64');
+
+  const PayloadEncoding(this.label);
+  final String label;
+}
+
+/// Result of decoding a raw payload.
+class DecodedPayload {
+  DecodedPayload._(this.kind, this.text, this.json);
+
+  final PayloadKind kind;
+
+  /// UTF-8 text, or null for binary payloads.
+  final String? text;
+
+  /// Parsed JSON value when [kind] is [PayloadKind.json].
+  final Object? json;
+
+  bool get isBinary => kind == PayloadKind.binary;
+  bool get isJson => kind == PayloadKind.json;
+  bool get isEmpty => kind == PayloadKind.empty;
+}
+
+class PayloadCodec {
+  PayloadCodec._();
+
+  static const _jsonStartChars = '{["-0123456789tfn';
+
+  static DecodedPayload decode(Uint8List bytes) {
+    if (bytes.isEmpty) return DecodedPayload._(PayloadKind.empty, '', null);
+
+    String text;
+    try {
+      text = utf8.decode(bytes);
+    } on FormatException {
+      return DecodedPayload._(PayloadKind.binary, null, null);
+    }
+    if (_looksBinary(text)) {
+      return DecodedPayload._(PayloadKind.binary, null, null);
+    }
+
+    final trimmed = text.trimLeft();
+    if (trimmed.isNotEmpty && _jsonStartChars.contains(trimmed[0])) {
+      try {
+        final value = jsonDecode(text);
+        return DecodedPayload._(PayloadKind.json, text, value);
+      } on FormatException {
+        // Not JSON, fall through to text.
+      }
+    }
+    return DecodedPayload._(PayloadKind.text, text, null);
+  }
+
+  static bool _looksBinary(String s) {
+    var control = 0;
+    for (final c in s.codeUnits) {
+      if (c == 0) return true;
+      if (c < 0x20 && c != 0x09 && c != 0x0A && c != 0x0D) control++;
+    }
+    return control > 0 && control * 10 > s.length;
+  }
+
+  static const _encoder = JsonEncoder.withIndent('  ');
+
+  static String prettyJson(Object? value) => _encoder.convert(value);
+
+  static String toBase64(Uint8List bytes) => base64Encode(bytes);
+
+  static String toHex(Uint8List bytes, {String separator = ' '}) =>
+      bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join(separator);
+
+  /// Classic hex dump: offset, 16 hex bytes, ASCII column.
+  static String hexDump(Uint8List bytes, {int maxBytes = 64 * 1024}) {
+    final sb = StringBuffer();
+    final len = bytes.length > maxBytes ? maxBytes : bytes.length;
+    for (var off = 0; off < len; off += 16) {
+      sb.write(off.toRadixString(16).padLeft(8, '0'));
+      sb.write('  ');
+      final ascii = StringBuffer();
+      for (var i = 0; i < 16; i++) {
+        final idx = off + i;
+        if (idx < len) {
+          final b = bytes[idx];
+          sb.write(b.toRadixString(16).padLeft(2, '0'));
+          ascii.write(b >= 0x20 && b < 0x7f ? String.fromCharCode(b) : '.');
+        } else {
+          sb.write('  ');
+        }
+        sb.write(i == 7 ? '  ' : ' ');
+      }
+      sb.write(' |');
+      sb.write(ascii);
+      sb.writeln('|');
+    }
+    if (bytes.length > len) {
+      sb.writeln('… ${bytes.length - len} more bytes');
+    }
+    return sb.toString();
+  }
+
+  /// Renders [bytes] in the requested [format]. Falls back gracefully when a
+  /// format does not apply (e.g. JSON for binary data).
+  static String render(
+    Uint8List bytes,
+    PayloadFormat format, {
+    DecodedPayload? decoded,
+  }) {
+    final d = decoded ?? decode(bytes);
+    switch (format) {
+      case PayloadFormat.auto:
+        if (d.isJson) return prettyJson(d.json);
+        if (d.isBinary) return hexDump(bytes);
+        return d.text ?? '';
+      case PayloadFormat.text:
+        return d.text ?? utf8.decode(bytes, allowMalformed: true);
+      case PayloadFormat.json:
+        if (d.isJson) return prettyJson(d.json);
+        return d.text ?? hexDump(bytes);
+      case PayloadFormat.hex:
+        return hexDump(bytes);
+      case PayloadFormat.base64:
+        return toBase64(bytes);
+    }
+  }
+
+  /// Single line preview for lists.
+  static String preview(
+    DecodedPayload d,
+    Uint8List bytes, {
+    int maxLength = 120,
+  }) {
+    String s;
+    switch (d.kind) {
+      case PayloadKind.empty:
+        return '';
+      case PayloadKind.binary:
+        final shown = bytes.length > 24 ? bytes.sublist(0, 24) : bytes;
+        s =
+            '0x${toHex(shown, separator: '')}'
+            '${bytes.length > 24 ? '…' : ''}';
+        return s;
+      case PayloadKind.json:
+      case PayloadKind.text:
+        s = d.text!.replaceAll(RegExp(r'\s+'), ' ').trim();
+    }
+    if (s.length > maxLength) s = '${s.substring(0, maxLength)}…';
+    return s;
+  }
+
+  /// Encodes user input for publishing. Throws [FormatException] with a
+  /// user-facing message when the input is invalid for [encoding].
+  static Uint8List encode(String input, PayloadEncoding encoding) {
+    switch (encoding) {
+      case PayloadEncoding.text:
+        return Uint8List.fromList(utf8.encode(input));
+      case PayloadEncoding.json:
+        if (input.trim().isEmpty) return Uint8List(0);
+        try {
+          jsonDecode(input);
+        } on FormatException catch (e) {
+          throw FormatException('Invalid JSON: ${e.message}');
+        }
+        return Uint8List.fromList(utf8.encode(input));
+      case PayloadEncoding.hex:
+        final clean = input.replaceAll(RegExp(r'(0x)|[\s,:]'), '');
+        if (clean.length.isOdd || !RegExp(r'^[0-9a-fA-F]*$').hasMatch(clean)) {
+          throw const FormatException('Invalid hex string');
+        }
+        final out = Uint8List(clean.length ~/ 2);
+        for (var i = 0; i < out.length; i++) {
+          out[i] = int.parse(clean.substring(i * 2, i * 2 + 2), radix: 16);
+        }
+        return out;
+      case PayloadEncoding.base64:
+        try {
+          return base64Decode(input.replaceAll(RegExp(r'\s'), ''));
+        } on FormatException {
+          throw const FormatException('Invalid Base64 string');
+        }
+    }
+  }
+
+  /// Extracts plottable numeric values from a payload.
+  ///
+  /// A bare number (or boolean) yields a single series under the key `''`.
+  /// JSON objects and arrays are flattened into dotted paths such as
+  /// `sensor.temperature` or `values[0]`.
+  static Map<String, double> numericFields(DecodedPayload d) {
+    final out = <String, double>{};
+    if (d.isJson) {
+      _flattenNumeric(d.json, '', out, 0);
+    } else if (d.kind == PayloadKind.text) {
+      final v = double.tryParse(d.text!.trim());
+      if (v != null && v.isFinite) out[''] = v;
+      final t = d.text!.trim().toLowerCase();
+      if (t == 'on' || t == 'true') out[''] = 1;
+      if (t == 'off' || t == 'false') out[''] = 0;
+    }
+    return out;
+  }
+
+  static void _flattenNumeric(
+    Object? v,
+    String path,
+    Map<String, double> out,
+    int depth,
+  ) {
+    if (depth > 8 || out.length > 64) return;
+    if (v is num) {
+      if (v.isFinite) out[path] = v.toDouble();
+    } else if (v is bool) {
+      out[path] = v ? 1 : 0;
+    } else if (v is String) {
+      final n = double.tryParse(v);
+      if (n != null && n.isFinite) out[path] = n;
+    } else if (v is Map) {
+      v.forEach((k, val) {
+        _flattenNumeric(val, path.isEmpty ? '$k' : '$path.$k', out, depth + 1);
+      });
+    } else if (v is List) {
+      for (var i = 0; i < v.length && i < 32; i++) {
+        _flattenNumeric(v[i], '$path[$i]', out, depth + 1);
+      }
+    }
+  }
+
+  static String formatBytes(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    if (bytes < 1024 * 1024 * 1024) {
+      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+    }
+    return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
+  }
+}

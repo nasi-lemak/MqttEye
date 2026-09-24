@@ -1,0 +1,387 @@
+import 'dart:math';
+
+/// Transport used to reach the broker.
+enum MqttProtocol {
+  tcp('mqtt://', 'TCP', 1883),
+  tls('mqtts://', 'TLS', 8883),
+  ws('ws://', 'WebSocket', 80),
+  wss('wss://', 'Secure WebSocket', 443);
+
+  const MqttProtocol(this.scheme, this.label, this.defaultPort);
+  final String scheme;
+  final String label;
+  final int defaultPort;
+
+  bool get isWebSocket => this == ws || this == wss;
+  bool get isSecure => this == tls || this == wss;
+}
+
+enum MqttVersion {
+  v311('3.1.1'),
+  v5('5.0');
+
+  const MqttVersion(this.label);
+  final String label;
+}
+
+/// MQTT 5 "retain handling" subscription option.
+enum RetainHandling {
+  sendOnSubscribe('Send retained on subscribe'),
+  sendIfNew('Send retained only if new subscription'),
+  doNotSend('Never send retained');
+
+  const RetainHandling(this.label);
+  final String label;
+}
+
+/// A topic filter the client subscribes to.
+class SubscriptionSpec {
+  SubscriptionSpec({
+    required this.filter,
+    this.qos = 0,
+    this.enabled = true,
+    this.noLocal = false,
+    this.retainAsPublished = true,
+    this.retainHandling = RetainHandling.sendOnSubscribe,
+  });
+
+  String filter;
+  int qos;
+  bool enabled;
+
+  // MQTT 5 only.
+  bool noLocal;
+  bool retainAsPublished;
+  RetainHandling retainHandling;
+
+  SubscriptionSpec copy() => SubscriptionSpec.fromJson(toJson());
+
+  Map<String, dynamic> toJson() => {
+    'filter': filter,
+    'qos': qos,
+    'enabled': enabled,
+    'noLocal': noLocal,
+    'retainAsPublished': retainAsPublished,
+    'retainHandling': retainHandling.index,
+  };
+
+  factory SubscriptionSpec.fromJson(Map<String, dynamic> j) => SubscriptionSpec(
+    filter: j['filter'] as String,
+    qos: (j['qos'] as num?)?.toInt() ?? 0,
+    enabled: j['enabled'] as bool? ?? true,
+    noLocal: j['noLocal'] as bool? ?? false,
+    retainAsPublished: j['retainAsPublished'] as bool? ?? true,
+    retainHandling:
+        RetainHandling.values[((j['retainHandling'] as num?)?.toInt() ?? 0)
+            .clamp(0, RetainHandling.values.length - 1)],
+  );
+}
+
+/// Last will & testament configuration.
+class LastWill {
+  LastWill({
+    this.enabled = false,
+    this.topic = '',
+    this.payload = '',
+    this.qos = 0,
+    this.retain = false,
+  });
+
+  bool enabled;
+  String topic;
+  String payload;
+  int qos;
+  bool retain;
+
+  Map<String, dynamic> toJson() => {
+    'enabled': enabled,
+    'topic': topic,
+    'payload': payload,
+    'qos': qos,
+    'retain': retain,
+  };
+
+  factory LastWill.fromJson(Map<String, dynamic>? j) => j == null
+      ? LastWill()
+      : LastWill(
+          enabled: j['enabled'] as bool? ?? false,
+          topic: j['topic'] as String? ?? '',
+          payload: j['payload'] as String? ?? '',
+          qos: (j['qos'] as num?)?.toInt() ?? 0,
+          retain: j['retain'] as bool? ?? false,
+        );
+}
+
+/// A saved message that can be re-published with one tap.
+class PublishTemplate {
+  PublishTemplate({
+    required this.name,
+    required this.topic,
+    this.payload = '',
+    this.encoding = 0,
+    this.qos = 0,
+    this.retain = false,
+    this.contentType,
+    this.responseTopic,
+    Map<String, String>? userProperties,
+  }) : userProperties = userProperties ?? {};
+
+  String name;
+  String topic;
+  String payload;
+
+  /// Index into `PayloadEncoding.values`.
+  int encoding;
+  int qos;
+  bool retain;
+  String? contentType;
+  String? responseTopic;
+  Map<String, String> userProperties;
+
+  Map<String, dynamic> toJson() => {
+    'name': name,
+    'topic': topic,
+    'payload': payload,
+    'encoding': encoding,
+    'qos': qos,
+    'retain': retain,
+    if (contentType != null) 'contentType': contentType,
+    if (responseTopic != null) 'responseTopic': responseTopic,
+    if (userProperties.isNotEmpty) 'userProperties': userProperties,
+  };
+
+  factory PublishTemplate.fromJson(Map<String, dynamic> j) => PublishTemplate(
+    name: j['name'] as String? ?? '',
+    topic: j['topic'] as String? ?? '',
+    payload: j['payload'] as String? ?? '',
+    encoding: (j['encoding'] as num?)?.toInt() ?? 0,
+    qos: (j['qos'] as num?)?.toInt() ?? 0,
+    retain: j['retain'] as bool? ?? false,
+    contentType: j['contentType'] as String?,
+    responseTopic: j['responseTopic'] as String?,
+    userProperties: (j['userProperties'] as Map?)?.map(
+      (k, v) => MapEntry('$k', '$v'),
+    ),
+  );
+}
+
+/// Everything needed to connect to a broker. Secrets (password, private key)
+/// are kept in secure storage and merged in by the profile store.
+class ConnectionProfile {
+  ConnectionProfile({
+    String? id,
+    this.name = 'New connection',
+    this.host = '',
+    this.port = 1883,
+    this.protocol = MqttProtocol.tcp,
+    this.wsPath = '/mqtt',
+    this.version = MqttVersion.v311,
+    String? clientId,
+    this.appendRandomSuffix = false,
+    this.username = '',
+    this.password = '',
+    this.keepAlive = 60,
+    this.cleanSession = true,
+    this.sessionExpiry = 0,
+    this.autoReconnect = true,
+    this.connectTimeout = 10,
+    this.allowUntrusted = false,
+    this.caCertPem = '',
+    this.clientCertPem = '',
+    this.clientKeyPem = '',
+    this.clientKeyPassword = '',
+    LastWill? will,
+    List<SubscriptionSpec>? subscriptions,
+    List<String>? pinnedTopics,
+    List<PublishTemplate>? templates,
+    this.color = 0xFF3F7CF4,
+    this.lastConnected,
+  }) : id = id ?? _newId(),
+       clientId = clientId ?? generateClientId(),
+       will = will ?? LastWill(),
+       subscriptions = subscriptions ?? [SubscriptionSpec(filter: '#')],
+       pinnedTopics = pinnedTopics ?? [],
+       templates = templates ?? [];
+
+  final String id;
+  String name;
+  String host;
+  int port;
+  MqttProtocol protocol;
+  String wsPath;
+  MqttVersion version;
+  String clientId;
+  bool appendRandomSuffix;
+  String username;
+  String password;
+  int keepAlive;
+  bool cleanSession;
+  int sessionExpiry;
+  bool autoReconnect;
+  int connectTimeout;
+  bool allowUntrusted;
+  String caCertPem;
+  String clientCertPem;
+  String clientKeyPem;
+  String clientKeyPassword;
+  LastWill will;
+  List<SubscriptionSpec> subscriptions;
+  List<String> pinnedTopics;
+  List<PublishTemplate> templates;
+  int color;
+  DateTime? lastConnected;
+
+  static final _rand = Random.secure();
+
+  static String _newId() =>
+      '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}'
+      '${_rand.nextInt(1 << 30).toRadixString(36)}';
+
+  static String generateClientId() {
+    const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+    return 'mqtteye-${List.generate(8, (_) => chars[_rand.nextInt(chars.length)]).join()}';
+  }
+
+  /// The client id actually sent to the broker.
+  String effectiveClientId() {
+    if (!appendRandomSuffix) return clientId;
+    return '$clientId-${_rand.nextInt(0xFFFFFF).toRadixString(16)}';
+  }
+
+  /// Human readable broker address, e.g. `mqtts://broker.example:8883`.
+  String get uri {
+    final path = protocol.isWebSocket
+        ? (wsPath.startsWith('/') ? wsPath : '/$wsPath')
+        : '';
+    return '${protocol.scheme}$host:$port$path';
+  }
+
+  bool get hasTlsMaterial =>
+      caCertPem.trim().isNotEmpty ||
+      clientCertPem.trim().isNotEmpty ||
+      clientKeyPem.trim().isNotEmpty;
+
+  ConnectionProfile copy({bool newIdentity = false}) {
+    final p = ConnectionProfile.fromJson(toJson(includeSecrets: true));
+    if (!newIdentity) return p;
+    return ConnectionProfile.fromJson({
+      ...p.toJson(includeSecrets: true),
+      'id': _newId(),
+      'name': '${p.name} (copy)',
+      'lastConnected': null,
+    });
+  }
+
+  Map<String, dynamic> toJson({bool includeSecrets = false}) => {
+    'id': id,
+    'name': name,
+    'host': host,
+    'port': port,
+    'protocol': protocol.name,
+    'wsPath': wsPath,
+    'version': version.name,
+    'clientId': clientId,
+    'appendRandomSuffix': appendRandomSuffix,
+    'username': username,
+    'keepAlive': keepAlive,
+    'cleanSession': cleanSession,
+    'sessionExpiry': sessionExpiry,
+    'autoReconnect': autoReconnect,
+    'connectTimeout': connectTimeout,
+    'allowUntrusted': allowUntrusted,
+    'caCertPem': caCertPem,
+    'clientCertPem': clientCertPem,
+    'will': will.toJson(),
+    'subscriptions': subscriptions.map((s) => s.toJson()).toList(),
+    'pinnedTopics': pinnedTopics,
+    'templates': templates.map((t) => t.toJson()).toList(),
+    'color': color,
+    'lastConnected': lastConnected?.toIso8601String(),
+    if (includeSecrets) ...secretsJson(),
+  };
+
+  Map<String, String> secretsJson() => {
+    'password': password,
+    'clientKeyPem': clientKeyPem,
+    'clientKeyPassword': clientKeyPassword,
+  };
+
+  void applySecrets(Map<String, dynamic> j) {
+    password = j['password'] as String? ?? '';
+    clientKeyPem = j['clientKeyPem'] as String? ?? '';
+    clientKeyPassword = j['clientKeyPassword'] as String? ?? '';
+  }
+
+  factory ConnectionProfile.fromJson(Map<String, dynamic> j) {
+    T enumByName<T extends Enum>(List<T> values, Object? name, T fallback) =>
+        values.firstWhere((v) => v.name == name, orElse: () => fallback);
+
+    final p = ConnectionProfile(
+      id: j['id'] as String?,
+      name: j['name'] as String? ?? 'Connection',
+      host: j['host'] as String? ?? '',
+      port: (j['port'] as num?)?.toInt() ?? 1883,
+      protocol: enumByName(
+        MqttProtocol.values,
+        j['protocol'],
+        MqttProtocol.tcp,
+      ),
+      wsPath: j['wsPath'] as String? ?? '/mqtt',
+      version: enumByName(MqttVersion.values, j['version'], MqttVersion.v311),
+      clientId: j['clientId'] as String?,
+      appendRandomSuffix: j['appendRandomSuffix'] as bool? ?? false,
+      username: j['username'] as String? ?? '',
+      keepAlive: (j['keepAlive'] as num?)?.toInt() ?? 60,
+      cleanSession: j['cleanSession'] as bool? ?? true,
+      sessionExpiry: (j['sessionExpiry'] as num?)?.toInt() ?? 0,
+      autoReconnect: j['autoReconnect'] as bool? ?? true,
+      connectTimeout: (j['connectTimeout'] as num?)?.toInt() ?? 10,
+      allowUntrusted: j['allowUntrusted'] as bool? ?? false,
+      caCertPem: j['caCertPem'] as String? ?? '',
+      clientCertPem: j['clientCertPem'] as String? ?? '',
+      will: LastWill.fromJson(j['will'] as Map<String, dynamic>?),
+      subscriptions: (j['subscriptions'] as List?)
+          ?.map((e) => SubscriptionSpec.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      pinnedTopics: (j['pinnedTopics'] as List?)?.cast<String>().toList(),
+      templates: (j['templates'] as List?)
+          ?.map((e) => PublishTemplate.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      color: (j['color'] as num?)?.toInt() ?? 0xFF3F7CF4,
+      lastConnected: j['lastConnected'] == null
+          ? null
+          : DateTime.tryParse(j['lastConnected'] as String),
+    );
+    p.applySecrets(j);
+    return p;
+  }
+
+  /// Well known public brokers for quick testing.
+  static List<ConnectionProfile> publicBrokers() => [
+    ConnectionProfile(
+      name: 'HiveMQ public broker',
+      host: 'broker.hivemq.com',
+      port: 1883,
+      color: 0xFFF5A623,
+      subscriptions: [SubscriptionSpec(filter: 'mqtteye/#')],
+    ),
+    ConnectionProfile(
+      name: 'Eclipse Mosquitto test',
+      host: 'test.mosquitto.org',
+      port: 1883,
+      color: 0xFF2BB673,
+      subscriptions: [
+        SubscriptionSpec(filter: r'$SYS/#'),
+        SubscriptionSpec(filter: 'mqtteye/#'),
+      ],
+    ),
+    ConnectionProfile(
+      name: 'EMQX public broker',
+      host: 'broker.emqx.io',
+      port: 1883,
+      version: MqttVersion.v5,
+      color: 0xFF7B61FF,
+      subscriptions: [SubscriptionSpec(filter: 'mqtteye/#')],
+    ),
+  ];
+}

@@ -1,0 +1,524 @@
+import 'dart:async';
+import 'dart:collection';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+
+import '../core/session_stats.dart';
+import '../core/topic_matcher.dart';
+import '../core/topic_tree.dart';
+import '../models/connection_profile.dart';
+import '../models/mqtt_message.dart';
+import 'mqtt_transport.dart';
+
+enum SessionState { disconnected, connecting, connected, reconnecting }
+
+enum SubscriptionStatus { inactive, pending, active, failed }
+
+enum EventLevel { info, success, warning, error }
+
+/// An entry in the session's connection log.
+class SessionEvent {
+  SessionEvent(this.level, this.message) : time = DateTime.now();
+  final DateTime time;
+  final EventLevel level;
+  final String message;
+}
+
+typedef TransportFactory = MqttTransport Function(ConnectionProfile profile);
+
+/// A live (or idle) connection to one broker, holding everything the UI
+/// shows: the topic tree, message stream, subscriptions and statistics.
+class BrokerSession extends ChangeNotifier {
+  BrokerSession({
+    required this._profile,
+    int historyPerTopic = 200,
+    this._streamLimit = 5000,
+    this.onProfileChanged,
+    TransportFactory? transportFactory,
+  }) : tree = TopicTree(maxHistoryPerTopic: historyPerTopic),
+       _transportFactory = transportFactory ?? MqttTransport.forProfile;
+
+  ConnectionProfile _profile;
+  ConnectionProfile get profile => _profile;
+
+  /// Replaces the profile (after it was edited). Takes effect on the next
+  /// connect for connection parameters.
+  set profile(ConnectionProfile p) {
+    _profile = p;
+    notifyListeners();
+  }
+
+  /// Called whenever this session mutates its profile (subscriptions, pins,
+  /// templates) so the change can be persisted.
+  final void Function(ConnectionProfile profile)? onProfileChanged;
+  final TransportFactory _transportFactory;
+
+  final TopicTree tree;
+  final SessionStats stats = SessionStats();
+  final ListQueue<MqttMessageRecord> _stream = ListQueue();
+  final ListQueue<SessionEvent> _events = ListQueue();
+  final Map<String, SubscriptionStatus> _subStatus = {};
+  final ListQueue<MqttMessageRecord> _published = ListQueue();
+
+  int _streamLimit;
+  int get streamLimit => _streamLimit;
+  set streamLimit(int v) {
+    _streamLimit = v;
+    _trimStream();
+  }
+
+  MqttTransport? _transport;
+  StreamSubscription<IncomingMessage>? _messageSub;
+  SessionState _state = SessionState.disconnected;
+  String? _error;
+  String? _connectedClientId;
+  int _seq = 0;
+  int _connectGeneration = 0;
+
+  Timer? _notifyTimer;
+  Timer? _reconnectTimer;
+  int _reconnectAttempt = 0;
+  DateTime? _nextReconnectAt;
+  bool _disposed = false;
+
+  SessionState get state => _state;
+  bool get isConnected => _state == SessionState.connected;
+  bool get isBusy =>
+      _state == SessionState.connecting || _state == SessionState.reconnecting;
+  String? get error => _error;
+  String? get connectedClientId => _connectedClientId;
+  DateTime? get nextReconnectAt => _nextReconnectAt;
+
+  /// Live message stream, oldest first.
+  Iterable<MqttMessageRecord> get stream => _stream;
+  int get streamLength => _stream.length;
+
+  /// Connection log, oldest first.
+  Iterable<SessionEvent> get events => _events;
+
+  /// Recently published messages, newest first.
+  Iterable<MqttMessageRecord> get published => _published;
+
+  SubscriptionStatus subscriptionStatus(String filter) =>
+      _subStatus[filter] ?? SubscriptionStatus.inactive;
+
+  // ---------------------------------------------------------------------------
+  // Connection lifecycle
+  // ---------------------------------------------------------------------------
+
+  Future<void> connect() async {
+    if (_state == SessionState.connecting || _state == SessionState.connected) {
+      return;
+    }
+    _cancelReconnect();
+    await _open(isReconnect: false);
+  }
+
+  /// Skips the reconnect back-off and tries immediately.
+  Future<void> reconnectNow() async {
+    if (_state != SessionState.reconnecting) return;
+    _cancelReconnect();
+    await _open(isReconnect: true);
+  }
+
+  Future<void> _open({required bool isReconnect}) async {
+    final generation = ++_connectGeneration;
+    _state = isReconnect ? SessionState.reconnecting : SessionState.connecting;
+    _error = null;
+    _nextReconnectAt = null;
+    _closeTransport();
+    notifyListeners();
+
+    final p = _profile;
+    final clientId = p.effectiveClientId();
+    _log(
+      EventLevel.info,
+      '${isReconnect ? 'Reconnecting' : 'Connecting'} to ${p.uri} as "$clientId" (MQTT ${p.version.label})',
+    );
+
+    final t = _transportFactory(p);
+    _transport = t;
+    t.onConnectionLost = (reason) => _onLost(t, reason);
+    t.onSubscribeResult = _onSubscribeResult;
+    t.onPingLatency = (ms) {
+      stats.latencyMs = ms;
+      _markDirty();
+    };
+    _messageSub = t.messages.listen(_onMessage);
+
+    try {
+      await t.connect(clientId);
+    } catch (e) {
+      if (generation != _connectGeneration || _disposed) return;
+      _closeTransport();
+      final msg = MqttTransport.describeError(e);
+      _error = msg;
+      _log(EventLevel.error, msg);
+      if (isReconnect && p.autoReconnect) {
+        _scheduleReconnect();
+      } else {
+        _state = SessionState.disconnected;
+      }
+      notifyListeners();
+      return;
+    }
+    if (generation != _connectGeneration || _disposed) {
+      t.dispose();
+      return;
+    }
+
+    _state = SessionState.connected;
+    _connectedClientId = clientId;
+    _reconnectAttempt = 0;
+    stats.connectedAt = DateTime.now();
+    if (isReconnect) stats.reconnects++;
+    _log(EventLevel.success, 'Connected');
+    p.lastConnected = DateTime.now();
+    onProfileChanged?.call(p);
+
+    _subStatus.clear();
+    for (final s in p.subscriptions.where((s) => s.enabled)) {
+      _subscribe(s);
+    }
+    notifyListeners();
+  }
+
+  void _onLost(MqttTransport t, String reason) {
+    if (!identical(t, _transport) || _disposed) return;
+    _log(EventLevel.warning, reason);
+    _closeTransport();
+    stats.connectedAt = null;
+    stats.latencyMs = null;
+    _markSubscriptionsInactive();
+    if (_profile.autoReconnect) {
+      _scheduleReconnect();
+    } else {
+      _state = SessionState.disconnected;
+      _error = reason;
+    }
+    notifyListeners();
+  }
+
+  void _scheduleReconnect() {
+    _state = SessionState.reconnecting;
+    final delay = min(30, pow(2, _reconnectAttempt).toInt());
+    _reconnectAttempt++;
+    _nextReconnectAt = DateTime.now().add(Duration(seconds: delay));
+    _log(EventLevel.info, 'Reconnecting in ${delay}s');
+    _reconnectTimer?.cancel();
+    _reconnectTimer = Timer(Duration(seconds: delay), () {
+      _reconnectTimer = null;
+      if (_state == SessionState.reconnecting && !_disposed) {
+        _open(isReconnect: true);
+      }
+    });
+  }
+
+  void _cancelReconnect() {
+    _reconnectTimer?.cancel();
+    _reconnectTimer = null;
+    _nextReconnectAt = null;
+  }
+
+  Future<void> disconnect() async {
+    _connectGeneration++;
+    _cancelReconnect();
+    _reconnectAttempt = 0;
+    final wasActive = _state != SessionState.disconnected;
+    _closeTransport();
+    _state = SessionState.disconnected;
+    _error = null;
+    stats.connectedAt = null;
+    stats.latencyMs = null;
+    _markSubscriptionsInactive();
+    if (wasActive) _log(EventLevel.info, 'Disconnected');
+    notifyListeners();
+  }
+
+  void _closeTransport() {
+    _messageSub?.cancel();
+    _messageSub = null;
+    final t = _transport;
+    _transport = null;
+    if (t != null) {
+      t.onConnectionLost = null;
+      t.dispose();
+    }
+  }
+
+  void _markSubscriptionsInactive() {
+    for (final k in _subStatus.keys.toList()) {
+      _subStatus[k] = SubscriptionStatus.inactive;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Messages
+  // ---------------------------------------------------------------------------
+
+  void _onMessage(IncomingMessage m) {
+    final now = DateTime.now();
+    final rec = MqttMessageRecord(
+      id: ++_seq,
+      topic: m.topic,
+      payload: m.payload,
+      qos: m.qos,
+      retain: m.retain,
+      duplicate: m.duplicate,
+      timestamp: now,
+      userProperties: m.userProperties,
+      contentType: m.contentType,
+      responseTopic: m.responseTopic,
+      correlationData: m.correlationData,
+      messageExpiryInterval: m.messageExpiryInterval,
+      payloadFormatUtf8: m.payloadFormatUtf8,
+    );
+    ingest(rec);
+  }
+
+  /// Adds a received message to the tree, stream and statistics.
+  @visibleForTesting
+  void ingest(MqttMessageRecord rec) {
+    stats.recordIncoming(rec.size, rec.timestamp);
+    tree.add(rec);
+    _stream.addLast(rec);
+    _trimStream();
+    _markDirty();
+  }
+
+  void _trimStream() {
+    while (_stream.length > _streamLimit) {
+      _stream.removeFirst();
+    }
+  }
+
+  /// Publishes a message. Throws on invalid topic or when not connected.
+  void publish(PublishRequest r) {
+    final t = _transport;
+    if (t == null || !isConnected) throw StateError('Not connected');
+    final err = TopicMatcher.validateTopic(r.topic);
+    if (err != null) throw ArgumentError(err);
+    t.publish(r);
+    final now = DateTime.now();
+    final rec = MqttMessageRecord(
+      id: ++_seq,
+      topic: r.topic,
+      payload: r.payload,
+      qos: r.qos,
+      retain: r.retain,
+      timestamp: now,
+      outgoing: true,
+      userProperties: r.userProperties,
+      contentType: r.contentType,
+      responseTopic: r.responseTopic,
+      correlationData: r.correlationData,
+      messageExpiryInterval: r.messageExpiryInterval,
+    );
+    stats.recordOutgoing(rec.size, now);
+    _stream.addLast(rec);
+    _trimStream();
+    _published.addFirst(rec);
+    while (_published.length > 100) {
+      _published.removeLast();
+    }
+    _markDirty();
+  }
+
+  /// Clears the retained message on [topic] by publishing an empty retained
+  /// message, then removes it from the local tree.
+  void deleteRetained(String topic) {
+    publish(PublishRequest(topic: topic, payload: Uint8List(0), retain: true));
+    tree.remove(topic);
+    _log(EventLevel.info, 'Cleared retained message on $topic');
+    _markDirty();
+  }
+
+  /// Clears every retained message below (and including) [node]. Returns
+  /// the number of topics cleared.
+  int deleteRetainedSubtree(TopicNode node) {
+    final topics = node
+        .descendants()
+        .where((n) => n.last?.retain ?? false)
+        .map((n) => n.path)
+        .toList();
+    for (final t in topics) {
+      publish(PublishRequest(topic: t, payload: Uint8List(0), retain: true));
+      tree.remove(t);
+    }
+    if (topics.isNotEmpty) {
+      _log(
+        EventLevel.info,
+        'Cleared ${topics.length} retained message(s) under ${node.path}',
+      );
+    }
+    _markDirty();
+    return topics.length;
+  }
+
+  /// Removes all received data (tree, stream, stats) but stays connected.
+  void clearData() {
+    tree.clear();
+    _stream.clear();
+    stats.reset();
+    notifyListeners();
+  }
+
+  void clearStream() {
+    _stream.clear();
+    notifyListeners();
+  }
+
+  void clearEvents() {
+    _events.clear();
+    notifyListeners();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Subscriptions
+  // ---------------------------------------------------------------------------
+
+  void _subscribe(SubscriptionSpec s) {
+    final t = _transport;
+    if (t == null) return;
+    _subStatus[s.filter] = SubscriptionStatus.pending;
+    try {
+      t.subscribe(s);
+      _log(EventLevel.info, 'Subscribing to ${s.filter} (QoS ${s.qos})');
+    } catch (e) {
+      _subStatus[s.filter] = SubscriptionStatus.failed;
+      _log(
+        EventLevel.error,
+        'Subscribe to ${s.filter} failed: ${MqttTransport.describeError(e)}',
+      );
+    }
+  }
+
+  void _onSubscribeResult(String filter, bool ok) {
+    _subStatus[filter] = ok
+        ? SubscriptionStatus.active
+        : SubscriptionStatus.failed;
+    _log(
+      ok ? EventLevel.success : EventLevel.error,
+      ok ? 'Subscribed to $filter' : 'Broker rejected subscription $filter',
+    );
+    _markDirty();
+  }
+
+  /// Adds (or replaces) a subscription and subscribes immediately when
+  /// connected.
+  void addSubscription(SubscriptionSpec spec) {
+    final existing = _profile.subscriptions.indexWhere(
+      (s) => s.filter == spec.filter,
+    );
+    if (existing >= 0) {
+      _profile.subscriptions[existing] = spec;
+    } else {
+      _profile.subscriptions.add(spec);
+    }
+    onProfileChanged?.call(_profile);
+    if (isConnected && spec.enabled) _subscribe(spec);
+    notifyListeners();
+  }
+
+  void removeSubscription(String filter) {
+    _profile.subscriptions.removeWhere((s) => s.filter == filter);
+    onProfileChanged?.call(_profile);
+    _unsubscribe(filter);
+    _subStatus.remove(filter);
+    notifyListeners();
+  }
+
+  void setSubscriptionEnabled(String filter, bool enabled) {
+    final s = _profile.subscriptions.where((s) => s.filter == filter);
+    if (s.isEmpty) return;
+    s.first.enabled = enabled;
+    onProfileChanged?.call(_profile);
+    if (isConnected) {
+      if (enabled) {
+        _subscribe(s.first);
+      } else {
+        _unsubscribe(filter);
+        _subStatus[filter] = SubscriptionStatus.inactive;
+      }
+    }
+    notifyListeners();
+  }
+
+  void _unsubscribe(String filter) {
+    if (!isConnected) return;
+    try {
+      _transport?.unsubscribe(filter);
+      _log(EventLevel.info, 'Unsubscribed from $filter');
+    } catch (e) {
+      _log(
+        EventLevel.warning,
+        'Unsubscribe from $filter failed: ${MqttTransport.describeError(e)}',
+      );
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Pins & templates
+  // ---------------------------------------------------------------------------
+
+  bool isPinned(String topic) => _profile.pinnedTopics.contains(topic);
+
+  void togglePin(String topic) {
+    if (!_profile.pinnedTopics.remove(topic)) {
+      _profile.pinnedTopics.add(topic);
+    }
+    onProfileChanged?.call(_profile);
+    notifyListeners();
+  }
+
+  /// Moves a pin; [newIndex] is the position after removal.
+  void reorderPins(int oldIndex, int newIndex) {
+    final t = _profile.pinnedTopics.removeAt(oldIndex);
+    _profile.pinnedTopics.insert(newIndex, t);
+    onProfileChanged?.call(_profile);
+    notifyListeners();
+  }
+
+  void saveTemplate(PublishTemplate t) {
+    _profile.templates.removeWhere((e) => e.name == t.name);
+    _profile.templates.insert(0, t);
+    onProfileChanged?.call(_profile);
+    notifyListeners();
+  }
+
+  void deleteTemplate(PublishTemplate t) {
+    _profile.templates.remove(t);
+    onProfileChanged?.call(_profile);
+    notifyListeners();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Misc
+  // ---------------------------------------------------------------------------
+
+  void _log(EventLevel level, String message) {
+    _events.addLast(SessionEvent(level, message));
+    while (_events.length > 500) {
+      _events.removeFirst();
+    }
+  }
+
+  /// Coalesces bursts of updates into at most ~8 UI rebuilds per second.
+  void _markDirty() {
+    if (_notifyTimer != null || _disposed) return;
+    _notifyTimer = Timer(const Duration(milliseconds: 120), () {
+      _notifyTimer = null;
+      if (!_disposed) notifyListeners();
+    });
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _notifyTimer?.cancel();
+    _cancelReconnect();
+    _closeTransport();
+    super.dispose();
+  }
+}

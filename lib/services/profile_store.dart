@@ -1,0 +1,171 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../models/connection_profile.dart';
+
+/// Key/value storage for secrets (passwords, private keys).
+abstract class SecretStore {
+  Future<String?> read(String key);
+  Future<void> write(String key, String value);
+  Future<void> delete(String key);
+}
+
+class SecureSecretStore implements SecretStore {
+  const SecureSecretStore();
+  static const _storage = FlutterSecureStorage();
+
+  @override
+  Future<String?> read(String key) => _storage.read(key: key);
+  @override
+  Future<void> write(String key, String value) =>
+      _storage.write(key: key, value: value);
+  @override
+  Future<void> delete(String key) => _storage.delete(key: key);
+}
+
+class MemorySecretStore implements SecretStore {
+  final Map<String, String> values = {};
+  @override
+  Future<String?> read(String key) async => values[key];
+  @override
+  Future<void> write(String key, String value) async => values[key] = value;
+  @override
+  Future<void> delete(String key) async => values.remove(key);
+}
+
+/// Persists connection profiles. Non-secret fields go to shared_preferences,
+/// secrets go to the platform keychain / keystore.
+class ProfileStore extends ChangeNotifier {
+  ProfileStore(this._prefs, this._secrets);
+
+  static const _key = 'profiles.v1';
+
+  final SharedPreferences _prefs;
+  final SecretStore _secrets;
+  final List<ConnectionProfile> _profiles = [];
+
+  List<ConnectionProfile> get profiles => List.unmodifiable(_profiles);
+
+  ConnectionProfile? byId(String id) {
+    for (final p in _profiles) {
+      if (p.id == id) return p;
+    }
+    return null;
+  }
+
+  Future<void> load() async {
+    _profiles.clear();
+    final raw = _prefs.getString(_key);
+    if (raw != null) {
+      try {
+        final list = jsonDecode(raw) as List;
+        for (final item in list) {
+          final p = ConnectionProfile.fromJson(item as Map<String, dynamic>);
+          await _loadSecrets(p);
+          _profiles.add(p);
+        }
+      } catch (e) {
+        debugPrint('Failed to load profiles: $e');
+      }
+    }
+    notifyListeners();
+  }
+
+  Future<void> _loadSecrets(ConnectionProfile p) async {
+    try {
+      final s = await _secrets.read('secret.${p.id}');
+      if (s != null) p.applySecrets(jsonDecode(s) as Map<String, dynamic>);
+    } catch (e) {
+      debugPrint('Failed to read secrets for ${p.id}: $e');
+    }
+  }
+
+  Future<void> _persist() async {
+    await _prefs.setString(
+      _key,
+      jsonEncode(_profiles.map((p) => p.toJson()).toList()),
+    );
+  }
+
+  /// Inserts or replaces [profile].
+  Future<void> save(ConnectionProfile profile) async {
+    final i = _profiles.indexWhere((p) => p.id == profile.id);
+    if (i >= 0) {
+      _profiles[i] = profile;
+    } else {
+      _profiles.add(profile);
+    }
+    notifyListeners();
+    await _persist();
+    try {
+      await _secrets.write(
+        'secret.${profile.id}',
+        jsonEncode(profile.secretsJson()),
+      );
+    } catch (e) {
+      debugPrint('Failed to store secrets: $e');
+    }
+  }
+
+  /// Persists changes made in place to an existing profile (e.g. pinned
+  /// topics or subscriptions) without touching secrets.
+  Future<void> touch(ConnectionProfile profile) async {
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> delete(String id) async {
+    _profiles.removeWhere((p) => p.id == id);
+    notifyListeners();
+    await _persist();
+    await _secrets.delete('secret.$id');
+  }
+
+  /// Moves a profile; [newIndex] is the position after removal.
+  Future<void> reorder(int oldIndex, int newIndex) async {
+    final p = _profiles.removeAt(oldIndex);
+    _profiles.insert(newIndex, p);
+    notifyListeners();
+    await _persist();
+  }
+
+  /// Serializes profiles for sharing. Secrets are only included on request.
+  String exportJson(
+    Iterable<ConnectionProfile> profiles, {
+    bool includeSecrets = false,
+  }) => const JsonEncoder.withIndent('  ').convert({
+    'format': 'mqtteye.profiles',
+    'version': 1,
+    'profiles': profiles
+        .map((p) => p.toJson(includeSecrets: includeSecrets))
+        .toList(),
+  });
+
+  /// Imports profiles from [json]; each imported profile gets a new id.
+  /// Returns the number of profiles imported.
+  Future<int> importJson(String json) async {
+    final decoded = jsonDecode(json);
+    final List list;
+    if (decoded is Map && decoded['profiles'] is List) {
+      list = decoded['profiles'] as List;
+    } else if (decoded is List) {
+      list = decoded;
+    } else if (decoded is Map) {
+      list = [decoded];
+    } else {
+      throw const FormatException('Unrecognized profile format');
+    }
+    var n = 0;
+    for (final item in list) {
+      if (item is! Map<String, dynamic>) continue;
+      final p = ConnectionProfile.fromJson(item).copy(newIdentity: true)
+        ..name = item['name'] as String? ?? 'Imported';
+      await save(p);
+      n++;
+    }
+    return n;
+  }
+}

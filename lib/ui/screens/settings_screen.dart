@@ -1,0 +1,138 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../core/payload_codec.dart';
+import '../../services/app_settings.dart';
+import '../../services/profile_store.dart';
+import '../widgets/common.dart';
+
+class SettingsScreen extends StatelessWidget {
+  const SettingsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final s = context.watch<AppSettings>();
+    return Scaffold(
+      appBar: AppBar(title: const Text('Settings')),
+      body: ListView(
+        children: [
+          const SectionHeader('Appearance'),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: SegmentedButton<ThemeMode>(
+              segments: const [
+                ButtonSegment(
+                  value: ThemeMode.system,
+                  icon: Icon(Icons.brightness_auto),
+                  label: Text('System'),
+                ),
+                ButtonSegment(
+                  value: ThemeMode.light,
+                  icon: Icon(Icons.light_mode),
+                  label: Text('Light'),
+                ),
+                ButtonSegment(
+                  value: ThemeMode.dark,
+                  icon: Icon(Icons.dark_mode),
+                  label: Text('Dark'),
+                ),
+              ],
+              selected: {s.themeMode},
+              onSelectionChanged: (v) => s.themeMode = v.first,
+            ),
+          ),
+          SwitchListTile(
+            title: const Text('Highlight updates'),
+            subtitle: const Text('Flash topics in the tree when they change'),
+            value: s.highlightUpdates,
+            onChanged: (v) => s.highlightUpdates = v,
+          ),
+          SwitchListTile(
+            title: const Text(r'Show $SYS topics'),
+            subtitle: const Text('Broker statistics topics in the tree'),
+            value: s.showSysTopics,
+            onChanged: (v) => s.showSysTopics = v,
+          ),
+          ListTile(
+            title: const Text('Default payload view'),
+            trailing: DropdownButton<PayloadFormat>(
+              value: s.defaultFormat,
+              underline: const SizedBox.shrink(),
+              items: [
+                for (final f in PayloadFormat.values)
+                  DropdownMenuItem(value: f, child: Text(f.label)),
+              ],
+              onChanged: (v) => s.defaultFormat = v!,
+            ),
+          ),
+          const SectionHeader('Memory'),
+          ListTile(
+            title: const Text('History per topic'),
+            subtitle: const Text('Messages kept for history, charts & diffs'),
+            trailing: DropdownButton<int>(
+              value: s.historyPerTopic,
+              underline: const SizedBox.shrink(),
+              items: [
+                for (final n in const [20, 50, 100, 200, 500, 1000, 2000])
+                  DropdownMenuItem(value: n, child: Text('$n')),
+              ],
+              onChanged: (v) => s.historyPerTopic = v!,
+            ),
+          ),
+          ListTile(
+            title: const Text('Stream buffer'),
+            subtitle: const Text('Messages kept in the live stream'),
+            trailing: DropdownButton<int>(
+              value: s.streamLimit,
+              underline: const SizedBox.shrink(),
+              items: [
+                for (final n in const [
+                  500,
+                  1000,
+                  2000,
+                  5000,
+                  10000,
+                  20000,
+                  50000,
+                ])
+                  DropdownMenuItem(value: n, child: Text('$n')),
+              ],
+              onChanged: (v) => s.streamLimit = v!,
+            ),
+          ),
+          const SectionHeader('Safety'),
+          SwitchListTile(
+            title: const Text('Confirm destructive actions'),
+            subtitle: const Text(
+              'Ask before deleting retained messages or clearing data',
+            ),
+            value: s.confirmDestructive,
+            onChanged: (v) => s.confirmDestructive = v,
+          ),
+          const SectionHeader('Data'),
+          ListTile(
+            leading: const Icon(Icons.upload_outlined),
+            title: const Text('Export all connections'),
+            subtitle: const Text('Copies JSON to the clipboard (no passwords)'),
+            onTap: () {
+              final store = context.read<ProfileStore>();
+              copyToClipboard(
+                context,
+                store.exportJson(store.profiles),
+                what: '${store.profiles.length} connection(s) copied',
+              );
+            },
+          ),
+          const SectionHeader('About'),
+          const ListTile(
+            leading: Icon(Icons.remove_red_eye_outlined),
+            title: Text('MqttEye'),
+            subtitle: Text(
+              'MQTT explorer & debugger · MQTT 3.1.1 and 5.0 over TCP, TLS and WebSockets',
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
