@@ -12,7 +12,8 @@ enum TileType {
   button('Button', 'Publishes a fixed payload'),
   slider('Slider', 'Publishes a number'),
   text('Text input', 'Type and send a payload'),
-  chart('Chart', 'History of a numeric value');
+  chart('Chart', 'History of a numeric value'),
+  image('Image', 'Latest picture, e.g. a camera snapshot');
 
   const TileType(this.label, this.description);
   final String label;

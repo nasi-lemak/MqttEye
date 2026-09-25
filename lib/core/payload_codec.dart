@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'image_sniffer.dart';
 import 'protobuf.dart';
 import 'sparkplug.dart';
 
@@ -183,6 +184,9 @@ class PayloadCodec {
       case PayloadKind.empty:
         return '';
       case PayloadKind.binary:
+        if (ImageSniffer.format(bytes) case final f?) {
+          return '[$f image · ${formatBytes(bytes.length)}]';
+        }
         final shown = bytes.length > 24 ? bytes.sublist(0, 24) : bytes;
         s =
             '0x${toHex(shown, separator: '')}'

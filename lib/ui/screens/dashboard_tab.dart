@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/formatters.dart';
+import '../../core/image_sniffer.dart';
 import '../../core/payload_codec.dart';
 import '../../core/topic_matcher.dart';
 import '../../core/topic_tree.dart';
@@ -191,6 +193,7 @@ class _TileCard extends StatelessWidget {
         : Color(tile.color!);
     final height = switch (tile.type) {
       TileType.chart => 220.0,
+      TileType.image => 260.0,
       TileType.slider || TileType.text => 150.0,
       _ => 150.0,
     };
@@ -211,6 +214,7 @@ class _TileCard extends StatelessWidget {
         tile: tile,
         accent: accent,
       ),
+      TileType.image => _ImageBody(tile: tile, message: m),
     };
 
     return SizedBox(
@@ -786,6 +790,51 @@ class _ChartBody extends StatelessWidget {
                 ),
             ],
           ),
+      ],
+    );
+  }
+}
+
+class _ImageBody extends StatelessWidget {
+  const _ImageBody({required this.tile, required this.message});
+  final DashboardTile tile;
+  final MqttMessageRecord? message;
+
+  @override
+  Widget build(BuildContext context) {
+    final m = message;
+    PayloadImage? image;
+    if (m != null) {
+      if (tile.field.trim().isEmpty) {
+        image = ImageSniffer.detect(m.payload);
+      } else if (tile.extract(m) case final String s) {
+        image = ImageSniffer.detect(Uint8List.fromList(utf8.encode(s)));
+      }
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: image == null
+              ? Center(
+                  child: Text(
+                    m == null ? 'Waiting for an image' : 'Not an image',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                )
+              : ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: Image.memory(
+                    image.bytes,
+                    fit: BoxFit.contain,
+                    gaplessPlayback: true,
+                    errorBuilder: (_, _, _) =>
+                        const Center(child: Icon(Icons.broken_image_outlined)),
+                  ),
+                ),
+        ),
+        const SizedBox(height: 4),
+        _Footer(message: m),
       ],
     );
   }

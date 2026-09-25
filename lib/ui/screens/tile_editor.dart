@@ -123,7 +123,9 @@ class _TileEditorState extends State<_TileEditor> {
                     showCheckmark: false,
                     onSelected: (_) => setState(() {
                       t.type = type;
-                      if (type == TileType.chart) t.wide = true;
+                      if (type == TileType.chart || type == TileType.image) {
+                        t.wide = true;
+                      }
                     }),
                   ),
               ],
@@ -189,7 +191,8 @@ class _TileEditorState extends State<_TileEditor> {
             ],
             if (t.type != TileType.button &&
                 t.type != TileType.text &&
-                t.type != TileType.toggle) ...[
+                t.type != TileType.toggle &&
+                t.type != TileType.image) ...[
               const SizedBox(height: 12),
               TextFormField(
                 key: ValueKey('unit$_convVersion'),

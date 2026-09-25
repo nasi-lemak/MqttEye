@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/epoch.dart';
+import '../../core/image_sniffer.dart';
 import '../../core/payload_codec.dart';
 import '../../models/mqtt_message.dart';
 import '../../services/app_settings.dart';
@@ -148,7 +149,12 @@ class _PayloadViewState extends State<PayloadView> {
         (d.isJson &&
             (format == PayloadFormat.auto || format == PayloadFormat.json)) ||
         (format == PayloadFormat.protobuf && text.startsWith('{'));
-    final Widget content = d.isEmpty
+    final image = format == PayloadFormat.auto
+        ? ImageSniffer.detect(msg.payload)
+        : null;
+    final Widget content = image != null
+        ? ImagePayload(image: image)
+        : d.isEmpty
         ? Text(
             '(empty payload)',
             style: base.copyWith(
@@ -330,6 +336,64 @@ class MessageMetaTable extends StatelessWidget {
               ],
             ),
           ),
+      ],
+    );
+  }
+}
+
+/// Shows an image payload; tap for a zoomable full-screen view.
+class ImagePayload extends StatelessWidget {
+  const ImagePayload({super.key, required this.image, this.maxHeight = 360});
+  final PayloadImage image;
+  final double maxHeight;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final picture = Image.memory(
+      image.bytes,
+      fit: BoxFit.contain,
+      gaplessPlayback: true,
+      errorBuilder: (_, _, _) => Text(
+        'Could not decode this ${image.format} image',
+        style: theme.textTheme.bodySmall,
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        GestureDetector(
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              builder: (_) => Scaffold(
+                backgroundColor: Colors.black,
+                appBar: AppBar(
+                  backgroundColor: Colors.black,
+                  foregroundColor: Colors.white,
+                ),
+                body: InteractiveViewer(
+                  maxScale: 8,
+                  child: Center(
+                    child: Image.memory(image.bytes, gaplessPlayback: true),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: maxHeight),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: picture,
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          '${image.format} image · ${PayloadCodec.formatBytes(image.bytes.length)}'
+          '${image.base64 ? ' · sent as base64' : ''} · tap to zoom',
+          style: theme.textTheme.bodySmall,
+        ),
       ],
     );
   }

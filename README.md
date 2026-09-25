@@ -94,6 +94,7 @@
 
 ### Topic details
 - **Value:** JSON with syntax highlighting, plus Text, **Hex dump**, Base64 and Protobuf views. Also shows metadata (QoS, retain, size, type) and **MQTT 5 properties**: user properties, content type, response topic, correlation data and expiry.
+- **Images:** JPEG, PNG, GIF, WebP and BMP payloads are shown as pictures (tap to zoom), whether sent as raw bytes (Frigate, ESP32-CAM) or as base64 text or `data:` URIs.
 - **Readable timestamps:** numbers that look like Unix timestamps (seconds, ms, µs or ns) get the local date written next to them, e.g. `"ts": 1727262000,  // 2024-09-25 11:00:00`. A payload that is just a timestamp shows the date and how long ago it was. Can be turned off in Settings.
 - **History:** every recent message with size, time since the previous message and a changed/unchanged marker. Long-press any two messages to compare them.
 - **Chart:** plots numbers, booleans (`true`/`ON` = 1) and **any numeric field inside JSON** (for example `sensor.temperature` or `values[0]`). Shows min, max and average, with a stepped mode.
@@ -126,6 +127,7 @@
   - **Button**: publishes a fixed payload
   - **Slider**: publishes a number
   - **Text input**: type and send
+  - **Image**: the latest picture on a topic, e.g. a camera snapshot
 - Tiles can read a **JSON field** (for example `state` or `sensor.temperature`) and publish to a separate command topic, using a template such as `{"brightness": {{value}}}`
 - **Conversion** on value, gauge and chart tiles: multiply/add and fixed decimals, with presets for °C → °F, °F → °C, ÷1000 and 0–1 → %. A raw `3712` from an ADC can show as `3.71 V` without writing a decoder.
 - Control tiles give a small vibration when they send, and can **ask before sending** (for doors, locks or pumps, where a mistaken tap matters)
