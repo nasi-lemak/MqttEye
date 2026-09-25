@@ -224,6 +224,6 @@ flutter test test/integration
 MQTTEYE_SCREENSHOTS=1 flutter test test/screenshots --update-goldens
 ```
 
-CI (`.github/workflows/ci.yml`) runs static analysis, the unit, widget and integration tests, Android release builds (APK and AAB) and an unsigned iOS build.
+CI (`.github/workflows/ci.yml`) runs static analysis and the unit, widget and integration tests on every push (Linux only, a few minutes). The Android release builds (APK and AAB) and the unsigned iOS build are slow, and on a private repo macOS minutes count 10×, so they only run when started by hand (**Actions → CI → Run workflow**, with an option to include iOS) or when you push a `v*` tag. Build artifacts are kept for 7 days.
 
 The app icon and splash screen are generated from `assets/icon/` with `dart run flutter_launcher_icons` and `dart run flutter_native_splash:create`.
