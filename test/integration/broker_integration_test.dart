@@ -271,6 +271,48 @@ void main() {
     t.dispose();
   }, skip: skip);
 
+  test('MQTT 5 request / response through BrokerSession', () async {
+    // A responder that echoes requests to their response topic.
+    final responder = await connected(
+      profile(MqttVersion.v5, MqttProtocol.tcp, tcpPort),
+    );
+    final service = randomTopic();
+    final ready = Completer<void>();
+    responder.onSubscribeResult = (f, ok) => ready.complete();
+    responder.messages.listen((m) {
+      responder.publish(
+        PublishRequest(
+          topic: m.responseTopic!,
+          payload: Uint8List.fromList(
+            utf8.encode('re: ${utf8.decode(m.payload)}'),
+          ),
+          qos: 1,
+          correlationData: m.correlationData,
+        ),
+      );
+    });
+    responder.subscribe(SubscriptionSpec(filter: service, qos: 1));
+    await ready.future.timeout(const Duration(seconds: 5));
+
+    final s = BrokerSession(
+      profile: profile(MqttVersion.v5, MqttProtocol.tcp, tcpPort),
+    );
+    await s.connect();
+    final reply = await s.request(
+      PublishRequest(
+        topic: service,
+        payload: Uint8List.fromList(utf8.encode('ping')),
+        qos: 1,
+        responseTopic: '$service/reply',
+        correlationData: Uint8List.fromList([1, 2, 3]),
+      ),
+    );
+    expect(utf8.decode(reply.payload), 're: ping');
+    expect(reply.correlationData, [1, 2, 3]);
+    s.dispose();
+    responder.dispose();
+  }, skip: skip);
+
   test('BrokerSession reconnects after takeover and resubscribes', () async {
     final p = profile(MqttVersion.v311, MqttProtocol.tcp, tcpPort)
       ..clientId = 'mqtteye-session-it'

@@ -124,6 +124,17 @@ class MessageDetails extends StatelessWidget {
                   );
                 },
               ),
+            if (!session.isReplay &&
+                !m.outgoing &&
+                (m.responseTopic?.isNotEmpty ?? false))
+              ActionChip(
+                avatar: const Icon(Icons.reply, size: 16),
+                label: const Text('Reply'),
+                onPressed: () {
+                  onNavigate?.call();
+                  showPublishSheet(nav, session, replyTo: m);
+                },
+              ),
             if (!session.isReplay)
               ActionChip(
                 avatar: const Icon(Icons.replay, size: 16),

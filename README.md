@@ -101,6 +101,7 @@
 - Text, **JSON** (checked before sending, with pretty-print and minify), **Hex**, **Base64** or **Sparkplug B** payloads
 - QoS 0/1/2 and retain
 - MQTT 5 user properties, content type, response topic, correlation data and message expiry
+- **MQTT 5 request/response:** "Send request & wait for reply" fills in a unique response topic and correlation ID, subscribes to the response topic only while waiting, and shows the matching reply with its round-trip time. Received requests have a **Reply** action that pre-fills the response topic and correlation data, so you can act as the responder.
 - **Placeholders:** `{{timestamp}}`, `{{iso}}`, `{{counter}}`, `{{random}}`, `{{randomInt}}` and `{{uuid}}`
 - **Repeat publishing** at an interval, for simulating devices or light load tests
 - A **saved message library** with one-tap send, and a list of recently published messages you can load again

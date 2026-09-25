@@ -14,6 +14,7 @@ import '../../services/broker_session.dart';
 import '../../services/mqtt_transport.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'message_sheet.dart';
 
 /// Opens the publish form in a bottom sheet, optionally pre-filled.
 Future<void> showPublishSheet(
@@ -22,6 +23,7 @@ Future<void> showPublishSheet(
   String? topic,
   String? payload,
   MqttMessageRecord? fromMessage,
+  MqttMessageRecord? replyTo,
 }) {
   return showModalBottomSheet(
     context: context,
@@ -37,6 +39,7 @@ Future<void> showPublishSheet(
           initialTopic: topic ?? fromMessage?.topic,
           initialPayload: payload ?? fromMessage?.decoded.text,
           initialMessage: fromMessage,
+          replyTo: replyTo,
           compact: true,
           onPublished: () => Navigator.pop(ctx),
         ),
@@ -88,6 +91,7 @@ class PublishForm extends StatefulWidget {
     this.initialTopic,
     this.initialPayload,
     this.initialMessage,
+    this.replyTo,
     this.compact = false,
     this.onPublished,
   });
@@ -96,6 +100,10 @@ class PublishForm extends StatefulWidget {
   final String? initialTopic;
   final String? initialPayload;
   final MqttMessageRecord? initialMessage;
+
+  /// An MQTT 5 request to answer: pre-fills its response topic and
+  /// correlation data.
+  final MqttMessageRecord? replyTo;
   final bool compact;
   final VoidCallback? onPublished;
 
@@ -126,12 +134,33 @@ class PublishFormState extends State<PublishForm> {
   Timer? _repeat;
   int _counter = 0;
 
+  // Request / response state.
+  bool _awaitingReply = false;
+  MqttMessageRecord? _reply;
+  Duration? _replyAfter;
+  String? _requestError;
+
+  // Correlation data of the request being answered, kept as raw bytes so
+  // binary values survive while the text field is left untouched.
+  Uint8List? _replyCorrelation;
+  String? _replyCorrelationText;
+
   BrokerSession get session => widget.session;
   bool get _isV5 => session.profile.version == MqttVersion.v5;
 
   @override
   void initState() {
     super.initState();
+    final reply = widget.replyTo;
+    if (reply != null) {
+      _topic.text = reply.responseTopic ?? '';
+      _replyCorrelation = reply.correlationData;
+      _replyCorrelationText = reply.correlationData == null
+          ? ''
+          : utf8.decode(reply.correlationData!, allowMalformed: true);
+      _correlation.text = _replyCorrelationText!;
+      _showV5 = true;
+    }
     final m = widget.initialMessage;
     if (m != null) {
       _qos = m.qos;
@@ -296,9 +325,12 @@ class PublishFormState extends State<PublishForm> {
       responseTopic: _isV5 && _responseTopic.text.trim().isNotEmpty
           ? _responseTopic.text.trim()
           : null,
-      correlationData: _isV5 && _correlation.text.isNotEmpty
-          ? Uint8List.fromList(utf8.encode(_correlation.text))
-          : null,
+      correlationData: !_isV5 || _correlation.text.isEmpty
+          ? null
+          : _replyCorrelation != null &&
+                _correlation.text == _replyCorrelationText
+          ? _replyCorrelation
+          : Uint8List.fromList(utf8.encode(_correlation.text)),
       messageExpiryInterval: _isV5 ? int.tryParse(_expiry.text.trim()) : null,
     );
   }
@@ -324,6 +356,104 @@ class PublishFormState extends State<PublishForm> {
       showSnack(context, 'Publish failed: $e', error: true);
       return false;
     }
+  }
+
+  /// Sends the message as an MQTT 5 request and waits for the reply.
+  ///
+  /// Fills in a unique response topic and correlation data when empty.
+  Future<void> _sendRequest() async {
+    if (!session.isConnected) {
+      showSnack(context, 'Not connected', error: true);
+      return;
+    }
+    final rand = Random();
+    String hex(int n) =>
+        List.generate(n, (_) => rand.nextInt(16).toRadixString(16)).join();
+    if (_responseTopic.text.trim().isEmpty) {
+      _responseTopic.text = 'mqtteye/reply/${hex(8)}';
+    }
+    if (_correlation.text.isEmpty) _correlation.text = hex(12);
+    final r = _buildRequest();
+    if (r == null) return;
+    setState(() {
+      _awaitingReply = true;
+      _reply = null;
+      _replyAfter = null;
+      _requestError = null;
+    });
+    final sw = Stopwatch()..start();
+    try {
+      final reply = await session.request(r);
+      if (!mounted) return;
+      setState(() {
+        _reply = reply;
+        _replyAfter = sw.elapsed;
+      });
+    } on TimeoutException {
+      if (mounted) {
+        setState(
+          () => _requestError =
+              'No reply on ${r.responseTopic} within 10 s. Is a responder '
+              'listening on ${r.topic}?',
+        );
+      }
+    } catch (e) {
+      if (mounted) setState(() => _requestError = '$e');
+    } finally {
+      if (mounted) setState(() => _awaitingReply = false);
+    }
+  }
+
+  Widget _requestResult(BuildContext context) {
+    final theme = Theme.of(context);
+    if (_awaitingReply) {
+      return const Padding(
+        padding: EdgeInsets.only(top: 8),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+            SizedBox(width: 8),
+            Text('Waiting for reply…'),
+          ],
+        ),
+      );
+    }
+    if (_requestError != null) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Text(
+          _requestError!,
+          style: theme.textTheme.bodySmall?.copyWith(color: AppTheme.danger),
+        ),
+      );
+    }
+    final reply = _reply;
+    if (reply == null) return const SizedBox.shrink();
+    return Card(
+      margin: const EdgeInsets.only(top: 8),
+      color: AppTheme.success.withValues(alpha: 0.12),
+      child: ListTile(
+        leading: const Icon(Icons.reply, color: AppTheme.success),
+        title: Text(
+          'Reply in ${_replyAfter!.inMilliseconds} ms · '
+          '${PayloadCodec.formatBytes(reply.size)}',
+        ),
+        subtitle: Text(
+          PayloadCodec.preview(
+            PayloadCodec.decode(reply.payload),
+            reply.payload,
+          ),
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.bodySmall?.copyWith(fontFamily: 'monospace'),
+        ),
+        onTap: () => showMessageSheet(context, session, reply),
+      ),
+    );
   }
 
   void _toggleRepeat() {
@@ -666,6 +796,15 @@ class PublishFormState extends State<PublishForm> {
             controller: _correlation,
             decoration: const InputDecoration(labelText: 'Correlation data'),
           ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: _awaitingReply ? null : _sendRequest,
+              icon: const Icon(Icons.swap_horiz),
+              label: const Text('Send request & wait for reply'),
+            ),
+          ),
+          _requestResult(context),
           const SizedBox(height: 8),
           for (final p in _props)
             Padding(

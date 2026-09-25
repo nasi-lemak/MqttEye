@@ -292,6 +292,7 @@ class BrokerSession extends ChangeNotifier {
   /// Adds a received message to the tree, stream and statistics.
   @visibleForTesting
   void ingest(MqttMessageRecord rec) {
+    if (_requests.isNotEmpty) _matchResponse(rec);
     _decodeSparkplug(rec);
     _applyDecoders(rec);
     if (!_loadingRecording) _checkAlerts(rec);
@@ -301,6 +302,71 @@ class BrokerSession extends ChangeNotifier {
     _stream.addLast(rec);
     _trimStream();
     _markDirty();
+  }
+
+  // Request / response (MQTT 5) --------------------------------------------
+
+  final List<_PendingRequest> _requests = [];
+  final Map<String, Completer<bool>> _subWaiters = {};
+
+  /// Publishes [r] as an MQTT 5 request and waits for the reply on its
+  /// response topic with the same correlation data.
+  ///
+  /// Subscribes to the response topic for the duration of the request when
+  /// no existing subscription covers it. Throws a [TimeoutException] when no
+  /// reply arrives within [timeout].
+  Future<MqttMessageRecord> request(
+    PublishRequest r, {
+    Duration timeout = const Duration(seconds: 10),
+  }) async {
+    final responseTopic = r.responseTopic;
+    if (responseTopic == null || responseTopic.isEmpty) {
+      throw ArgumentError('A response topic is required');
+    }
+    if (TopicMatcher.validateTopic(responseTopic) != null) {
+      throw ArgumentError('The response topic must not contain wildcards');
+    }
+    final covered = _profile.subscriptions.any(
+      (s) =>
+          s.enabled &&
+          _subStatus[s.filter] == SubscriptionStatus.active &&
+          TopicMatcher.matches(s.filter, responseTopic),
+    );
+    final pending = _PendingRequest(responseTopic, r.correlationData);
+    _requests.add(pending);
+    try {
+      if (!covered) {
+        final acked = Completer<bool>();
+        _subWaiters[responseTopic] = acked;
+        _subscribe(SubscriptionSpec(filter: responseTopic, qos: 1));
+        final ok = await acked.future.timeout(timeout, onTimeout: () => false);
+        if (!ok) {
+          throw StateError(
+            'The broker refused a subscription to $responseTopic',
+          );
+        }
+      }
+      publish(r);
+      return await pending.completer.future.timeout(timeout);
+    } finally {
+      _requests.remove(pending);
+      _subWaiters.remove(responseTopic);
+      if (!covered && !_disposed) {
+        _unsubscribe(responseTopic);
+        _subStatus.remove(responseTopic);
+      }
+    }
+  }
+
+  void _matchResponse(MqttMessageRecord rec) {
+    for (final p in List.of(_requests)) {
+      if (p.topic == rec.topic &&
+          !p.completer.isCompleted &&
+          (p.correlation == null ||
+              listEquals(p.correlation, rec.correlationData))) {
+        p.completer.complete(rec);
+      }
+    }
   }
 
   // Recording -----------------------------------------------------------------
@@ -668,6 +734,8 @@ class BrokerSession extends ChangeNotifier {
   }
 
   void _onSubscribeResult(String filter, bool ok) {
+    final waiter = _subWaiters.remove(filter);
+    if (waiter != null && !waiter.isCompleted) waiter.complete(ok);
     _subStatus[filter] = ok
         ? SubscriptionStatus.active
         : SubscriptionStatus.failed;
@@ -845,4 +913,11 @@ class BrokerSession extends ChangeNotifier {
     _closeTransport();
     super.dispose();
   }
+}
+
+class _PendingRequest {
+  _PendingRequest(this.topic, this.correlation);
+  final String topic;
+  final Uint8List? correlation;
+  final completer = Completer<MqttMessageRecord>();
 }
