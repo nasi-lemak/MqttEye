@@ -19,6 +19,7 @@ class MqttMessageRecord {
     this.correlationData,
     this.messageExpiryInterval,
     this.payloadFormatUtf8,
+    this.restored = false,
   });
 
   /// Monotonic sequence number within a session.
@@ -40,6 +41,9 @@ class MqttMessageRecord {
   final Uint8List? correlationData;
   final int? messageExpiryInterval;
   final bool? payloadFormatUtf8;
+
+  /// True for values restored from a previous app session (not live).
+  final bool restored;
 
   int get size => payload.length;
 

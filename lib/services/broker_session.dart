@@ -374,6 +374,30 @@ class BrokerSession extends ChangeNotifier {
     return topics.length;
   }
 
+  /// Restores values saved by a previous app run. They populate the tree and
+  /// watch list but don't count as traffic; topics that already received a
+  /// live message are left alone.
+  void restore(Iterable<MqttMessageRecord> records) {
+    var n = 0;
+    for (final r in records) {
+      if (tree.find(r.topic)?.hasValue ?? false) continue;
+      _decodeSparkplug(r);
+      tree.add(r);
+      n++;
+    }
+    if (n > 0) {
+      _log(EventLevel.info, 'Restored $n topic value(s) from the last session');
+      notifyListeners();
+    }
+  }
+
+  /// Latest message of every topic (used for snapshots).
+  Iterable<MqttMessageRecord> get latestValues =>
+      tree.allTopics.map((n) => n.last!);
+
+  /// Changes whenever the stored data changes; used to skip redundant saves.
+  int get dataVersion => tree.totalMessages * 31 + tree.structureVersion;
+
   /// Removes all received data (tree, stream, stats) but stays connected.
   void clearData() {
     tree.clear();

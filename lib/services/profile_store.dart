@@ -144,6 +144,39 @@ class ProfileStore extends ChangeNotifier {
         .toList(),
   });
 
+  /// Largest payload that still scans reliably from a phone screen.
+  static const qrMaxLength = 1800;
+
+  /// Compact single-profile export for QR codes (never includes secrets).
+  /// Drops the least important data if it doesn't fit; [dropped] lists what
+  /// was left out.
+  String exportForQr(ConnectionProfile p, {List<String>? dropped}) {
+    final j = p.toJson()
+      ..remove('id')
+      ..remove('lastConnected');
+    String encode() => jsonEncode({
+      'format': 'mqtteye.profiles',
+      'profiles': [j],
+    });
+    var out = encode();
+    for (final (key, label) in [
+      ('templates', 'saved messages'),
+      ('pinnedTopics', 'watch list'),
+      ('clientCertPem', 'client certificate'),
+      ('caCertPem', 'CA certificate'),
+    ]) {
+      if (out.length <= qrMaxLength) break;
+      final v = j[key];
+      if (v == null || (v is String && v.isEmpty) || (v is List && v.isEmpty)) {
+        continue;
+      }
+      j.remove(key);
+      dropped?.add(label);
+      out = encode();
+    }
+    return out;
+  }
+
   /// Imports profiles from [json]; each imported profile gets a new id.
   /// Returns the number of profiles imported.
   Future<int> importJson(String json) async {

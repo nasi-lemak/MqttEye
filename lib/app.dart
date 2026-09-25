@@ -30,8 +30,12 @@ class _MqttEyeAppState extends State<MqttEyeApp> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Mobile OSes often kill sockets in the background; retry right away
     // instead of waiting for the back-off timer when the user comes back.
+    final sessions = context.read<SessionManager>();
     if (state == AppLifecycleState.resumed) {
-      context.read<SessionManager>().resumeAll();
+      sessions.resumeAll();
+    } else if (state == AppLifecycleState.paused) {
+      // The OS may kill the app from here on; persist the latest values.
+      sessions.saveAll();
     }
   }
 

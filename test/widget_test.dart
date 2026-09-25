@@ -6,6 +6,7 @@ import 'package:mqtteye/services/app_settings.dart';
 import 'package:mqtteye/services/profile_store.dart';
 import 'package:mqtteye/services/session_manager.dart';
 import 'package:provider/provider.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fake_transport.dart';
@@ -133,5 +134,28 @@ void main() {
     expect(String.fromCharCodes(t.publishedRequests.single.payload), 'ON 0');
     await tester.pumpAndSettle();
     expect(find.textContaining('Published'), findsWidgets);
+  });
+
+  testWidgets('shares a connection as QR code', (tester) async {
+    final profile = ConnectionProfile(name: 'Plant', host: 'mqtt.plant');
+    await pumpApp(tester, profiles: [profile]);
+    await tester.tap(find.byIcon(Icons.more_vert).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Share as QR code'));
+    await tester.pumpAndSettle();
+    expect(find.byType(QrImageView), findsOneWidget);
+    expect(find.textContaining('Passwords and private keys'), findsOneWidget);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('settings expose connection options', (tester) async {
+    await pumpApp(tester);
+    await tester.tap(find.byIcon(Icons.settings_outlined));
+    await tester.pumpAndSettle();
+    expect(find.text('Remember last values'), findsOneWidget);
+    expect(find.text('Keep screen on'), findsOneWidget);
+    await tester.tap(find.text('Keep screen on'));
+    await tester.pumpAndSettle();
   });
 }

@@ -12,6 +12,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mqtteye/app.dart';
+import 'package:mqtteye/core/sparkplug.dart';
+import 'package:mqtteye/ui/screens/topic_detail_screen.dart';
 import 'package:mqtteye/models/connection_profile.dart';
 import 'package:mqtteye/models/mqtt_message.dart';
 import 'package:mqtteye/services/app_settings.dart';
@@ -125,6 +127,69 @@ void seed(BrokerSession s) {
     }
   }
   final base = now.subtract(const Duration(minutes: 3));
+  // Sparkplug B edge node with a birth certificate and alias-only data.
+  s.ingest(
+    rec(
+      'spBv1.0/plant/NBIRTH/edge-press-01',
+      SparkplugCodec.encode(
+        timestamp: now.millisecondsSinceEpoch,
+        seq: 0,
+        metrics: [
+          SparkplugMetric(
+            name: 'Hydraulics/Pressure',
+            alias: 1,
+            datatype: 10,
+            value: 182.4,
+          ),
+          SparkplugMetric(
+            name: 'Hydraulics/OilTemp',
+            alias: 2,
+            datatype: 9,
+            value: 47.5,
+          ),
+          SparkplugMetric(
+            name: 'Cycle/Count',
+            alias: 3,
+            datatype: 7,
+            value: 18231,
+          ),
+          SparkplugMetric(
+            name: 'State/Running',
+            alias: 4,
+            datatype: 11,
+            value: true,
+          ),
+          SparkplugMetric(
+            name: 'Node Control/Rebirth',
+            alias: 5,
+            datatype: 11,
+            value: false,
+          ),
+        ],
+      ),
+      base,
+    ),
+  );
+  for (var i = 0; i < 12; i++) {
+    s.ingest(
+      rec(
+        'spBv1.0/plant/NDATA/edge-press-01',
+        SparkplugCodec.encode(
+          timestamp: now.millisecondsSinceEpoch,
+          seq: i + 1,
+          metrics: [
+            SparkplugMetric(
+              alias: 1,
+              datatype: 10,
+              value: 180 + sin(i / 2) * 6,
+            ),
+            SparkplugMetric(alias: 3, datatype: 7, value: 18231 + i * 3),
+          ],
+        ),
+        base.add(Duration(seconds: 15 * i)),
+      ),
+    );
+  }
   s.ingest(
     rec(
       'home/livingroom/lamp/state',
@@ -363,6 +428,20 @@ void main() {
       find.byType(MaterialApp),
       matchesGoldenFile('../../docs/screenshots/09_stats.png'),
     );
+
+    // Sparkplug B: decoded protobuf with alias names resolved from NBIRTH.
+    await tester.pumpAndSettle();
+    Navigator.of(tester.element(find.byType(NavigationBar))).push(
+      MaterialPageRoute<void>(
+        builder: (_) => TopicDetailScreen(
+          session: s,
+          topic: 'spBv1.0/plant/NDATA/edge-press-01',
+        ),
+      ),
+    );
+    await shot(tester, '10_sparkplug');
+    await tester.tap(find.text('Chart'));
+    await shot(tester, '11_sparkplug_chart');
 
     await sessions.close(s.profile.id);
     await tester.pumpAndSettle();

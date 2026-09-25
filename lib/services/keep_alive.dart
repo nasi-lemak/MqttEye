@@ -1,0 +1,167 @@
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_foreground_task/flutter_foreground_task.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
+
+import 'app_settings.dart';
+import 'broker_session.dart';
+import 'session_manager.dart';
+
+/// Keeps MQTT connections alive while the app is in the background.
+///
+/// On Android this runs a foreground service (with an ongoing notification)
+/// whenever the setting is on and at least one broker is connected, so the
+/// OS doesn't suspend the app and drop its sockets. iOS doesn't allow
+/// long-lived background sockets, so this is a no-op there.
+class BackgroundConnection {
+  BackgroundConnection(this._sessions, this._settings) {
+    if (!isSupported) return;
+    _sessions.addListener(_sync);
+    _settings.addListener(_sync);
+  }
+
+  final SessionManager _sessions;
+  final AppSettings _settings;
+  bool _running = false;
+  bool _busy = false;
+  String? _lastText;
+
+  static bool get isSupported => !kIsWeb && Platform.isAndroid;
+
+  static bool _initialized = false;
+
+  static void _init() {
+    if (_initialized) return;
+    _initialized = true;
+    FlutterForegroundTask.init(
+      androidNotificationOptions: AndroidNotificationOptions(
+        channelId: 'mqtteye_connection',
+        channelName: 'Background connection',
+        channelDescription: 'Shown while MqttEye keeps broker connections open in the background.',
+        onlyAlertOnce: true,
+      ),
+      iosNotificationOptions: const IOSNotificationOptions(
+        showNotification: false,
+        playSound: false,
+      ),
+      foregroundTaskOptions: ForegroundTaskOptions(
+        eventAction: ForegroundTaskEventAction.nothing(),
+        allowWakeLock: true,
+        allowWifiLock: true,
+      ),
+    );
+  }
+
+  Future<void> _sync() async {
+    if (_busy) return;
+    _busy = true;
+    try {
+      final connected = _sessions.sessions
+          .where((s) => s.state != SessionState.disconnected)
+          .toList();
+      final want = _settings.backgroundConnection && connected.isNotEmpty;
+      if (want) {
+        final text = connected.length == 1
+            ? 'Connected to ${connected.first.profile.name}'
+            : 'Connected to ${connected.length} brokers';
+        if (!_running) {
+          _init();
+          final perm =
+              await FlutterForegroundTask.checkNotificationPermission();
+          if (perm != NotificationPermission.granted) {
+            await FlutterForegroundTask.requestNotificationPermission();
+          }
+          await FlutterForegroundTask.startService(
+            serviceId: 1883,
+            notificationTitle: 'MqttEye is watching',
+            notificationText: text,
+            callback: _startCallback,
+          );
+          _running = true;
+        } else if (text != _lastText) {
+          await FlutterForegroundTask.updateService(notificationText: text);
+        }
+        _lastText = text;
+      } else if (_running) {
+        await FlutterForegroundTask.stopService();
+        _running = false;
+        _lastText = null;
+      }
+    } catch (e) {
+      debugPrint('Background connection service error: $e');
+    } finally {
+      _busy = false;
+    }
+  }
+
+  void dispose() {
+    if (!isSupported) return;
+    _sessions.removeListener(_sync);
+    _settings.removeListener(_sync);
+  }
+}
+
+@pragma('vm:entry-point')
+void _startCallback() {
+  FlutterForegroundTask.setTaskHandler(_IdleTaskHandler());
+}
+
+/// The service only needs to exist to keep the process alive; all MQTT work
+/// continues in the main isolate.
+class _IdleTaskHandler extends TaskHandler {
+  @override
+  Future<void> onStart(DateTime timestamp, TaskStarter starter) async {}
+
+  @override
+  void onRepeatEvent(DateTime timestamp) {}
+
+  @override
+  Future<void> onDestroy(DateTime timestamp, bool isTimeout) async {}
+
+  @override
+  void onNotificationPressed() => FlutterForegroundTask.launchApp();
+}
+
+/// Keeps the display on while [child] is visible, if enabled in settings.
+class KeepScreenOn extends StatefulWidget {
+  const KeepScreenOn({super.key, required this.enabled, required this.child});
+
+  final bool enabled;
+  final Widget child;
+
+  @override
+  State<KeepScreenOn> createState() => _KeepScreenOnState();
+}
+
+class _KeepScreenOnState extends State<KeepScreenOn> {
+  @override
+  void initState() {
+    super.initState();
+    _apply(widget.enabled);
+  }
+
+  @override
+  void didUpdateWidget(KeepScreenOn old) {
+    super.didUpdateWidget(old);
+    if (old.enabled != widget.enabled) _apply(widget.enabled);
+  }
+
+  @override
+  void dispose() {
+    if (widget.enabled) _apply(false);
+    super.dispose();
+  }
+
+  static Future<void> _apply(bool on) async {
+    try {
+      await WakelockPlus.toggle(enable: on);
+    } catch (_) {
+      // Not available (tests, unsupported platform).
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}

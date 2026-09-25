@@ -21,6 +21,9 @@ class AppSettings extends ChangeNotifier {
           PayloadFormat.values.length - 1,
         )];
     _showSysTopics = _prefs.getBool('showSysTopics') ?? true;
+    _rememberValues = _prefs.getBool('rememberValues') ?? true;
+    _keepScreenOn = _prefs.getBool('keepScreenOn') ?? false;
+    _backgroundConnection = _prefs.getBool('backgroundConnection') ?? false;
   }
 
   static Future<AppSettings> load() async =>
@@ -35,6 +38,34 @@ class AppSettings extends ChangeNotifier {
   late bool _confirmDestructive;
   late PayloadFormat _defaultFormat;
   late bool _showSysTopics;
+  late bool _rememberValues;
+  late bool _keepScreenOn;
+  late bool _backgroundConnection;
+
+  /// Save the latest value of every topic and show them after a restart.
+  bool get rememberValues => _rememberValues;
+  set rememberValues(bool v) {
+    _rememberValues = v;
+    _prefs.setBool('rememberValues', v);
+    notifyListeners();
+  }
+
+  /// Keep the display on while a session is open (wall-mounted dashboards).
+  bool get keepScreenOn => _keepScreenOn;
+  set keepScreenOn(bool v) {
+    _keepScreenOn = v;
+    _prefs.setBool('keepScreenOn', v);
+    notifyListeners();
+  }
+
+  /// Android: keep connections alive in the background with a foreground
+  /// service notification.
+  bool get backgroundConnection => _backgroundConnection;
+  set backgroundConnection(bool v) {
+    _backgroundConnection = v;
+    _prefs.setBool('backgroundConnection', v);
+    notifyListeners();
+  }
 
   ThemeMode get themeMode => _themeMode;
   set themeMode(ThemeMode v) {

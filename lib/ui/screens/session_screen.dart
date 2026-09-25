@@ -7,6 +7,7 @@ import '../../core/formatters.dart';
 import '../../services/app_settings.dart';
 import '../../services/broker_session.dart';
 import '../../services/exporter.dart';
+import '../../services/keep_alive.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'profile_editor_screen.dart';
@@ -41,109 +42,113 @@ class _SessionScreenState extends State<SessionScreen> {
       StatsTab(session: session),
     ];
 
-    return Scaffold(
-      appBar: AppBar(
-        titleSpacing: 0,
-        title: ListenableBuilder(
-          listenable: session,
-          builder: (context, _) => _Title(session: session),
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'Subscriptions',
-            icon: const Icon(Icons.filter_alt_outlined),
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => SubscriptionsScreen(session: session),
+    return KeepScreenOn(
+      enabled: context.select<AppSettings, bool>((s) => s.keepScreenOn),
+      child: Scaffold(
+        appBar: AppBar(
+          titleSpacing: 0,
+          title: ListenableBuilder(
+            listenable: session,
+            builder: (context, _) => _Title(session: session),
+          ),
+          actions: [
+            IconButton(
+              tooltip: 'Subscriptions',
+              icon: const Icon(Icons.filter_alt_outlined),
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => SubscriptionsScreen(session: session),
+                ),
               ),
             ),
-          ),
-          ListenableBuilder(
-            listenable: session,
-            builder: (context, _) => session.state == SessionState.disconnected
-                ? IconButton(
-                    tooltip: 'Connect',
-                    icon: const Icon(
-                      Icons.power_settings_new,
-                      color: AppTheme.success,
+            ListenableBuilder(
+              listenable: session,
+              builder: (context, _) =>
+                  session.state == SessionState.disconnected
+                  ? IconButton(
+                      tooltip: 'Connect',
+                      icon: const Icon(
+                        Icons.power_settings_new,
+                        color: AppTheme.success,
+                      ),
+                      onPressed: session.connect,
+                    )
+                  : IconButton(
+                      tooltip: 'Disconnect',
+                      icon: const Icon(
+                        Icons.power_settings_new,
+                        color: AppTheme.danger,
+                      ),
+                      onPressed: session.disconnect,
                     ),
-                    onPressed: session.connect,
-                  )
-                : IconButton(
-                    tooltip: 'Disconnect',
-                    icon: const Icon(
-                      Icons.power_settings_new,
-                      color: AppTheme.danger,
-                    ),
-                    onPressed: session.disconnect,
-                  ),
-          ),
-          PopupMenuButton<String>(
-            onSelected: _onMenu,
-            itemBuilder: (_) => const [
-              PopupMenuItem(
-                value: 'export_json',
-                child: Text('Export messages (JSON)'),
-              ),
-              PopupMenuItem(
-                value: 'export_csv',
-                child: Text('Export messages (CSV)'),
-              ),
-              PopupMenuItem(value: 'clear', child: Text('Clear all data')),
-              PopupMenuItem(value: 'edit', child: Text('Edit connection')),
-            ],
-          ),
-        ],
-      ),
-      body: Column(
-        children: [
-          ListenableBuilder(
-            listenable: session,
-            builder: (context, _) => _ConnectionBanner(session: session),
-          ),
-          Expanded(
-            child: IndexedStack(
-              index: _tab,
-              children: [
-                // Hidden tabs stop rebuilding on every incoming message.
-                for (var i = 0; i < tabs.length; i++)
-                  TickerMode(enabled: i == _tab, child: tabs[i]),
+            ),
+            PopupMenuButton<String>(
+              onSelected: _onMenu,
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: 'export_json',
+                  child: Text('Export messages (JSON)'),
+                ),
+                PopupMenuItem(
+                  value: 'export_csv',
+                  child: Text('Export messages (CSV)'),
+                ),
+                PopupMenuItem(value: 'clear', child: Text('Clear all data')),
+                PopupMenuItem(value: 'edit', child: Text('Edit connection')),
               ],
             ),
-          ),
-        ],
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.account_tree_outlined),
-            selectedIcon: Icon(Icons.account_tree),
-            label: 'Topics',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.stream_outlined),
-            selectedIcon: Icon(Icons.stream),
-            label: 'Stream',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.send_outlined),
-            selectedIcon: Icon(Icons.send),
-            label: 'Publish',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.push_pin_outlined),
-            selectedIcon: Icon(Icons.push_pin),
-            label: 'Watch',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.insights_outlined),
-            selectedIcon: Icon(Icons.insights),
-            label: 'Stats',
-          ),
-        ],
+          ],
+        ),
+        body: Column(
+          children: [
+            ListenableBuilder(
+              listenable: session,
+              builder: (context, _) => _ConnectionBanner(session: session),
+            ),
+            Expanded(
+              child: IndexedStack(
+                index: _tab,
+                children: [
+                  // Hidden tabs stop rebuilding on every incoming message.
+                  for (var i = 0; i < tabs.length; i++)
+                    TickerMode(enabled: i == _tab, child: tabs[i]),
+                ],
+              ),
+            ),
+          ],
+        ),
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: _tab,
+          onDestinationSelected: (i) => setState(() => _tab = i),
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.account_tree_outlined),
+              selectedIcon: Icon(Icons.account_tree),
+              label: 'Topics',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.stream_outlined),
+              selectedIcon: Icon(Icons.stream),
+              label: 'Stream',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.send_outlined),
+              selectedIcon: Icon(Icons.send),
+              label: 'Publish',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.push_pin_outlined),
+              selectedIcon: Icon(Icons.push_pin),
+              label: 'Watch',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.insights_outlined),
+              selectedIcon: Icon(Icons.insights),
+              label: 'Stats',
+            ),
+          ],
+        ),
       ),
     );
   }

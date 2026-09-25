@@ -1,17 +1,33 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../models/connection_profile.dart';
 import 'app_settings.dart';
 import 'broker_session.dart';
 import 'profile_store.dart';
+import 'snapshot_store.dart';
 
 /// Owns one [BrokerSession] per profile so several brokers can be connected
 /// at the same time.
 class SessionManager extends ChangeNotifier {
-  SessionManager(this._store, this._settings, {this.transportFactory}) {
+  SessionManager(
+    this._store,
+    this._settings, {
+    this.transportFactory,
+    this.snapshots,
+  }) {
     _store.addListener(_syncProfiles);
     _settings.addListener(_syncSettings);
+    if (snapshots != null) {
+      _autosave = Timer.periodic(const Duration(minutes: 1), (_) => saveAll());
+    }
   }
+
+  /// Where the latest topic values are persisted between app runs.
+  final SnapshotStore? snapshots;
+  Timer? _autosave;
+  final Map<String, int> _savedVersion = {};
 
   final ProfileStore _store;
   final AppSettings _settings;
@@ -35,6 +51,12 @@ class SessionManager extends ChangeNotifier {
         transportFactory: transportFactory,
       );
       s.addListener(_onSessionChanged);
+      final snap = snapshots;
+      if (snap != null && _settings.rememberValues) {
+        snap.load(profile.id).then((records) {
+          if (_sessions[profile.id] == s) s.restore(records);
+        });
+      }
       // May be called during build; notify afterwards.
       Future.microtask(notifyListeners);
       return s;
@@ -52,13 +74,34 @@ class SessionManager extends ChangeNotifier {
 
   String _stateSummary = '';
 
+  /// Saves the latest topic values of every session that changed.
+  Future<void> saveAll() async {
+    final snap = snapshots;
+    if (snap == null || !_settings.rememberValues) return;
+    for (final e in _sessions.entries.toList()) {
+      final version = e.value.dataVersion;
+      if (_savedVersion[e.key] == version) continue;
+      _savedVersion[e.key] = version;
+      await snap.save(e.key, e.value.latestValues.toList());
+    }
+  }
+
   Future<void> close(String profileId) async {
-    final s = _sessions.remove(profileId);
+    final s = _sessions[profileId];
     if (s == null) return;
+    await saveAll();
+    _sessions.remove(profileId);
     s.removeListener(_onSessionChanged);
     await s.disconnect();
     s.dispose();
     notifyListeners();
+  }
+
+  /// Closes the session and deletes its saved values (profile deleted).
+  Future<void> forget(String profileId) async {
+    await close(profileId);
+    _savedVersion.remove(profileId);
+    await snapshots?.delete(profileId);
   }
 
   /// Retries any session waiting to reconnect (e.g. when the app returns to
@@ -73,7 +116,7 @@ class SessionManager extends ChangeNotifier {
     for (final id in _sessions.keys.toList()) {
       final p = _store.byId(id);
       if (p == null) {
-        close(id);
+        forget(id);
       } else if (!identical(p, _sessions[id]!.profile)) {
         _sessions[id]!.profile = p;
       }
@@ -81,6 +124,12 @@ class SessionManager extends ChangeNotifier {
   }
 
   void _syncSettings() {
+    if (!_settings.rememberValues) {
+      for (final id in _sessions.keys) {
+        snapshots?.delete(id);
+      }
+      _savedVersion.clear();
+    }
     for (final s in _sessions.values) {
       s.tree.applyHistoryLimit(_settings.historyPerTopic);
       s.streamLimit = _settings.streamLimit;
@@ -89,6 +138,7 @@ class SessionManager extends ChangeNotifier {
 
   @override
   void dispose() {
+    _autosave?.cancel();
     _store.removeListener(_syncProfiles);
     _settings.removeListener(_syncSettings);
     for (final s in _sessions.values) {

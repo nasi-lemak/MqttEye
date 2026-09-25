@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/payload_codec.dart';
 import '../../services/app_settings.dart';
+import '../../services/keep_alive.dart';
 import '../../services/profile_store.dart';
 import '../widgets/common.dart';
 
@@ -65,6 +66,39 @@ class SettingsScreen extends StatelessWidget {
               onChanged: (v) => s.defaultFormat = v!,
             ),
           ),
+          const SectionHeader('Connection'),
+          SwitchListTile(
+            title: const Text('Remember last values'),
+            subtitle: const Text(
+              'Show the latest value of every topic right after reopening the app',
+            ),
+            value: s.rememberValues,
+            onChanged: (v) => s.rememberValues = v,
+          ),
+          SwitchListTile(
+            title: const Text('Keep screen on'),
+            subtitle: const Text('While a broker session is open'),
+            value: s.keepScreenOn,
+            onChanged: (v) => s.keepScreenOn = v,
+          ),
+          if (BackgroundConnection.isSupported)
+            SwitchListTile(
+              title: const Text('Stay connected in background'),
+              subtitle: const Text(
+                'Keeps receiving while the app is in the background, with an '
+                'ongoing notification. Uses more battery.',
+              ),
+              value: s.backgroundConnection,
+              onChanged: (v) => s.backgroundConnection = v,
+            )
+          else
+            const ListTile(
+              title: Text('Background connection'),
+              subtitle: Text(
+                'iOS pauses apps in the background, so connections close '
+                'and reconnect automatically when you return.',
+              ),
+            ),
           const SectionHeader('Memory'),
           ListTile(
             title: const Text('History per topic'),

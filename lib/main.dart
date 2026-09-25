@@ -1,11 +1,16 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
 import 'services/app_settings.dart';
+import 'services/keep_alive.dart';
 import 'services/profile_store.dart';
 import 'services/session_manager.dart';
+import 'services/snapshot_store.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -13,7 +18,13 @@ Future<void> main() async {
   final settings = AppSettings(prefs);
   final store = ProfileStore(prefs, const SecureSecretStore());
   await store.load();
-  final sessions = SessionManager(store, settings);
+  final support = await getApplicationSupportDirectory();
+  final sessions = SessionManager(
+    store,
+    settings,
+    snapshots: SnapshotStore(Directory('${support.path}/snapshots')),
+  );
+  BackgroundConnection(sessions, settings);
 
   runApp(
     MultiProvider(

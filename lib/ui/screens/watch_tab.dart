@@ -244,6 +244,10 @@ class _WatchCard extends StatelessWidget {
                           ),
                           const SizedBox(width: 8),
                           if (m.retain) const RetainTag(),
+                          if (m.restored) ...[
+                            const SizedBox(width: 4),
+                            const Tag('last session', icon: Icons.history),
+                          ],
                           const SizedBox(width: 4),
                           Text(
                             '${node!.messageCount} msgs',

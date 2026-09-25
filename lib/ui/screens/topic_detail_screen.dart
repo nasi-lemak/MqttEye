@@ -359,6 +359,12 @@ class _ValueTab extends StatelessWidget {
             Tag(PayloadCodec.formatBytes(m.size)),
             Tag(m.decoded.decoder ?? m.decoded.kind.name.toUpperCase()),
             Tag('${node.messageCount} msgs'),
+            if (m.restored)
+              const Tag(
+                'last session',
+                icon: Icons.history,
+                tooltip: 'Saved when the app last ran; not received live yet',
+              ),
           ],
         ),
         const SizedBox(height: 16),
@@ -483,7 +489,13 @@ class _ChartTabState extends State<_ChartTab> {
             'fields inside JSON payloads.',
       );
     }
-    final field = keys.contains(_field) ? _field! : keys.first;
+    // Prefer Sparkplug metrics over bookkeeping fields such as `seq`.
+    final field = keys.contains(_field)
+        ? _field!
+        : keys.firstWhere(
+            (k) => k.startsWith('metrics.'),
+            orElse: () => keys.first,
+          );
     final points = <ChartPoint>[
       for (var i = 0; i < history.length; i++)
         if (fieldsPer[i].containsKey(field))

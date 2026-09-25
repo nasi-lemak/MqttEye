@@ -48,6 +48,10 @@ allow_anonymous false
 password_file $DIR/passwd
 CONF
 
+# As root Mosquitto drops to the `mosquitto` user, which can't read the
+# private temp dir; keep running as root instead.
+if [ "$(id -u)" = 0 ]; then echo "user root" >> mosquitto.conf; fi
+
 mosquitto -c mosquitto.conf -d
 sleep 1
 echo "export MQTTEYE_TEST_BROKER=127.0.0.1"

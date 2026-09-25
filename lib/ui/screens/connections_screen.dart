@@ -9,6 +9,7 @@ import '../../services/profile_store.dart';
 import '../../services/session_manager.dart';
 import '../widgets/common.dart';
 import 'profile_editor_screen.dart';
+import 'qr_screens.dart';
 import 'session_screen.dart';
 import 'settings_screen.dart';
 
@@ -31,10 +32,26 @@ class ConnectionsScreen extends StatelessWidget {
           ],
         ),
         actions: [
-          IconButton(
+          PopupMenuButton<String>(
             tooltip: 'Import connections',
             icon: const Icon(Icons.download_outlined),
-            onPressed: () => _import(context),
+            onSelected: (v) => v == 'scan' ? _scan(context) : _import(context),
+            itemBuilder: (_) => const [
+              PopupMenuItem(
+                value: 'scan',
+                child: ListTile(
+                  leading: Icon(Icons.qr_code_scanner),
+                  title: Text('Scan QR code'),
+                ),
+              ),
+              PopupMenuItem(
+                value: 'paste',
+                child: ListTile(
+                  leading: Icon(Icons.content_paste),
+                  title: Text('Paste JSON'),
+                ),
+              ),
+            ],
           ),
           IconButton(
             tooltip: 'Settings',
@@ -72,6 +89,16 @@ class ConnectionsScreen extends StatelessWidget {
         context,
         MaterialPageRoute(builder: (_) => ProfileEditorScreen(profile: p)),
       );
+
+  static Future<void> _scan(BuildContext context) async {
+    final n = await Navigator.push<int>(
+      context,
+      MaterialPageRoute(builder: (_) => const ScanProfileScreen()),
+    );
+    if (n != null && context.mounted) {
+      showSnack(context, 'Imported $n connection(s)');
+    }
+  }
 
   static Future<void> _import(BuildContext context) async {
     final controller = TextEditingController();
@@ -223,6 +250,8 @@ class _ProfileCard extends StatelessWidget {
             );
           case 'duplicate':
             store.save(profile.copy(newIdentity: true));
+          case 'qr':
+            await showProfileQr(context, profile);
           case 'export':
             await copyToClipboard(
               context,
@@ -239,7 +268,7 @@ class _ProfileCard extends StatelessWidget {
               destructive: true,
             );
             if (ok) {
-              await manager.close(profile.id);
+              await manager.forget(profile.id);
               await store.delete(profile.id);
             }
         }
@@ -247,6 +276,7 @@ class _ProfileCard extends StatelessWidget {
       itemBuilder: (_) => [
         const PopupMenuItem(value: 'edit', child: Text('Edit')),
         const PopupMenuItem(value: 'duplicate', child: Text('Duplicate')),
+        const PopupMenuItem(value: 'qr', child: Text('Share as QR code')),
         const PopupMenuItem(value: 'export', child: Text('Copy as JSON')),
         if (session != null && session.state != SessionState.disconnected)
           const PopupMenuItem(value: 'disconnect', child: Text('Disconnect')),

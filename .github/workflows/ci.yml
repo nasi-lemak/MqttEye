@@ -30,6 +30,12 @@ jobs:
   android:
     runs-on: ubuntu-latest
     needs: test
+    env:
+      # Optional release signing; without these secrets the debug key is used.
+      MQTTEYE_KEYSTORE_BASE64: ${{ secrets.MQTTEYE_KEYSTORE_BASE64 }}
+      MQTTEYE_KEYSTORE_PASSWORD: ${{ secrets.MQTTEYE_KEYSTORE_PASSWORD }}
+      MQTTEYE_KEY_ALIAS: ${{ secrets.MQTTEYE_KEY_ALIAS }}
+      MQTTEYE_KEY_PASSWORD: ${{ secrets.MQTTEYE_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -41,11 +47,21 @@ jobs:
           flutter-version: 3.47.5
           channel: stable
           cache: true
+      - name: Decode signing key
+        if: env.MQTTEYE_KEYSTORE_BASE64 != ''
+        run: |
+          echo "$MQTTEYE_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          echo "MQTTEYE_KEYSTORE_PATH=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
       - run: flutter build apk --release
+      - run: flutter build appbundle --release
       - uses: actions/upload-artifact@v4
         with:
           name: mqtteye-apk
           path: build/app/outputs/flutter-apk/app-release.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mqtteye-aab
+          path: build/app/outputs/bundle/release/app-release.aab
 
   ios:
     runs-on: macos-latest

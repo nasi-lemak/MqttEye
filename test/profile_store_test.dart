@@ -90,4 +90,30 @@ void main() {
     p.appendRandomSuffix = false;
     expect(p.effectiveClientId(), 'abc');
   });
+
+  test('QR export fits and never contains secrets', () async {
+    final store = ProfileStore(prefs, secrets);
+    final p = sample()
+      ..caCertPem =
+          '-----BEGIN CERTIFICATE-----\n${'A' * 1500}\n-----END CERTIFICATE-----'
+      ..templates = [
+        for (var i = 0; i < 20; i++)
+          PublishTemplate(
+            name: 'template $i',
+            topic: 'a/b/$i',
+            payload: 'x' * 40,
+          ),
+      ];
+    final dropped = <String>[];
+    final qr = store.exportForQr(p, dropped: dropped);
+    expect(qr.length, lessThanOrEqualTo(ProfileStore.qrMaxLength));
+    expect(qr, isNot(contains('s3cret')));
+    expect(qr, isNot(contains('PRIVATE KEY')));
+    expect(dropped, contains('saved messages'));
+
+    final n = await store.importJson(qr);
+    expect(n, 1);
+    expect(store.profiles.single.host, 'mqtt.example.com');
+    expect(store.profiles.single.password, isEmpty);
+  });
 }

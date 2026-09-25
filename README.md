@@ -14,6 +14,10 @@
 <img src="docs/screenshots/08_watch.png" width="200" alt="Watch list">
 <img src="docs/screenshots/09_stats.png" width="200" alt="Stats">
 </p>
+<p>
+<img src="docs/screenshots/10_sparkplug.png" width="200" alt="Sparkplug B decoded">
+<img src="docs/screenshots/11_sparkplug_chart.png" width="200" alt="Sparkplug metric chart">
+</p>
 
 ## Features
 
@@ -25,7 +29,10 @@
 - **Last Will & Testament**
 - **Automatic reconnect** with exponential back-off. It resubscribes after reconnecting and retries right away when the app returns to the foreground.
 - **Several brokers connected at the same time**, each with its own workspace
-- One-tap public test brokers (HiveMQ, Mosquitto, EMQX). Connections can be imported and exported as JSON.
+- One-tap public test brokers (HiveMQ, Mosquitto, EMQX). Connections can be imported and exported as JSON, or **shared by QR code** from phone to phone. Passwords and keys are never included.
+- **Remembers the last value of every topic**, so the tree and watch list are filled as soon as you reopen the app. Values from the previous session are marked "last session".
+- **Stay connected in the background** (Android, optional): an ongoing notification keeps connections alive while you use other apps. Android 15 limits this to 6 hours a day unless you return to the app. iOS doesn't allow long-lived background sockets, so the app reconnects when you return.
+- **Keep screen on** option, for dashboards on a wall or bench
 
 ### Topic tree (MQTT Explorer style)
 - A live hierarchical tree with natural sorting, so `sensor2` comes before `sensor10`
@@ -35,8 +42,13 @@
 - Long-press a row to copy it, publish to it, pin it, expand everything below it, or **delete retained messages**, either for one topic or for a whole subtree
 - `$SYS` topics can be shown or hidden
 
+### Industrial payloads
+- **Sparkplug B**: payloads on `spBv1.0/...` topics are decoded from Protobuf automatically. Metric names come from the NBIRTH/DBIRTH messages, so DATA messages that only carry aliases still show readable names. Metrics can be charted, diffed and watched like JSON fields.
+- You can **publish Sparkplug B** (for example an NCMD `Node Control/Rebirth`) by writing it as JSON.
+- A **Protobuf** view decodes any binary payload without a schema, showing field numbers with nested messages, strings and numbers.
+
 ### Topic details
-- **Value:** JSON with syntax highlighting, plus Text, **Hex dump** and Base64 views. Also shows metadata (QoS, retain, size, type) and **MQTT 5 properties**: user properties, content type, response topic, correlation data and expiry.
+- **Value:** JSON with syntax highlighting, plus Text, **Hex dump**, Base64 and Protobuf views. Also shows metadata (QoS, retain, size, type) and **MQTT 5 properties**: user properties, content type, response topic, correlation data and expiry.
 - **History:** every recent message with size, time since the previous message and a changed/unchanged marker. Long-press any two messages to compare them.
 - **Chart:** plots numbers, booleans (`true`/`ON` = 1) and **any numeric field inside JSON** (for example `sensor.temperature` or `values[0]`). Shows min, max and average, with a stepped mode.
 - **Diff:** a line diff of the last two payloads, or any two you pick, with JSON pretty-printed so changed fields line up
@@ -51,7 +63,7 @@
 
 ### Publish
 - Topic autocomplete from topics you've already seen
-- Text, **JSON** (checked before sending, with pretty-print and minify), **Hex** or **Base64** payloads
+- Text, **JSON** (checked before sending, with pretty-print and minify), **Hex**, **Base64** or **Sparkplug B** payloads
 - QoS 0/1/2 and retain
 - MQTT 5 user properties, content type, response topic, correlation data and message expiry
 - **Placeholders:** `{{timestamp}}`, `{{iso}}`, `{{counter}}`, `{{random}}`, `{{randomInt}}` and `{{uuid}}`
@@ -96,8 +108,25 @@ lib/
 ```
 
 - `MqttTransport` hides the differences between the [`mqtt_client`](https://pub.dev/packages/mqtt_client) and [`mqtt5_client`](https://pub.dev/packages/mqtt5_client) packages behind one interface. It also works around two library issues: `wss://` ignoring a private CA with MQTT 5, and `socketTimeout` shortening the CONNACK wait so much that TLS connections fail.
-- `BrokerSession` owns one connection. It handles reconnect with back-off, the topic tree, a bounded message stream, stats and the event log. UI updates are batched to about 8 per second, so busy brokers (thousands of messages per second) don't overwhelm the display.
+- `BrokerSession` owns one connection. It handles reconnect with back-off, the topic tree, a bounded message stream, stats, the event log and Sparkplug alias tracking. UI updates are batched to about 8 per second, and tabs you aren't looking at don't rebuild. The topic tree looks up known topics directly by path; a load test ingests 200,000 messages across 10,000 topics in about half a second.
 - Connection details are stored in `shared_preferences`. **Passwords and private keys** are stored in secure storage and never exported.
+
+## Release signing (Android)
+
+Release builds use the debug key unless you provide your own:
+
+1. Create a key once:
+   `keytool -genkey -v -keystore ~/mqtteye-upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload`
+2. Either create `android/key.properties` (it's git-ignored):
+   ```
+   storeFile=/home/you/mqtteye-upload.jks
+   storePassword=...
+   keyAlias=upload
+   keyPassword=...
+   ```
+   or, for CI, add these repository secrets: `MQTTEYE_KEYSTORE_BASE64` (the output of `base64 -w0 mqtteye-upload.jks`), `MQTTEYE_KEYSTORE_PASSWORD`, `MQTTEYE_KEY_ALIAS` and `MQTTEYE_KEY_PASSWORD`.
+
+CI then publishes a signed APK and a Play Store `.aab` as build artifacts.
 
 ## Tests
 
@@ -113,4 +142,6 @@ flutter test test/integration
 MQTTEYE_SCREENSHOTS=1 flutter test test/screenshots --update-goldens
 ```
 
-CI (`.github/workflows/ci.yml`) runs static analysis, the unit, widget and integration tests, an Android release build and an unsigned iOS build.
+CI (`.github/workflows/ci.yml`) runs static analysis, the unit, widget and integration tests, Android release builds (APK and AAB) and an unsigned iOS build.
+
+The app icon and splash screen are generated from `assets/icon/` with `dart run flutter_launcher_icons` and `dart run flutter_native_splash:create`.
