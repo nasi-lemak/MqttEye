@@ -196,13 +196,16 @@ class _SequenceEditorScreenState extends State<SequenceEditorScreen> {
                 DropdownButton<int>(
                   value: _seq.repeat,
                   items: [
-                    for (final (n, label) in const [
+                    for (final (n, label) in [
                       (1, 'once'),
                       (2, '2×'),
                       (5, '5×'),
                       (10, '10×'),
                       (100, '100×'),
                       (0, 'until stopped'),
+                      // Imported sequences may use another count.
+                      if (!const {0, 1, 2, 5, 10, 100}.contains(_seq.repeat))
+                        (_seq.repeat, '${_seq.repeat}×'),
                     ])
                       DropdownMenuItem(value: n, child: Text(label)),
                   ],
@@ -389,8 +392,12 @@ class _StepCardState extends State<_StepCard> {
                       final d = double.tryParse(v?.trim() ?? '');
                       return d == null || d < 0 ? 'Seconds, 0 or more' : null;
                     },
-                    onSaved: (v) =>
-                        s.waitMs = (double.parse(v!.trim()) * 1000).round(),
+                    // save() also runs before reordering/adding steps,
+                    // without validation: keep the old value if invalid.
+                    onSaved: (v) {
+                      final d = double.tryParse(v?.trim() ?? '');
+                      if (d != null && d >= 0) s.waitMs = (d * 1000).round();
+                    },
                   ),
                 ],
               ),

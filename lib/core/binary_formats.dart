@@ -70,7 +70,9 @@ class _Reader {
 Object? _jsonSafe(Object? v) => switch (v) {
   Uint8List b => 'base64:${base64Encode(b)}',
   double d when !d.isFinite => '$d',
-  Map m => {for (final e in m.entries) '${e.key}': _jsonSafe(e.value)},
+  Map m => {
+    for (final e in m.entries) '${_jsonSafe(e.key)}': _jsonSafe(e.value),
+  },
   List l => [for (final e in l) _jsonSafe(e)],
   _ => v,
 };
@@ -105,7 +107,19 @@ class Cbor {
     };
   }
 
-  static Object? _item(_Reader r) {
+  /// One data item. A break code (0xff) is only valid where an
+  /// indefinite-length container expects it, i.e. when [allowBreak] is set.
+  /// Every level of nesting (containers, tags, string chunks) counts toward
+  /// the depth limit so hostile input can't overflow the stack.
+  static Object? _item(_Reader r, {bool allowBreak = false}) {
+    r.enter();
+    final v = _value(r);
+    r.depth--;
+    if (identical(v, _break) && !allowBreak) throw const _Invalid();
+    return v;
+  }
+
+  static Object? _value(_Reader r) {
     final ib = r.u8();
     final major = ib >> 5, info = ib & 0x1f;
     switch (major) {
@@ -122,7 +136,7 @@ class Cbor {
         if (info == 31) {
           final parts = BytesBuilder();
           while (true) {
-            final p = _item(r);
+            final p = _item(r, allowBreak: true);
             if (identical(p, _break)) break;
             if (major == 2 && p is Uint8List) {
               parts.add(p);
@@ -138,11 +152,10 @@ class Cbor {
         final n = _arg(r, info);
         return major == 2 ? Uint8List.fromList(r.bytes(n)) : r.str(n);
       case 4:
-        r.enter();
         final out = <Object?>[];
         if (info == 31) {
           while (true) {
-            final e = _item(r);
+            final e = _item(r, allowBreak: true);
             if (identical(e, _break)) break;
             out.add(e);
           }
@@ -153,14 +166,12 @@ class Cbor {
             out.add(_item(r));
           }
         }
-        r.depth--;
         return out;
       case 5:
-        r.enter();
         final out = <Object?, Object?>{};
         if (info == 31) {
           while (true) {
-            final k = _item(r);
+            final k = _item(r, allowBreak: true);
             if (identical(k, _break)) break;
             out[k] = _item(r);
           }
@@ -172,7 +183,6 @@ class Cbor {
             out[key] = _item(r);
           }
         }
-        r.depth--;
         return out;
       case 6:
         _arg(r, info); // tag: show the tagged value as is

@@ -287,7 +287,9 @@ class PublishFormState extends State<PublishForm> {
         if (j['seq'] != null) 'seq': j['seq'],
         'metrics': j['metrics'],
       });
-    } else if (d.isBinary) {
+    } else if (d.isBinary || d.isStructured) {
+      // Structured payloads (CBOR, MessagePack, gzip, custom decoders) are
+      // shown decoded, but resending must use the original bytes.
       _encoding = PayloadEncoding.hex;
       _payload.text = PayloadCodec.toHex(m.payload);
     } else {

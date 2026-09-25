@@ -477,8 +477,9 @@ class BrokerSession extends ChangeNotifier {
     final current = rec.decoded.decoder;
     if (current != null && current.startsWith(decoderPrefix)) {
       rec.clearDecoded();
-    } else if (current != null) {
-      return; // Sparkplug etc. take precedence.
+    } else if (current == 'Sparkplug B') {
+      return; // Sparkplug takes precedence; auto-detected formats
+      // (gzip, CBOR, MessagePack) can still be overridden by the user.
     }
     if (list.isEmpty) return;
     for (final d in list) {

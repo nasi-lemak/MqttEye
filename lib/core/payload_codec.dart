@@ -109,7 +109,9 @@ class PayloadCodec {
     if (unpack) {
       final kind = Compression.kind(bytes);
       if (kind != null) {
-        final inner = Compression.tryDecompress(bytes);
+        // Decoding runs for every message on the UI thread and the result
+        // is kept with the message: only unpack modest payloads.
+        final inner = Compression.tryDecompress(bytes, maxBytes: 1 << 20);
         if (inner != null) {
           final d = decode(inner, unpack: false);
           if (!d.isBinary) return DecodedPayload.unpacked(kind, d);

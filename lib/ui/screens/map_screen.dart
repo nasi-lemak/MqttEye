@@ -54,6 +54,7 @@ class _MapScreenState extends State<MapScreen> {
   void dispose() {
     _tick?.cancel();
     _filter.dispose();
+    _map.dispose();
     super.dispose();
   }
 
@@ -112,7 +113,9 @@ class _MapScreenState extends State<MapScreen> {
           final items = _located();
           if (!_fitted && items.isNotEmpty) {
             _fitted = true;
-            WidgetsBinding.instance.addPostFrameCallback((_) => _fit(items));
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) _fit(items);
+            });
           }
           final selected = items.where((i) => i.topic == _selected).firstOrNull;
           final track = selected == null

@@ -40,6 +40,28 @@ void main() {
       expect(Cbor.tryDecode(h('0000')), isNull);
       expect(Cbor.tryDecode(h('9bffffffffffffffff')), isNull);
     });
+
+    test('rejects a break code outside indefinite-length items', () {
+      expect(Cbor.tryDecode(h('a16161ff')), isNull);
+      expect(Cbor.tryDecode(h('81ff')), isNull);
+      expect(Cbor.tryDecode(h('9fc6ffff')), isNull);
+      // Must not throw while auto-detecting either.
+      expect(PayloadCodec.decode(h('a16161ff')).isBinary, isTrue);
+    });
+
+    test('limits nesting through tags and string chunks', () {
+      final tags = Uint8List.fromList([
+        ...h('a16161'),
+        ...List.filled(100000, 0xc6),
+        0x01,
+      ]);
+      expect(Cbor.tryDecode(tags), isNull);
+      final chunks = Uint8List.fromList([
+        ...h('a16161'),
+        ...List.filled(100000, 0x5f),
+      ]);
+      expect(Cbor.tryDecode(chunks), isNull);
+    });
   });
 
   group('MessagePack', () {

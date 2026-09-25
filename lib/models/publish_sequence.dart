@@ -76,7 +76,7 @@ class PublishSequence {
   factory PublishSequence.fromJson(Map<String, dynamic> j) => PublishSequence(
     id: j['id'] as String?,
     name: j['name'] as String? ?? '',
-    repeat: (j['repeat'] as num?)?.toInt() ?? 1,
+    repeat: max(0, (j['repeat'] as num?)?.toInt() ?? 1),
     steps: (j['steps'] as List?)
         ?.map((e) => SequenceStep.fromJson(e as Map<String, dynamic>))
         .toList(),
