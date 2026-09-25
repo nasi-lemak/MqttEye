@@ -372,7 +372,9 @@ class _ValueBody extends StatelessWidget {
     final value = m == null ? null : tile.extract(m);
     final series = <double>[
       if (node != null)
-        for (final h in node!.history) ?tile.numeric(h),
+        // Only the tail feeds the sparkline; don't walk long histories.
+        for (final h in node!.history.skip(max(0, node!.history.length - 60)))
+          ?tile.numeric(h),
     ];
     final isScalar = value != null && value is! Map && value is! List;
     return Column(

@@ -296,14 +296,14 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
                   children: [if (m.retain) const RetainTag(), QosTag(m.qos)],
                 ),
                 onTap: _compare.isNotEmpty
-                    ? () => _toggleCompare(m)
+                    ? () => _toggleCompare(m, context)
                     : () => showMessageSheet(
                         context,
                         session,
                         m,
                         showOpenTopic: false,
                       ),
-                onLongPress: () => _toggleCompare(m),
+                onLongPress: () => _toggleCompare(m, context),
               );
             },
           ),
@@ -312,7 +312,8 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
     );
   }
 
-  void _toggleCompare(MqttMessageRecord m) {
+  /// [tabContext] must be below the DefaultTabController (a list item's).
+  void _toggleCompare(MqttMessageRecord m, BuildContext tabContext) {
     setState(() {
       if (!_compare.remove(m.id)) {
         if (_compare.length == 2) _compare.removeAt(0);
@@ -320,7 +321,7 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
       }
     });
     if (_compare.length == 2) {
-      DefaultTabController.maybeOf(context)?.animateTo(3);
+      DefaultTabController.maybeOf(tabContext)?.animateTo(3);
     }
   }
 

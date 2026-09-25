@@ -71,9 +71,8 @@ class _TableScreenState extends State<TableScreen> {
         builder: (context, _) {
           final fields = TopicTable.parseFields(_fields.text);
           final rows = TopicTable.build(session.tree, _filter.text, fields);
-          final sortCol = _sortColumn >= fields.length && fields.isNotEmpty
-              ? -1
-              : _sortColumn;
+          final columnCount = fields.isEmpty ? 1 : fields.length;
+          final sortCol = _sortColumn >= columnCount ? -1 : _sortColumn;
           TopicTable.sort(rows, sortCol, _ascending);
           final firstJson = rows
               .map((r) => r.last.decoded)

@@ -506,6 +506,8 @@ class _LiveBuilderState extends State<LiveBuilder> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    // Theme, media query etc. read by the builder changed: rebuild.
+    _dirty = true;
     final active = TickerMode.valuesOf(context).enabled;
     if (active == _active) return;
     _active = active;
@@ -585,11 +587,16 @@ class CenteredList extends StatelessWidget {
     required this.children,
     this.padding = EdgeInsets.zero,
     this.maxWidth = 760,
+    this.lazy = true,
   });
 
   final List<Widget> children;
   final EdgeInsets padding;
   final double maxWidth;
+
+  /// False for forms: every child stays built, so fields scrolled out of
+  /// view keep what the user typed.
+  final bool lazy;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -597,11 +604,18 @@ class CenteredList extends StatelessWidget {
       final side = box.maxWidth > maxWidth
           ? (box.maxWidth - maxWidth) / 2
           : 0.0;
-      return ListView(
-        padding:
-            padding.add(EdgeInsets.symmetric(horizontal: side)) as EdgeInsets,
-        children: children,
-      );
+      final pad =
+          padding.add(EdgeInsets.symmetric(horizontal: side)) as EdgeInsets;
+      if (!lazy) {
+        return SingleChildScrollView(
+          padding: pad,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children,
+          ),
+        );
+      }
+      return ListView(padding: pad, children: children);
     },
   );
 }

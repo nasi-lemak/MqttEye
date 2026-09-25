@@ -151,21 +151,32 @@ class KeepScreenOn extends StatefulWidget {
 }
 
 class _KeepScreenOnState extends State<KeepScreenOn> {
+  /// Several screens can want the screen on at once (a session and a
+  /// kiosk on top of it); only the last one to leave turns it off.
+  static int _holders = 0;
+
+  static void _hold(bool on) {
+    final before = _holders;
+    _holders = (_holders + (on ? 1 : -1)).clamp(0, 1 << 20);
+    if (before == 0 && _holders > 0) _apply(true);
+    if (before > 0 && _holders == 0) _apply(false);
+  }
+
   @override
   void initState() {
     super.initState();
-    _apply(widget.enabled);
+    if (widget.enabled) _hold(true);
   }
 
   @override
   void didUpdateWidget(KeepScreenOn old) {
     super.didUpdateWidget(old);
-    if (old.enabled != widget.enabled) _apply(widget.enabled);
+    if (old.enabled != widget.enabled) _hold(widget.enabled);
   }
 
   @override
   void dispose() {
-    if (widget.enabled) _apply(false);
+    if (widget.enabled) _hold(false);
     super.dispose();
   }
 

@@ -180,6 +180,7 @@ class _SequenceEditorScreenState extends State<SequenceEditorScreen> {
       body: Form(
         key: _form,
         child: CenteredList(
+          lazy: false,
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
             TextFormField(

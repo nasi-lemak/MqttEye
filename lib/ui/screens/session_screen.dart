@@ -47,6 +47,7 @@ class SessionScreen extends StatefulWidget {
 
 class _SessionScreenState extends State<SessionScreen> {
   late int _tab = widget.initialTab;
+  final _contentKey = GlobalKey();
 
   BrokerSession get session => widget.session;
 
@@ -243,29 +244,31 @@ class _SessionScreenState extends State<SessionScreen> {
             ),
           ],
         ),
-        body: wide
-            ? Row(
-                children: [
-                  NavigationRail(
-                    selectedIndex: _tab,
-                    onDestinationSelected: (i) => setState(() => _tab = i),
-                    labelType: NavigationRailLabelType.all,
-                    destinations: [
-                      for (final (icon, selected, label) in _destinations(
-                        context,
-                      ))
-                        NavigationRailDestination(
-                          icon: Icon(icon),
-                          selectedIcon: Icon(selected),
-                          label: Text(label),
-                        ),
-                    ],
-                  ),
-                  const VerticalDivider(width: 1),
-                  Expanded(child: content),
+        // Always a Row (rail only when wide) so the tabs' state survives
+        // rotating or resizing across the tablet breakpoint.
+        body: Row(
+          children: [
+            if (wide) ...[
+              NavigationRail(
+                selectedIndex: _tab,
+                onDestinationSelected: (i) => setState(() => _tab = i),
+                labelType: NavigationRailLabelType.all,
+                destinations: [
+                  for (final (icon, selected, label) in _destinations(context))
+                    NavigationRailDestination(
+                      icon: Icon(icon),
+                      selectedIcon: Icon(selected),
+                      label: Text(label),
+                    ),
                 ],
-              )
-            : content,
+              ),
+              const VerticalDivider(width: 1),
+            ],
+            Expanded(
+              child: KeyedSubtree(key: _contentKey, child: content),
+            ),
+          ],
+        ),
         bottomNavigationBar: wide
             ? null
             : NavigationBar(

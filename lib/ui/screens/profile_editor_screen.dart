@@ -105,6 +105,7 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
       body: Form(
         key: _form,
         child: CenteredList(
+          lazy: false,
           key: ValueKey(_formVersion),
           padding: const EdgeInsets.only(bottom: 48),
           children: [
@@ -198,7 +199,8 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
                             : null;
                       },
                       onChanged: (v) => p.port = int.tryParse(v) ?? p.port,
-                      onSaved: (v) => p.port = int.parse(v!),
+                      onSaved: (v) =>
+                          p.port = int.tryParse(v!.trim()) ?? p.port,
                     ),
                   ),
                 ],
@@ -752,7 +754,11 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
       final n = int.tryParse(v ?? '');
       return n == null || n < min || n > max ? '$min–$max' : null;
     },
-    onSaved: (v) => set(int.parse(v!)),
+    onSaved: (v) {
+      // Saved without validation by presets; keep the old value if invalid.
+      final n = int.tryParse(v!.trim());
+      if (n != null) set(n);
+    },
   );
 
   Widget _pad(Widget child) => Padding(

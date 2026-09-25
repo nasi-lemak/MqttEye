@@ -233,142 +233,151 @@ class _RuleEditorState extends State<_RuleEditor> {
       ),
       child: Form(
         key: _form,
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            Text(
-              widget.original == null ? 'New alert rule' : 'Edit alert rule',
-              style: theme.textTheme.titleLarge,
-            ),
-            const SizedBox(height: 16),
-            TopicField(
-              controller: _topic,
-              topics: () => widget.session.tree.allTopicNames,
-              label: 'Topic or filter',
-              hint: 'sensors/+/temperature',
-              onChanged: (_) => setState(() {}),
-              validator: (v) => TopicMatcher.validateFilter(v?.trim() ?? ''),
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _field,
-              autocorrect: false,
-              style: AppTheme.mono(context, size: 14),
-              decoration: const InputDecoration(
-                labelText: 'JSON field (optional)',
-                hintText: 'e.g. temperature or status.online',
+        // Not a lazy list: fields scrolled away keep their edits.
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                widget.original == null ? 'New alert rule' : 'Edit alert rule',
+                style: theme.textTheme.titleLarge,
               ),
-            ),
-            if (fields.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Wrap(
-                  spacing: 6,
-                  runSpacing: 4,
-                  children: [
-                    for (final f in fields.take(16))
-                      ActionChip(
-                        label: Text(f, style: AppTheme.mono(context, size: 11)),
-                        onPressed: () => setState(() => _field.text = f),
-                      ),
-                  ],
+              const SizedBox(height: 16),
+              TopicField(
+                controller: _topic,
+                topics: () => widget.session.tree.allTopicNames,
+                label: 'Topic or filter',
+                hint: 'sensors/+/temperature',
+                onChanged: (_) => setState(() {}),
+                validator: (v) => TopicMatcher.validateFilter(v?.trim() ?? ''),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _field,
+                autocorrect: false,
+                style: AppTheme.mono(context, size: 14),
+                decoration: const InputDecoration(
+                  labelText: 'JSON field (optional)',
+                  hintText: 'e.g. temperature or status.online',
                 ),
               ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  flex: 3,
-                  child: DropdownButtonFormField<AlertCondition>(
-                    initialValue: r.condition,
-                    decoration: const InputDecoration(labelText: 'When'),
-                    items: [
-                      for (final c in AlertCondition.values)
-                        DropdownMenuItem(value: c, child: Text(c.label)),
+              if (fields.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: [
+                      for (final f in fields.take(16))
+                        ActionChip(
+                          label: Text(
+                            f,
+                            style: AppTheme.mono(context, size: 11),
+                          ),
+                          onPressed: () => setState(() => _field.text = f),
+                        ),
                     ],
-                    onChanged: (v) => setState(() => r.condition = v!),
                   ),
                 ),
-                if (r.condition.needsValue) ...[
-                  const SizedBox(width: 8),
+              const SizedBox(height: 12),
+              Row(
+                children: [
                   Expanded(
-                    flex: 2,
-                    child: TextFormField(
-                      initialValue: r.value,
-                      decoration: const InputDecoration(labelText: 'Value'),
-                      validator: (v) {
-                        final s = v?.trim() ?? '';
-                        if (s.isEmpty) return 'Required';
-                        if ((r.condition == AlertCondition.above ||
-                                r.condition == AlertCondition.below) &&
-                            double.tryParse(s) == null) {
-                          return 'Number';
-                        }
-                        return null;
-                      },
-                      onSaved: (v) => r.value = v!.trim(),
+                    flex: 3,
+                    child: DropdownButtonFormField<AlertCondition>(
+                      initialValue: r.condition,
+                      decoration: const InputDecoration(labelText: 'When'),
+                      items: [
+                        for (final c in AlertCondition.values)
+                          DropdownMenuItem(value: c, child: Text(c.label)),
+                      ],
+                      onChanged: (v) => setState(() => r.condition = v!),
                     ),
                   ),
+                  if (r.condition.needsValue) ...[
+                    const SizedBox(width: 8),
+                    Expanded(
+                      flex: 2,
+                      child: TextFormField(
+                        initialValue: r.value,
+                        decoration: const InputDecoration(labelText: 'Value'),
+                        validator: (v) {
+                          final s = v?.trim() ?? '';
+                          if (s.isEmpty) return 'Required';
+                          if ((r.condition == AlertCondition.above ||
+                                  r.condition == AlertCondition.below) &&
+                              double.tryParse(s) == null) {
+                            return 'Number';
+                          }
+                          return null;
+                        },
+                        onSaved: (v) => r.value = v!.trim(),
+                      ),
+                    ),
+                  ],
                 ],
-              ],
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              initialValue: r.name,
-              decoration: const InputDecoration(
-                labelText: 'Name (optional)',
-                hintText: 'Freezer too warm',
               ),
-              onSaved: (v) => r.name = v!.trim(),
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              initialValue: '${r.cooldownSeconds}',
-              decoration: const InputDecoration(
-                labelText: 'Cooldown (seconds)',
-                helperText: 'Minimum time between alerts for the same topic',
+              const SizedBox(height: 12),
+              TextFormField(
+                initialValue: r.name,
+                decoration: const InputDecoration(
+                  labelText: 'Name (optional)',
+                  hintText: 'Freezer too warm',
+                ),
+                onSaved: (v) => r.name = v!.trim(),
               ),
-              keyboardType: TextInputType.number,
-              validator: (v) {
-                final n = int.tryParse(v?.trim() ?? '');
-                return n == null || n < 0 ? 'Whole number' : null;
-              },
-              onSaved: (v) => r.cooldownSeconds = int.parse(v!.trim()),
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('System notification'),
-              subtitle: const Text('When the app is in the background'),
-              value: r.notify,
-              onChanged: (v) => setState(() => r.notify = v),
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Ignore retained messages'),
-              subtitle: const Text('Skip old state replayed when subscribing'),
-              value: r.ignoreRetained,
-              onChanged: (v) => setState(() => r.ignoreRetained = v),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                if (widget.original != null)
-                  TextButton.icon(
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppTheme.danger,
+              const SizedBox(height: 12),
+              TextFormField(
+                initialValue: '${r.cooldownSeconds}',
+                decoration: const InputDecoration(
+                  labelText: 'Cooldown (seconds)',
+                  helperText: 'Minimum time between alerts for the same topic',
+                ),
+                keyboardType: TextInputType.number,
+                validator: (v) {
+                  final n = int.tryParse(v?.trim() ?? '');
+                  return n == null || n < 0 ? 'Whole number' : null;
+                },
+                onSaved: (v) => r.cooldownSeconds = int.parse(v!.trim()),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('System notification'),
+                subtitle: const Text('When the app is in the background'),
+                value: r.notify,
+                onChanged: (v) => setState(() => r.notify = v),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Ignore retained messages'),
+                subtitle: const Text(
+                  'Skip old state replayed when subscribing',
+                ),
+                value: r.ignoreRetained,
+                onChanged: (v) => setState(() => r.ignoreRetained = v),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  if (widget.original != null)
+                    TextButton.icon(
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppTheme.danger,
+                      ),
+                      onPressed: () {
+                        widget.session.removeAlertRule(r.id);
+                        Navigator.pop(context);
+                      },
+                      icon: const Icon(Icons.delete_outline),
+                      label: const Text('Delete'),
                     ),
-                    onPressed: () {
-                      widget.session.removeAlertRule(r.id);
-                      Navigator.pop(context);
-                    },
-                    icon: const Icon(Icons.delete_outline),
-                    label: const Text('Delete'),
-                  ),
-                const Spacer(),
-                FilledButton(onPressed: _save, child: const Text('Save')),
-              ],
-            ),
-          ],
+                  const Spacer(),
+                  FilledButton(onPressed: _save, child: const Text('Save')),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -42,13 +42,10 @@ class SeriesRef {
   String get label => field.isEmpty ? topic : '$topic › $field';
 
   /// Numeric value of this series in [m], if any.
-  double? valueOf(MqttMessageRecord m) => DashboardTile(
-    type: TileType.chart,
-    topic: topic,
-    field: field,
-    scale: scale,
-    offset: offset,
-  ).numeric(m);
+  double? valueOf(MqttMessageRecord m) {
+    final v = DashboardTile.asNumber(DashboardTile.extractField(m, field));
+    return v == null ? null : v * scale + offset;
+  }
 
   Map<String, dynamic> toJson() => {
     'topic': topic,
@@ -191,7 +188,10 @@ class DashboardTile {
       : (topic.isEmpty ? type.label : topic.split('/').last);
 
   /// The raw state value this tile displays, extracted from [m].
-  Object? extract(MqttMessageRecord m) {
+  Object? extract(MqttMessageRecord m) => extractField(m, field);
+
+  /// The whole payload (empty [field]) or a JSON field of [m].
+  static Object? extractField(MqttMessageRecord m, String field) {
     final d = m.decoded;
     if (field.trim().isEmpty) {
       if (d.isJson) return d.json;

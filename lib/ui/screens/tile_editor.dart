@@ -104,326 +104,332 @@ class _TileEditorState extends State<_TileEditor> {
       padding: pad,
       child: Form(
         key: _form,
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            Text(
-              widget.original == null ? 'Add tile' : 'Edit tile',
-              style: theme.textTheme.titleLarge,
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final type in TileType.values)
-                  ChoiceChip(
-                    label: Text(type.label),
-                    selected: t.type == type,
-                    showCheckmark: false,
-                    onSelected: (_) => setState(() {
-                      t.type = type;
-                      if (type == TileType.chart || type == TileType.image) {
-                        t.wide = true;
-                      }
-                    }),
-                  ),
-              ],
-            ),
-            Padding(
-              padding: const EdgeInsets.only(top: 6, bottom: 12),
-              child: Text(t.type.description, style: theme.textTheme.bodySmall),
-            ),
-            TextFormField(
-              initialValue: t.title,
-              decoration: const InputDecoration(labelText: 'Title'),
-              onSaved: (v) => t.title = v!.trim(),
-            ),
-            const SizedBox(height: 12),
-            TopicField(
-              controller: _topic,
-              topics: () => widget.session.tree.allTopicNames,
-              label: _needsState ? 'State topic' : 'Topic',
-              helper: _needsState
-                  ? 'Where the current value is read from'
-                  : 'Where commands are published',
-              onChanged: (_) => setState(() {}),
-              validator: (v) {
-                final s = v?.trim() ?? '';
-                if (s.isEmpty) {
-                  return _needsState || t.commandTopic.trim().isEmpty
-                      ? 'Required'
-                      : null;
-                }
-                return TopicMatcher.validateTopic(s);
-              },
-            ),
-            if (_needsState) ...[
+        // Not a lazy list: fields scrolled away keep their edits.
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                widget.original == null ? 'Add tile' : 'Edit tile',
+                style: theme.textTheme.titleLarge,
+              ),
               const SizedBox(height: 12),
-              TextFormField(
-                controller: _field,
-                autocorrect: false,
-                style: AppTheme.mono(context, size: 14),
-                decoration: const InputDecoration(
-                  labelText: 'JSON field (optional)',
-                  hintText: 'e.g. state or sensor.temperature',
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final type in TileType.values)
+                    ChoiceChip(
+                      label: Text(type.label),
+                      selected: t.type == type,
+                      showCheckmark: false,
+                      onSelected: (_) => setState(() {
+                        t.type = type;
+                        if (type == TileType.chart || type == TileType.image) {
+                          t.wide = true;
+                        }
+                      }),
+                    ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.only(top: 6, bottom: 12),
+                child: Text(
+                  t.type.description,
+                  style: theme.textTheme.bodySmall,
                 ),
+              ),
+              TextFormField(
+                initialValue: t.title,
+                decoration: const InputDecoration(labelText: 'Title'),
+                onSaved: (v) => t.title = v!.trim(),
+              ),
+              const SizedBox(height: 12),
+              TopicField(
+                controller: _topic,
+                topics: () => widget.session.tree.allTopicNames,
+                label: _needsState ? 'State topic' : 'Topic',
+                helper: _needsState
+                    ? 'Where the current value is read from'
+                    : 'Where commands are published',
                 onChanged: (_) => setState(() {}),
-              ),
-              if (fields.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Wrap(
-                    spacing: 6,
-                    runSpacing: 4,
-                    children: [
-                      for (final f in fields.take(16))
-                        ActionChip(
-                          label: Text(
-                            f,
-                            style: AppTheme.mono(context, size: 11),
-                          ),
-                          onPressed: () => setState(() => _field.text = f),
-                        ),
-                    ],
-                  ),
-                ),
-            ],
-            if (t.type != TileType.button &&
-                t.type != TileType.text &&
-                t.type != TileType.toggle &&
-                t.type != TileType.image) ...[
-              const SizedBox(height: 12),
-              TextFormField(
-                key: ValueKey('unit$_convVersion'),
-                initialValue: t.unit,
-                decoration: const InputDecoration(
-                  labelText: 'Unit',
-                  hintText: '°C, %, W…',
-                ),
-                onChanged: (v) => t.unit = v.trim(),
-                onSaved: (v) => t.unit = v!.trim(),
-              ),
-            ],
-            if (t.convertsValues) ..._conversion(context),
-            if (t.type == TileType.gauge || t.type == TileType.slider) ...[
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(child: _num('Min', t.min, (v) => t.min = v)),
-                  const SizedBox(width: 8),
-                  Expanded(child: _num('Max', t.max, (v) => t.max = v)),
-                  if (t.type == TileType.slider) ...[
-                    const SizedBox(width: 8),
-                    Expanded(child: _num('Step', t.step, (v) => t.step = v)),
-                  ],
-                ],
-              ),
-            ],
-            if (t.type == TileType.toggle) ...[
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextFormField(
-                      initialValue: t.onPayload,
-                      decoration: const InputDecoration(
-                        labelText: 'On payload',
-                      ),
-                      onSaved: (v) => t.onPayload = v!,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextFormField(
-                      initialValue: t.offPayload,
-                      decoration: const InputDecoration(
-                        labelText: 'Off payload',
-                      ),
-                      onSaved: (v) => t.offPayload = v!,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextFormField(
-                      initialValue: t.stateOn,
-                      decoration: const InputDecoration(
-                        labelText: 'State when on',
-                        hintText: 'Same as on payload',
-                      ),
-                      onSaved: (v) => t.stateOn = v!.trim(),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextFormField(
-                      initialValue: t.stateOff,
-                      decoration: const InputDecoration(
-                        labelText: 'State when off',
-                        hintText: 'Same as off payload',
-                      ),
-                      onSaved: (v) => t.stateOff = v!.trim(),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-            if (t.type.isControl) ...[
-              const SectionHeader(
-                'Command',
-                padding: EdgeInsets.fromLTRB(0, 20, 0, 8),
-              ),
-              TextFormField(
-                initialValue: t.commandTopic,
-                autocorrect: false,
-                style: AppTheme.mono(context, size: 14),
-                decoration: InputDecoration(
-                  labelText: 'Command topic',
-                  hintText: _topic.text.isEmpty
-                      ? 'devices/lamp/set'
-                      : _topic.text,
-                  helperText:
-                      t.type == TileType.button || t.type == TileType.text
-                      ? null
-                      : 'Leave empty to publish to the state topic',
-                ),
-                onChanged: (v) => t.commandTopic = v,
                 validator: (v) {
                   final s = v?.trim() ?? '';
-                  if (s.isEmpty) return null;
+                  if (s.isEmpty) {
+                    return _needsState || t.commandTopic.trim().isEmpty
+                        ? 'Required'
+                        : null;
+                  }
                   return TopicMatcher.validateTopic(s);
                 },
-                onSaved: (v) => t.commandTopic = v!.trim(),
               ),
-              if (t.type != TileType.toggle) ...[
+              if (_needsState) ...[
                 const SizedBox(height: 12),
                 TextFormField(
-                  initialValue: t.payload,
+                  controller: _field,
                   autocorrect: false,
-                  style: AppTheme.mono(context, size: 13),
-                  minLines: 1,
-                  maxLines: 4,
-                  decoration: InputDecoration(
-                    labelText: t.type == TileType.button
-                        ? 'Payload'
-                        : 'Payload template',
-                    hintText: t.type == TileType.button
-                        ? 'ON'
-                        : '{"brightness": {{value}}}',
-                    helperText: t.type == TileType.button
-                        ? null
-                        : '{{value}} is replaced; empty sends the value as is',
+                  style: AppTheme.mono(context, size: 14),
+                  decoration: const InputDecoration(
+                    labelText: 'JSON field (optional)',
+                    hintText: 'e.g. state or sensor.temperature',
                   ),
-                  onSaved: (v) => t.payload = v!,
+                  onChanged: (_) => setState(() {}),
+                ),
+                if (fields.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: [
+                        for (final f in fields.take(16))
+                          ActionChip(
+                            label: Text(
+                              f,
+                              style: AppTheme.mono(context, size: 11),
+                            ),
+                            onPressed: () => setState(() => _field.text = f),
+                          ),
+                      ],
+                    ),
+                  ),
+              ],
+              if (t.type != TileType.button &&
+                  t.type != TileType.text &&
+                  t.type != TileType.toggle &&
+                  t.type != TileType.image) ...[
+                const SizedBox(height: 12),
+                TextFormField(
+                  key: ValueKey('unit$_convVersion'),
+                  initialValue: t.unit,
+                  decoration: const InputDecoration(
+                    labelText: 'Unit',
+                    hintText: '°C, %, W…',
+                  ),
+                  onChanged: (v) => t.unit = v.trim(),
+                  onSaved: (v) => t.unit = v!.trim(),
                 ),
               ],
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  const Text('QoS'),
-                  const SizedBox(width: 10),
-                  SegmentedButton<int>(
-                    segments: const [
-                      ButtonSegment(value: 0, label: Text('0')),
-                      ButtonSegment(value: 1, label: Text('1')),
-                      ButtonSegment(value: 2, label: Text('2')),
+              if (t.convertsValues) ..._conversion(context),
+              if (t.type == TileType.gauge || t.type == TileType.slider) ...[
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(child: _num('Min', t.min, (v) => t.min = v)),
+                    const SizedBox(width: 8),
+                    Expanded(child: _num('Max', t.max, (v) => t.max = v)),
+                    if (t.type == TileType.slider) ...[
+                      const SizedBox(width: 8),
+                      Expanded(child: _num('Step', t.step, (v) => t.step = v)),
                     ],
-                    selected: {t.qos},
-                    showSelectedIcon: false,
-                    style: const ButtonStyle(
-                      visualDensity: VisualDensity.compact,
+                  ],
+                ),
+              ],
+              if (t.type == TileType.toggle) ...[
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextFormField(
+                        initialValue: t.onPayload,
+                        decoration: const InputDecoration(
+                          labelText: 'On payload',
+                        ),
+                        onSaved: (v) => t.onPayload = v!,
+                      ),
                     ),
-                    onSelectionChanged: (s) => setState(() => t.qos = s.first),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextFormField(
+                        initialValue: t.offPayload,
+                        decoration: const InputDecoration(
+                          labelText: 'Off payload',
+                        ),
+                        onSaved: (v) => t.offPayload = v!,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextFormField(
+                        initialValue: t.stateOn,
+                        decoration: const InputDecoration(
+                          labelText: 'State when on',
+                          hintText: 'Same as on payload',
+                        ),
+                        onSaved: (v) => t.stateOn = v!.trim(),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextFormField(
+                        initialValue: t.stateOff,
+                        decoration: const InputDecoration(
+                          labelText: 'State when off',
+                          hintText: 'Same as off payload',
+                        ),
+                        onSaved: (v) => t.stateOff = v!.trim(),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+              if (t.type.isControl) ...[
+                const SectionHeader(
+                  'Command',
+                  padding: EdgeInsets.fromLTRB(0, 20, 0, 8),
+                ),
+                TextFormField(
+                  initialValue: t.commandTopic,
+                  autocorrect: false,
+                  style: AppTheme.mono(context, size: 14),
+                  decoration: InputDecoration(
+                    labelText: 'Command topic',
+                    hintText: _topic.text.isEmpty
+                        ? 'devices/lamp/set'
+                        : _topic.text,
+                    helperText:
+                        t.type == TileType.button || t.type == TileType.text
+                        ? null
+                        : 'Leave empty to publish to the state topic',
                   ),
-                  const Spacer(),
-                  const Text('Retain'),
-                  Switch(
-                    value: t.retain,
-                    onChanged: (v) => setState(() => t.retain = v),
+                  onChanged: (v) => t.commandTopic = v,
+                  validator: (v) {
+                    final s = v?.trim() ?? '';
+                    if (s.isEmpty) return null;
+                    return TopicMatcher.validateTopic(s);
+                  },
+                  onSaved: (v) => t.commandTopic = v!.trim(),
+                ),
+                if (t.type != TileType.toggle) ...[
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    initialValue: t.payload,
+                    autocorrect: false,
+                    style: AppTheme.mono(context, size: 13),
+                    minLines: 1,
+                    maxLines: 4,
+                    decoration: InputDecoration(
+                      labelText: t.type == TileType.button
+                          ? 'Payload'
+                          : 'Payload template',
+                      hintText: t.type == TileType.button
+                          ? 'ON'
+                          : '{"brightness": {{value}}}',
+                      helperText: t.type == TileType.button ? null : '{{value}} is replaced; empty sends the value as is',
+                    ),
+                    onSaved: (v) => t.payload = v!,
                   ),
                 ],
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Ask before sending'),
-                subtitle: const Text(
-                  'For things like doors, locks or pumps, where a mistaken tap '
-                  'matters',
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    const Text('QoS'),
+                    const SizedBox(width: 10),
+                    SegmentedButton<int>(
+                      segments: const [
+                        ButtonSegment(value: 0, label: Text('0')),
+                        ButtonSegment(value: 1, label: Text('1')),
+                        ButtonSegment(value: 2, label: Text('2')),
+                      ],
+                      selected: {t.qos},
+                      showSelectedIcon: false,
+                      style: const ButtonStyle(
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      onSelectionChanged: (s) =>
+                          setState(() => t.qos = s.first),
+                    ),
+                    const Spacer(),
+                    const Text('Retain'),
+                    Switch(
+                      value: t.retain,
+                      onChanged: (v) => setState(() => t.retain = v),
+                    ),
+                  ],
                 ),
-                value: t.confirm,
-                onChanged: (v) => setState(() => t.confirm = v),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Ask before sending'),
+                  subtitle: const Text(
+                    'For things like doors, locks or pumps, where a mistaken tap '
+                    'matters',
+                  ),
+                  value: t.confirm,
+                  onChanged: (v) => setState(() => t.confirm = v),
+                ),
+              ],
+              const SectionHeader(
+                'Look',
+                padding: EdgeInsets.fromLTRB(0, 20, 0, 8),
               ),
-            ],
-            const SectionHeader(
-              'Look',
-              padding: EdgeInsets.fromLTRB(0, 20, 0, 8),
-            ),
-            SizedBox(
-              height: 34,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                children: [
-                  for (final c in _colors)
-                    GestureDetector(
-                      onTap: () => setState(() => t.color = c),
-                      child: Container(
-                        width: 30,
-                        height: 30,
-                        margin: const EdgeInsets.only(right: 10),
-                        decoration: BoxDecoration(
-                          color: c == null
-                              ? theme.colorScheme.primary
-                              : Color(c),
-                          shape: BoxShape.circle,
-                          border: t.color == c
-                              ? Border.all(
-                                  color: theme.colorScheme.onSurface,
-                                  width: 3,
+              SizedBox(
+                height: 34,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  children: [
+                    for (final c in _colors)
+                      GestureDetector(
+                        onTap: () => setState(() => t.color = c),
+                        child: Container(
+                          width: 30,
+                          height: 30,
+                          margin: const EdgeInsets.only(right: 10),
+                          decoration: BoxDecoration(
+                            color: c == null
+                                ? theme.colorScheme.primary
+                                : Color(c),
+                            shape: BoxShape.circle,
+                            border: t.color == c
+                                ? Border.all(
+                                    color: theme.colorScheme.onSurface,
+                                    width: 3,
+                                  )
+                                : null,
+                          ),
+                          child: c == null
+                              ? const Icon(
+                                  Icons.auto_awesome,
+                                  size: 14,
+                                  color: Colors.white,
                                 )
                               : null,
                         ),
-                        child: c == null
-                            ? const Icon(
-                                Icons.auto_awesome,
-                                size: 14,
-                                color: Colors.white,
-                              )
-                            : null,
                       ),
+                  ],
+                ),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Full width'),
+                value: t.wide,
+                onChanged: (v) => setState(() => t.wide = v),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  if (widget.original != null)
+                    TextButton.icon(
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppTheme.danger,
+                      ),
+                      onPressed: () {
+                        widget.session.removeTile(t.id);
+                        Navigator.pop(context);
+                      },
+                      icon: const Icon(Icons.delete_outline),
+                      label: const Text('Delete'),
                     ),
+                  const Spacer(),
+                  FilledButton(onPressed: _save, child: const Text('Save')),
                 ],
               ),
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Full width'),
-              value: t.wide,
-              onChanged: (v) => setState(() => t.wide = v),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                if (widget.original != null)
-                  TextButton.icon(
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppTheme.danger,
-                    ),
-                    onPressed: () {
-                      widget.session.removeTile(t.id);
-                      Navigator.pop(context);
-                    },
-                    icon: const Icon(Icons.delete_outline),
-                    label: const Text('Delete'),
-                  ),
-                const Spacer(),
-                FilledButton(onPressed: _save, child: const Text('Save')),
-              ],
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

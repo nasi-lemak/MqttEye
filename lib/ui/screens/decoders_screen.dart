@@ -161,78 +161,87 @@ class _DecoderEditorScreenState extends State<DecoderEditorScreen> {
           ),
         ],
       ),
-      body: ListView(
+      // Not a lazy list: fields scrolled away keep their edits.
+      body: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 48),
-        children: [
-          TextFormField(
-            initialValue: d.name,
-            decoration: const InputDecoration(labelText: 'Name'),
-            onChanged: (v) => d.name = v,
-          ),
-          const SizedBox(height: 12),
-          TopicField(
-            controller: _topic,
-            topics: () => widget.session.tree.allTopicNames,
-            label: 'Topic filter',
-            hint: 'sensors/+/raw',
-            onChanged: (_) => setState(() {}),
-          ),
-          const SizedBox(height: 12),
-          DropdownButtonFormField<DecoderKind>(
-            initialValue: d.kind,
-            decoration: const InputDecoration(labelText: 'Type'),
-            items: [
-              for (final k in DecoderKind.values)
-                DropdownMenuItem(value: k, child: Text(k.label)),
-            ],
-            onChanged: (v) => setState(() => d.kind = v!),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: Text(d.kind.description, style: theme.textTheme.bodySmall),
-          ),
-          const SizedBox(height: 12),
-          ...switch (d.kind) {
-            DecoderKind.binary => _binaryEditor(context),
-            DecoderKind.delimited => _delimitedEditor(),
-            DecoderKind.regex => _regexEditor(),
-            DecoderKind.keyValue => _kvEditor(),
-          },
-          const SectionHeader(
-            'Preview',
-            padding: EdgeInsets.fromLTRB(0, 24, 0, 8),
-          ),
-          if (sample == null)
-            Text(
-              'No message received on a matching topic yet.',
-              style: theme.textTheme.bodySmall,
-            )
-          else ...[
-            Text(
-              '${sample.topic} · ${PayloadCodec.preview(sample.decoded, sample.payload, maxLength: 60)}',
-              style: AppTheme.mono(context, size: 11.5),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextFormField(
+              initialValue: d.name,
+              decoration: const InputDecoration(labelText: 'Name'),
+              onChanged: (v) => d.name = v,
             ),
-            const SizedBox(height: 8),
-            preview == null
-                ? Text(
-                    'The latest payload does not fit this decoder.',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: AppTheme.danger,
+            const SizedBox(height: 12),
+            TopicField(
+              controller: _topic,
+              topics: () => widget.session.tree.allTopicNames,
+              label: 'Topic filter',
+              hint: 'sensors/+/raw',
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<DecoderKind>(
+              initialValue: d.kind,
+              decoration: const InputDecoration(labelText: 'Type'),
+              items: [
+                for (final k in DecoderKind.values)
+                  DropdownMenuItem(value: k, child: Text(k.label)),
+              ],
+              onChanged: (v) => setState(() => d.kind = v!),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(d.kind.description, style: theme.textTheme.bodySmall),
+            ),
+            const SizedBox(height: 12),
+            ...switch (d.kind) {
+              DecoderKind.binary => _binaryEditor(context),
+              DecoderKind.delimited => _delimitedEditor(),
+              DecoderKind.regex => _regexEditor(),
+              DecoderKind.keyValue => _kvEditor(),
+            },
+            const SectionHeader(
+              'Preview',
+              padding: EdgeInsets.fromLTRB(0, 24, 0, 8),
+            ),
+            if (sample == null)
+              Text(
+                'No message received on a matching topic yet.',
+                style: theme.textTheme.bodySmall,
+              )
+            else ...[
+              Text(
+                '${sample.topic} · ${PayloadCodec.preview(sample.decoded, sample.payload, maxLength: 60)}',
+                style: AppTheme.mono(context, size: 11.5),
+              ),
+              const SizedBox(height: 8),
+              preview == null
+                  ? Text(
+                      'The latest payload does not fit this decoder.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: AppTheme.danger,
+                      ),
+                    )
+                  : PayloadView(
+                      showToolbar: false,
+                      message:
+                          MqttMessageRecord(
+                              id: 0,
+                              topic: sample.topic,
+                              payload: sample.payload,
+                              qos: 0,
+                              retain: false,
+                              timestamp: sample.timestamp,
+                            )
+                            ..decoded = DecodedPayload.structured(
+                              'Preview',
+                              preview,
+                            ),
                     ),
-                  )
-                : PayloadView(
-                    showToolbar: false,
-                    message: MqttMessageRecord(
-                      id: 0,
-                      topic: sample.topic,
-                      payload: sample.payload,
-                      qos: 0,
-                      retain: false,
-                      timestamp: sample.timestamp,
-                    )..decoded = DecodedPayload.structured('Preview', preview),
-                  ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -283,6 +292,8 @@ class _DecoderEditorScreenState extends State<DecoderEditorScreen> {
   Widget _fieldRow(BuildContext context, int i) {
     final f = d.fields[i];
     return Card(
+      // Keyed so a removed row's text fields don't carry over to the next.
+      key: ObjectKey(f),
       margin: const EdgeInsets.only(bottom: 8),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(10, 8, 4, 8),
