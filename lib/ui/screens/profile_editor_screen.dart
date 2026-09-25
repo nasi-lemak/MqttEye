@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/cert_files.dart';
 import '../../core/topic_matcher.dart';
+import '../../models/broker_presets.dart';
 import '../../models/connection_profile.dart';
 import '../../services/profile_store.dart';
 import '../widgets/common.dart';
@@ -88,8 +89,10 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
       body: Form(
         key: _form,
         child: ListView(
+          key: ValueKey(_formVersion),
           padding: const EdgeInsets.only(bottom: 48),
           children: [
+            if (_isNew) ..._presetSection(context),
             const SectionHeader('General'),
             _pad(
               TextFormField(
@@ -217,39 +220,55 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
             ),
             const SectionHeader('Authentication'),
             _pad(
-              TextFormField(
-                initialValue: p.username,
-                decoration: const InputDecoration(labelText: 'Username'),
-                autocorrect: false,
-                onSaved: (v) => p.username = v!,
+              DropdownButtonFormField<AuthMode>(
+                initialValue: p.authMode,
+                decoration: const InputDecoration(labelText: 'Method'),
+                items: [
+                  for (final m in AuthMode.values)
+                    DropdownMenuItem(value: m, child: Text(m.label)),
+                ],
+                onChanged: (v) => setState(() => p.authMode = v!),
               ),
             ),
-            _pad(
-              TextFormField(
-                initialValue: p.password,
-                decoration: InputDecoration(
-                  labelText: 'Password',
-                  helperText: 'Stored in the device keychain',
-                  suffixIcon: IconButton(
-                    icon: Icon(
-                      _showPassword ? Icons.visibility_off : Icons.visibility,
-                    ),
-                    onPressed: () =>
-                        setState(() => _showPassword = !_showPassword),
-                  ),
+            if (p.authMode == AuthMode.azureSas) ..._azureFields(),
+            if (p.authMode == AuthMode.password) ...[
+              _pad(
+                TextFormField(
+                  initialValue: p.username,
+                  decoration: const InputDecoration(labelText: 'Username'),
+                  autocorrect: false,
+                  onSaved: (v) => p.username = v!,
                 ),
-                obscureText: !_showPassword,
-                autocorrect: false,
-                enableSuggestions: false,
-                onSaved: (v) => p.password = v!,
               ),
-            ),
+              _pad(
+                TextFormField(
+                  initialValue: p.password,
+                  decoration: InputDecoration(
+                    labelText: 'Password',
+                    helperText: 'Stored in the device keychain',
+                    suffixIcon: IconButton(
+                      icon: Icon(
+                        _showPassword ? Icons.visibility_off : Icons.visibility,
+                      ),
+                      onPressed: () =>
+                          setState(() => _showPassword = !_showPassword),
+                    ),
+                  ),
+                  obscureText: !_showPassword,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  onSaved: (v) => p.password = v!,
+                ),
+              ),
+            ],
             _pad(
               TextFormField(
                 key: ValueKey(p.clientId),
                 initialValue: p.clientId,
                 decoration: InputDecoration(
-                  labelText: 'Client ID',
+                  labelText: p.authMode == AuthMode.azureSas
+                      ? 'Device ID'
+                      : 'Client ID',
                   suffixIcon: IconButton(
                     tooltip: 'Generate',
                     icon: const Icon(Icons.casino_outlined),
@@ -484,6 +503,115 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
     }
   }
 
+  int _formVersion = 0;
+  BrokerPreset? _preset;
+
+  List<Widget> _presetSection(BuildContext context) {
+    final theme = Theme.of(context);
+    return [
+      const SectionHeader('Start from'),
+      SizedBox(
+        height: 40,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          children: [
+            for (final preset in BrokerPreset.all)
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ChoiceChip(
+                  avatar: Icon(preset.icon, size: 18),
+                  label: Text(preset.name),
+                  selected: _preset?.id == preset.id,
+                  showCheckmark: false,
+                  onSelected: (_) {
+                    _form.currentState?.save();
+                    setState(() {
+                      _preset = preset;
+                      preset.apply(p);
+                      _formVersion++;
+                    });
+                  },
+                ),
+              ),
+          ],
+        ),
+      ),
+      if (_preset != null && _preset!.guide.isNotEmpty)
+        _pad(
+          Card(
+            color: theme.colorScheme.primaryContainer.withValues(alpha: 0.35),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.lightbulb_outline,
+                    color: theme.colorScheme.primary,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      _preset!.guide,
+                      style: theme.textTheme.bodySmall,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+    ];
+  }
+
+  List<Widget> _azureFields() => [
+    _pad(
+      TextFormField(
+        initialValue: p.sasKey,
+        decoration: InputDecoration(
+          labelText: 'Device primary key',
+          helperText:
+              'Base64 key from IoT Hub → Devices. Stored in the keychain',
+          suffixIcon: IconButton(
+            icon: Icon(_showPassword ? Icons.visibility_off : Icons.visibility),
+            onPressed: () => setState(() => _showPassword = !_showPassword),
+          ),
+        ),
+        obscureText: !_showPassword,
+        autocorrect: false,
+        enableSuggestions: false,
+        validator: (v) {
+          final t = v?.trim() ?? '';
+          if (t.isEmpty) return 'Required for SAS authentication';
+          try {
+            base64Decode(t);
+          } on FormatException {
+            return 'Not valid Base64';
+          }
+          return null;
+        },
+        onSaved: (v) => p.sasKey = v!.trim(),
+      ),
+    ),
+    _pad(
+      _intField(
+        'Token lifetime (minutes)',
+        p.sasTtlMinutes,
+        1,
+        525600,
+        (v) => p.sasTtlMinutes = v,
+      ),
+    ),
+    _pad(
+      Text(
+        'Username is generated as <host>/<device ID>/?api-version=… and a '
+        'new SAS token is created on every connect.',
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
+    ),
+  ];
+
   List<Widget> _tlsSection() => [
     const SectionHeader('TLS'),
     SwitchListTile(
@@ -493,6 +621,19 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
       ),
       value: p.allowUntrusted,
       onChanged: (v) => setState(() => p.allowUntrusted = v),
+    ),
+    _pad(
+      TextFormField(
+        initialValue: p.alpn,
+        decoration: const InputDecoration(
+          labelText: 'ALPN protocols (optional)',
+          hintText: 'x-amzn-mqtt-ca',
+          helperText:
+              'Comma separated. AWS IoT Core on port 443 needs x-amzn-mqtt-ca',
+        ),
+        autocorrect: false,
+        onSaved: (v) => p.alpn = v!.trim(),
+      ),
     ),
     _pem(
       'CA certificate',

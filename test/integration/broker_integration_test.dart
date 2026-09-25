@@ -103,6 +103,14 @@ void main() {
         t.dispose();
       });
 
+      test('TLS with ALPN (as for AWS IoT on 443)', () async {
+        final p = profile(v, MqttProtocol.tls, tlsPort, withCa: true)
+          ..alpn = 'x-amzn-mqtt-ca';
+        final t = await connected(p);
+        await roundTrip(t);
+        t.dispose();
+      });
+
       test('TLS allowing untrusted certificate', () async {
         final t = await connected(
           profile(v, MqttProtocol.tls, tlsPort, untrusted: true),

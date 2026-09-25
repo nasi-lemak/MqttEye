@@ -29,6 +29,11 @@
 - **Last Will & Testament**
 - **Automatic reconnect** with exponential back-off. It resubscribes after reconnecting and retries right away when the app returns to the foreground.
 - **Several brokers connected at the same time**, each with its own workspace
+- **Cloud and home presets** with setup notes:
+  - **AWS IoT Core**: mutual TLS, port 443 via ALPN `x-amzn-mqtt-ca`
+  - **Azure IoT Hub**: username derived from the device ID, and a **SAS token generated from the device key on every connect**
+  - **HiveMQ Cloud**, **EMQX Cloud**, **Home Assistant** and **local Mosquitto**
+  - Custom **ALPN** protocols can be set for any TLS connection.
 - One-tap public test brokers (HiveMQ, Mosquitto, EMQX). Connections can be imported and exported as JSON, or **shared by QR code** from phone to phone. Passwords and keys are never included.
 - **Remembers the last value of every topic**, so the tree and watch list are filled as soon as you reopen the app. Values from the previous session are marked "last session".
 - **Stay connected in the background** (Android, optional): an ongoing notification keeps connections alive while you use other apps. Android 15 limits this to 6 hours a day unless you return to the app. iOS doesn't allow long-lived background sockets, so the app reconnects when you return.

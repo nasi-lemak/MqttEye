@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../core/azure_sas.dart';
 import 'alert_rule.dart';
 import 'dashboard.dart';
 
@@ -17,6 +18,15 @@ enum MqttProtocol {
 
   bool get isWebSocket => this == ws || this == wss;
   bool get isSecure => this == tls || this == wss;
+}
+
+/// How the client authenticates.
+enum AuthMode {
+  password('Username & password'),
+  azureSas('Azure IoT Hub SAS token');
+
+  const AuthMode(this.label);
+  final String label;
 }
 
 enum MqttVersion {
@@ -183,12 +193,16 @@ class ConnectionProfile {
     this.appendRandomSuffix = false,
     this.username = '',
     this.password = '',
+    this.authMode = AuthMode.password,
+    this.sasKey = '',
+    this.sasTtlMinutes = 60,
     this.keepAlive = 60,
     this.cleanSession = true,
     this.sessionExpiry = 0,
     this.autoReconnect = true,
     this.connectTimeout = 10,
     this.allowUntrusted = false,
+    this.alpn = '',
     this.caCertPem = '',
     this.clientCertPem = '',
     this.clientKeyPem = '',
@@ -228,12 +242,23 @@ class ConnectionProfile {
   bool appendRandomSuffix;
   String username;
   String password;
+  AuthMode authMode;
+
+  /// Azure IoT Hub device key (Base64). Secret.
+  String sasKey;
+
+  /// Lifetime of generated SAS tokens.
+  int sasTtlMinutes;
   int keepAlive;
   bool cleanSession;
   int sessionExpiry;
   bool autoReconnect;
   int connectTimeout;
   bool allowUntrusted;
+
+  /// TLS ALPN protocols, comma separated (e.g. `x-amzn-mqtt-ca` for AWS IoT
+  /// Core on port 443).
+  String alpn;
   String caCertPem;
   String clientCertPem;
   String clientKeyPem;
@@ -278,11 +303,46 @@ class ConnectionProfile {
     return '${protocol.scheme}$host:$port$path';
   }
 
+  /// Username and password to send, generating an Azure SAS token when
+  /// needed. [clientIdUsed] is the client id of this connection attempt.
+  (String?, String?) credentials({
+    required String clientIdUsed,
+    DateTime? now,
+  }) {
+    switch (authMode) {
+      case AuthMode.password:
+        return (
+          username.isEmpty ? null : username,
+          password.isEmpty ? null : password,
+        );
+      case AuthMode.azureSas:
+        final host = this.host.trim();
+        final expiry = (now ?? DateTime.now()).add(
+          Duration(minutes: sasTtlMinutes.clamp(1, 60 * 24 * 365)),
+        );
+        return (
+          AzureSas.username(host, clientIdUsed),
+          AzureSas.token(
+            hubHost: host,
+            deviceId: clientIdUsed,
+            keyBase64: sasKey,
+            expiry: expiry,
+          ),
+        );
+    }
+  }
+
+  List<String> get alpnProtocols => [
+    for (final p in alpn.split(','))
+      if (p.trim().isNotEmpty) p.trim(),
+  ];
+
   bool get hasTlsMaterial =>
       caCertPem.trim().isNotEmpty ||
       clientCertPem.trim().isNotEmpty ||
       clientKeyPem.trim().isNotEmpty ||
-      clientP12.isNotEmpty;
+      clientP12.isNotEmpty ||
+      alpn.trim().isNotEmpty;
 
   ConnectionProfile copy({bool newIdentity = false}) {
     final p = ConnectionProfile.fromJson(toJson(includeSecrets: true));
@@ -306,12 +366,15 @@ class ConnectionProfile {
     'clientId': clientId,
     'appendRandomSuffix': appendRandomSuffix,
     'username': username,
+    'authMode': authMode.name,
+    'sasTtlMinutes': sasTtlMinutes,
     'keepAlive': keepAlive,
     'cleanSession': cleanSession,
     'sessionExpiry': sessionExpiry,
     'autoReconnect': autoReconnect,
     'connectTimeout': connectTimeout,
     'allowUntrusted': allowUntrusted,
+    if (alpn.isNotEmpty) 'alpn': alpn,
     'caCertPem': caCertPem,
     'clientCertPem': clientCertPem,
     'will': will.toJson(),
@@ -326,6 +389,7 @@ class ConnectionProfile {
 
   Map<String, String> secretsJson() => {
     'password': password,
+    'sasKey': sasKey,
     'clientKeyPem': clientKeyPem,
     'clientKeyPassword': clientKeyPassword,
     'clientP12': clientP12,
@@ -333,6 +397,7 @@ class ConnectionProfile {
 
   void applySecrets(Map<String, dynamic> j) {
     password = j['password'] as String? ?? '';
+    sasKey = j['sasKey'] as String? ?? '';
     clientKeyPem = j['clientKeyPem'] as String? ?? '';
     clientKeyPassword = j['clientKeyPassword'] as String? ?? '';
     clientP12 = j['clientP12'] as String? ?? '';
@@ -357,12 +422,15 @@ class ConnectionProfile {
       clientId: j['clientId'] as String?,
       appendRandomSuffix: j['appendRandomSuffix'] as bool? ?? false,
       username: j['username'] as String? ?? '',
+      authMode: enumByName(AuthMode.values, j['authMode'], AuthMode.password),
+      sasTtlMinutes: (j['sasTtlMinutes'] as num?)?.toInt() ?? 60,
       keepAlive: (j['keepAlive'] as num?)?.toInt() ?? 60,
       cleanSession: j['cleanSession'] as bool? ?? true,
       sessionExpiry: (j['sessionExpiry'] as num?)?.toInt() ?? 0,
       autoReconnect: j['autoReconnect'] as bool? ?? true,
       connectTimeout: (j['connectTimeout'] as num?)?.toInt() ?? 10,
       allowUntrusted: j['allowUntrusted'] as bool? ?? false,
+      alpn: j['alpn'] as String? ?? '',
       caCertPem: j['caCertPem'] as String? ?? '',
       clientCertPem: j['clientCertPem'] as String? ?? '',
       will: LastWill.fromJson(j['will'] as Map<String, dynamic>?),

@@ -183,8 +183,19 @@ abstract class MqttTransport {
     return '$scheme://${profile.host.trim()}$path';
   }
 
+  (String?, String?) _credentials(String clientId) {
+    try {
+      return profile.credentials(clientIdUsed: clientId);
+    } on FormatException catch (e) {
+      throw MqttConnectError(e.message);
+    }
+  }
+
   SecurityContext _securityContext() {
     final ctx = SecurityContext(withTrustedRoots: true);
+    if (profile.alpnProtocols.isNotEmpty) {
+      ctx.setAlpnProtocols(profile.alpnProtocols, false);
+    }
     try {
       if (profile.caCertPem.trim().isNotEmpty) {
         ctx.setTrustedCertificatesBytes(utf8.encode(profile.caCertPem.trim()));
@@ -300,12 +311,10 @@ class _Mqtt3Transport extends MqttTransport {
       if (l != null) onPingLatency?.call(l);
     };
 
+    final (user, pass) = _credentials(clientId);
     try {
       await c
-          .connect(
-            p.username.isEmpty ? null : p.username,
-            p.password.isEmpty ? null : p.password,
-          )
+          .connect(user, pass)
           .timeout(_timeout + const Duration(seconds: 2));
     } catch (e) {
       _closing = true;
@@ -476,12 +485,10 @@ class _Mqtt5Transport extends MqttTransport {
     c.onSubscribeFail = (s) =>
         onSubscribeResult?.call(s.topic.rawTopic ?? '', false);
 
+    final (user, pass) = _credentials(clientId);
     try {
       await c
-          .connect(
-            p.username.isEmpty ? null : p.username,
-            p.password.isEmpty ? null : p.password,
-          )
+          .connect(user, pass)
           .timeout(_timeout + const Duration(seconds: 2));
     } catch (e) {
       _closing = true;
