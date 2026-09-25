@@ -45,7 +45,8 @@
   - **Azure IoT Hub**: username derived from the device ID, and a **SAS token generated from the device key on every connect**
   - **HiveMQ Cloud**, **EMQX Cloud**, **Home Assistant** and **local Mosquitto**
   - Custom **ALPN** protocols can be set for any TLS connection.
-- One-tap public test brokers (HiveMQ, Mosquitto, EMQX). Connections can be imported and exported as JSON, or **shared by QR code** from phone to phone. Passwords and keys are never included.
+- One-tap public test brokers (HiveMQ, Mosquitto, EMQX). Connections can be imported and exported as JSON, or **shared by QR code** from phone to phone. Passwords and keys are never included in exports.
+- **Bring your connections along:** import MQTT Explorer's `settings.json` (with its embedded certificates) or an MQTTX data export, from a file or the clipboard. Hosts, ports, transports, WebSocket paths, credentials, client IDs, subscriptions, Last Will, MQTT 5 and TLS options are all carried over. Credentials go straight into secure storage.
 - **Remembers the last value of every topic**, so the tree and watch list are filled as soon as you reopen the app. Values from the previous session are marked "last session".
 - **Stay connected in the background** (Android, optional): an ongoing notification keeps connections alive while you use other apps. Android 15 limits this to 6 hours a day unless you return to the app. iOS doesn't allow long-lived background sockets, so the app reconnects when you return.
 - **Keep screen on** option, for dashboards on a wall or bench

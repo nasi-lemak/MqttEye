@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -40,7 +43,11 @@ class ConnectionsScreen extends StatelessWidget {
           PopupMenuButton<String>(
             tooltip: 'Import connections',
             icon: const Icon(Icons.download_outlined),
-            onSelected: (v) => v == 'scan' ? _scan(context) : _import(context),
+            onSelected: (v) => switch (v) {
+              'scan' => _scan(context),
+              'file' => _importFile(context),
+              _ => _import(context),
+            },
             itemBuilder: (_) => const [
               PopupMenuItem(
                 value: 'scan',
@@ -54,6 +61,14 @@ class ConnectionsScreen extends StatelessWidget {
                 child: ListTile(
                   leading: Icon(Icons.content_paste),
                   title: Text('Paste JSON'),
+                ),
+              ),
+              PopupMenuItem(
+                value: 'file',
+                child: ListTile(
+                  leading: Icon(Icons.file_open_outlined),
+                  title: Text('Import file'),
+                  subtitle: Text('MqttEye, MQTT Explorer or MQTTX'),
                 ),
               ),
             ],
@@ -116,7 +131,8 @@ class ConnectionsScreen extends StatelessWidget {
   static Future<void> _import(BuildContext context) async {
     final controller = TextEditingController();
     final data = await Clipboard.getData('text/plain');
-    if (data?.text?.trimLeft().startsWith('{') ?? false) {
+    final clip = data?.text?.trimLeft() ?? '';
+    if (clip.startsWith('{') || clip.startsWith('[')) {
       controller.text = data!.text!;
     }
     if (!context.mounted) return;
@@ -130,7 +146,9 @@ class ConnectionsScreen extends StatelessWidget {
             controller: controller,
             maxLines: 10,
             decoration: const InputDecoration(
-              hintText: 'Paste exported MqttEye JSON',
+              hintText:
+                  'Paste exported MqttEye JSON, MQTT Explorer settings.json '
+                  'or an MQTTX export',
             ),
           ),
         ),
@@ -147,9 +165,58 @@ class ConnectionsScreen extends StatelessWidget {
       ),
     );
     if (json == null || json.trim().isEmpty || !context.mounted) return;
+    await _importText(context, json);
+  }
+
+  static Future<void> _importFile(BuildContext context) async {
+    final f = await FilePicker.pickFile(type: FileType.any);
+    if (f == null || !context.mounted) return;
     try {
-      final n = await context.read<ProfileStore>().importJson(json);
-      if (context.mounted) showSnack(context, 'Imported $n connection(s)');
+      final text = utf8.decode(await f.readAsBytes());
+      if (context.mounted) await _importText(context, text);
+    } catch (e) {
+      if (context.mounted) {
+        showSnack(context, 'Could not read ${f.name}: $e', error: true);
+      }
+    }
+  }
+
+  static Future<void> _importText(BuildContext context, String json) async {
+    try {
+      final r = await context.read<ProfileStore>().import(json);
+      if (!context.mounted) return;
+      final what =
+          'Imported ${r.count} connection(s)'
+          '${r.source == 'MqttEye' ? '' : ' from ${r.source}'}';
+      if (r.notes.isEmpty) {
+        showSnack(context, what);
+        return;
+      }
+      await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(what),
+          content: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final n in r.notes)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text('• $n'),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
     } catch (e) {
       if (context.mounted) showSnack(context, 'Import failed: $e', error: true);
     }

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/foreign_import.dart';
 import '../models/connection_profile.dart';
 
 /// Key/value storage for secrets (passwords, private keys).
@@ -179,8 +180,22 @@ class ProfileStore extends ChangeNotifier {
 
   /// Imports profiles from [json]; each imported profile gets a new id.
   /// Returns the number of profiles imported.
-  Future<int> importJson(String json) async {
+  Future<int> importJson(String json) async => (await import(json)).count;
+
+  /// Imports MqttEye exports, MQTT Explorer settings or MQTTX exports.
+  Future<ImportSummary> import(String json) async {
     final decoded = jsonDecode(json);
+    final foreign = ForeignImport.tryParse(decoded);
+    if (foreign != null) {
+      for (final p in foreign.profiles) {
+        await save(p);
+      }
+      return ImportSummary(
+        foreign.profiles.length,
+        source: foreign.source,
+        notes: foreign.notes,
+      );
+    }
     final List list;
     if (decoded is Map && decoded['profiles'] is List) {
       list = decoded['profiles'] as List;
@@ -199,6 +214,18 @@ class ProfileStore extends ChangeNotifier {
       await save(p);
       n++;
     }
-    return n;
+    return ImportSummary(n);
   }
+}
+
+/// Outcome of [ProfileStore.import].
+class ImportSummary {
+  const ImportSummary(
+    this.count, {
+    this.source = 'MqttEye',
+    this.notes = const [],
+  });
+  final int count;
+  final String source;
+  final List<String> notes;
 }
