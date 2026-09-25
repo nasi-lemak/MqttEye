@@ -1,0 +1,51 @@
+{
+  "@@locale": "en",
+
+  "importConnections": "Import connections",
+  "scanQrCode": "Scan QR code",
+  "pasteJson": "Paste JSON",
+  "importFile": "Import file",
+  "importFileFormats": "MqttEye, MQTT Explorer or MQTTX",
+  "importHint": "Paste exported MqttEye JSON, MQTT Explorer settings.json or an MQTTX export",
+  "recordings": "Recordings",
+  "settings": "Settings",
+  "newConnection": "New connection",
+  "addConnection": "Add connection",
+  "cancel": "Cancel",
+  "import": "Import",
+  "ok": "OK",
+  "delete": "Delete",
+  "edit": "Edit",
+  "duplicate": "Duplicate",
+  "checkConnection": "Check connection",
+  "shareAsQr": "Share as QR code",
+  "copyAsJson": "Copy as JSON",
+  "disconnect": "Disconnect",
+  "deleteConnectionTitle": "Delete \"{name}\"?",
+  "@deleteConnectionTitle": {
+    "placeholders": {"name": {"type": "String"}}
+  },
+  "importedCount": "{count, plural, =1{Imported 1 connection} other{Imported {count} connections}}",
+  "@importedCount": {
+    "placeholders": {"count": {"type": "int"}}
+  },
+  "importedCountFrom": "{count, plural, =1{Imported 1 connection from {source}} other{Imported {count} connections from {source}}}",
+  "@importedCountFrom": {
+    "placeholders": {"count": {"type": "int"}, "source": {"type": "String"}}
+  },
+  "welcomeTitle": "Explore your MQTT broker",
+  "welcomeMessage": "Add a connection to browse topics as a live tree, inspect and chart payloads, diff changes and publish test messages.",
+  "tryPublicBroker": "Try a public test broker",
+
+  "tabTopics": "Topics",
+  "tabStream": "Stream",
+  "tabPublish": "Publish",
+  "tabDashboard": "Dashboard",
+  "tabStats": "Stats",
+  "exportJson": "Export messages (JSON)",
+  "exportCsv": "Export messages (CSV)",
+  "clearAllData": "Clear all data",
+  "compareTopics": "Compare topics",
+  "payloadDecoders": "Payload decoders",
+  "editConnection": "Edit connection"
+}

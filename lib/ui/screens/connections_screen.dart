@@ -10,6 +10,7 @@ import '../../models/connection_profile.dart';
 import '../../services/broker_session.dart';
 import '../../services/profile_store.dart';
 import '../../services/session_manager.dart';
+import '../../l10n/l10n.dart';
 import '../widgets/common.dart';
 import 'diagnostics_screen.dart';
 import 'profile_editor_screen.dart';
@@ -41,40 +42,40 @@ class ConnectionsScreen extends StatelessWidget {
         ),
         actions: [
           PopupMenuButton<String>(
-            tooltip: 'Import connections',
+            tooltip: context.l10n.importConnections,
             icon: const Icon(Icons.download_outlined),
             onSelected: (v) => switch (v) {
               'scan' => _scan(context),
               'file' => _importFile(context),
               _ => _import(context),
             },
-            itemBuilder: (_) => const [
+            itemBuilder: (_) => [
               PopupMenuItem(
                 value: 'scan',
                 child: ListTile(
-                  leading: Icon(Icons.qr_code_scanner),
-                  title: Text('Scan QR code'),
+                  leading: const Icon(Icons.qr_code_scanner),
+                  title: Text(context.l10n.scanQrCode),
                 ),
               ),
               PopupMenuItem(
                 value: 'paste',
                 child: ListTile(
-                  leading: Icon(Icons.content_paste),
-                  title: Text('Paste JSON'),
+                  leading: const Icon(Icons.content_paste),
+                  title: Text(context.l10n.pasteJson),
                 ),
               ),
               PopupMenuItem(
                 value: 'file',
                 child: ListTile(
-                  leading: Icon(Icons.file_open_outlined),
-                  title: Text('Import file'),
-                  subtitle: Text('MqttEye, MQTT Explorer or MQTTX'),
+                  leading: const Icon(Icons.file_open_outlined),
+                  title: Text(context.l10n.importFile),
+                  subtitle: Text(context.l10n.importFileFormats),
                 ),
               ),
             ],
           ),
           IconButton(
-            tooltip: 'Recordings',
+            tooltip: context.l10n.recordings,
             icon: const Icon(Icons.video_library_outlined),
             onPressed: () => Navigator.push(
               context,
@@ -82,7 +83,7 @@ class ConnectionsScreen extends StatelessWidget {
             ),
           ),
           IconButton(
-            tooltip: 'Settings',
+            tooltip: context.l10n.settings,
             icon: const Icon(Icons.settings_outlined),
             onPressed: () => Navigator.push(
               context,
@@ -94,7 +95,7 @@ class ConnectionsScreen extends StatelessWidget {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _edit(context, null),
         icon: const Icon(Icons.add),
-        label: const Text('New connection'),
+        label: Text(context.l10n.newConnection),
       ),
       body: profiles.isEmpty
           ? _Welcome(onAdd: () => _edit(context, null))
@@ -124,7 +125,7 @@ class ConnectionsScreen extends StatelessWidget {
       MaterialPageRoute(builder: (_) => const ScanProfileScreen()),
     );
     if (n != null && context.mounted) {
-      showSnack(context, 'Imported $n connection(s)');
+      showSnack(context, context.l10n.importedCount(n));
     }
   }
 
@@ -139,27 +140,23 @@ class ConnectionsScreen extends StatelessWidget {
     final json = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Import connections'),
+        title: Text(ctx.l10n.importConnections),
         content: SizedBox(
           width: 480,
           child: TextField(
             controller: controller,
             maxLines: 10,
-            decoration: const InputDecoration(
-              hintText:
-                  'Paste exported MqttEye JSON, MQTT Explorer settings.json '
-                  'or an MQTTX export',
-            ),
+            decoration: InputDecoration(hintText: ctx.l10n.importHint),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
+            child: Text(ctx.l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, controller.text),
-            child: const Text('Import'),
+            child: Text(ctx.l10n.import),
           ),
         ],
       ),
@@ -185,9 +182,9 @@ class ConnectionsScreen extends StatelessWidget {
     try {
       final r = await context.read<ProfileStore>().import(json);
       if (!context.mounted) return;
-      final what =
-          'Imported ${r.count} connection(s)'
-          '${r.source == 'MqttEye' ? '' : ' from ${r.source}'}';
+      final what = r.source == 'MqttEye'
+          ? context.l10n.importedCount(r.count)
+          : context.l10n.importedCountFrom(r.count, r.source);
       if (r.notes.isEmpty) {
         showSnack(context, what);
         return;
@@ -212,7 +209,7 @@ class ConnectionsScreen extends StatelessWidget {
           actions: [
             FilledButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('OK'),
+              child: Text(ctx.l10n.ok),
             ),
           ],
         ),
@@ -350,8 +347,8 @@ class _ProfileCard extends StatelessWidget {
           case 'delete':
             final ok = await confirm(
               context,
-              title: 'Delete "${profile.name}"?',
-              confirmLabel: 'Delete',
+              title: context.l10n.deleteConnectionTitle(profile.name),
+              confirmLabel: context.l10n.delete,
               destructive: true,
             );
             if (ok) {
@@ -361,14 +358,20 @@ class _ProfileCard extends StatelessWidget {
         }
       },
       itemBuilder: (_) => [
-        const PopupMenuItem(value: 'edit', child: Text('Edit')),
-        const PopupMenuItem(value: 'diagnose', child: Text('Check connection')),
-        const PopupMenuItem(value: 'duplicate', child: Text('Duplicate')),
-        const PopupMenuItem(value: 'qr', child: Text('Share as QR code')),
-        const PopupMenuItem(value: 'export', child: Text('Copy as JSON')),
+        PopupMenuItem(value: 'edit', child: Text(context.l10n.edit)),
+        PopupMenuItem(
+          value: 'diagnose',
+          child: Text(context.l10n.checkConnection),
+        ),
+        PopupMenuItem(value: 'duplicate', child: Text(context.l10n.duplicate)),
+        PopupMenuItem(value: 'qr', child: Text(context.l10n.shareAsQr)),
+        PopupMenuItem(value: 'export', child: Text(context.l10n.copyAsJson)),
         if (session != null && session.state != SessionState.disconnected)
-          const PopupMenuItem(value: 'disconnect', child: Text('Disconnect')),
-        const PopupMenuItem(value: 'delete', child: Text('Delete')),
+          PopupMenuItem(
+            value: 'disconnect',
+            child: Text(context.l10n.disconnect),
+          ),
+        PopupMenuItem(value: 'delete', child: Text(context.l10n.delete)),
       ],
     );
   }
@@ -394,14 +397,12 @@ class _Welcome extends StatelessWidget {
       children: [
         EmptyState(
           icon: Icons.hub_outlined,
-          title: 'Explore your MQTT broker',
-          message:
-              'Add a connection to browse topics as a live tree, inspect and '
-              'chart payloads, diff changes and publish test messages.',
+          title: context.l10n.welcomeTitle,
+          message: context.l10n.welcomeMessage,
           action: FilledButton.icon(
             onPressed: onAdd,
             icon: const Icon(Icons.add),
-            label: const Text('Add connection'),
+            label: Text(context.l10n.addConnection),
           ),
         ),
         const _PublicBrokers(),
@@ -422,7 +423,7 @@ class _PublicBrokers extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Try a public test broker',
+            context.l10n.tryPublicBroker,
             style: theme.textTheme.labelLarge?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),

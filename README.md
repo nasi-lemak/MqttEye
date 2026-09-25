@@ -163,6 +163,15 @@ lib/
 - `BrokerSession` owns one connection. It handles reconnect with back-off, the topic tree, a bounded message stream, stats, the event log and Sparkplug alias tracking. UI updates are batched to about 8 per second, and tabs you aren't looking at don't rebuild. The topic tree looks up known topics directly by path; a load test ingests 200,000 messages across 10,000 topics in about half a second.
 - Connection details are stored in `shared_preferences`. **Passwords and private keys** are stored in secure storage and never exported.
 
+## Translations
+
+Strings are managed with Flutter's `gen-l10n`. English lives in `lib/l10n/app_en.arb`; the connections screen and the session navigation and menu are already translated through it, and more screens can be moved over bit by bit. To add a language:
+
+1. Copy `lib/l10n/app_en.arb` to `app_<code>.arb` (for example `app_de.arb`), change `@@locale` and translate the values.
+2. Run `flutter gen-l10n` (or any `flutter run`/`build`), then commit the generated files in `lib/l10n/`.
+
+In widgets, use `context.l10n.someKey` (from `lib/l10n/l10n.dart`). It falls back to English when a widget is shown without the app's localizations, such as in tests.
+
 ## Release signing (Android)
 
 Release builds use the debug key unless you provide your own:

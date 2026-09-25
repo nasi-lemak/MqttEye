@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import 'l10n/l10n.dart';
+
 import 'services/alert_notifier.dart';
 import 'services/app_settings.dart';
 import 'services/session_manager.dart';
@@ -65,6 +67,8 @@ class _MqttEyeAppState extends State<MqttEyeApp> with WidgetsBindingObserver {
     final mode = context.select<AppSettings, ThemeMode>((s) => s.themeMode);
     return MaterialApp(
       title: 'MqttEye',
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       scaffoldMessengerKey: _messenger,
       navigatorKey: _navigator,
       debugShowCheckedModeBanner: false,

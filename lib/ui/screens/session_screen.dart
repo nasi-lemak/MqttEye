@@ -12,6 +12,7 @@ import '../../services/keep_alive.dart';
 import '../../services/session_manager.dart';
 import '../../core/topic_matcher.dart';
 import '../theme.dart';
+import '../../l10n/l10n.dart';
 import '../widgets/common.dart';
 import 'profile_editor_screen.dart';
 import 'publish_tab.dart';
@@ -186,22 +187,31 @@ class _SessionScreenState extends State<SessionScreen> {
               ),
             PopupMenuButton<String>(
               onSelected: _onMenu,
-              itemBuilder: (_) => const [
+              itemBuilder: (_) => [
                 PopupMenuItem(
                   value: 'export_json',
-                  child: Text('Export messages (JSON)'),
+                  child: Text(context.l10n.exportJson),
                 ),
                 PopupMenuItem(
                   value: 'export_csv',
-                  child: Text('Export messages (CSV)'),
+                  child: Text(context.l10n.exportCsv),
                 ),
-                PopupMenuItem(value: 'clear', child: Text('Clear all data')),
-                PopupMenuItem(value: 'compare', child: Text('Compare topics')),
+                PopupMenuItem(
+                  value: 'clear',
+                  child: Text(context.l10n.clearAllData),
+                ),
+                PopupMenuItem(
+                  value: 'compare',
+                  child: Text(context.l10n.compareTopics),
+                ),
                 PopupMenuItem(
                   value: 'decoders',
-                  child: Text('Payload decoders'),
+                  child: Text(context.l10n.payloadDecoders),
                 ),
-                PopupMenuItem(value: 'edit', child: Text('Edit connection')),
+                PopupMenuItem(
+                  value: 'edit',
+                  child: Text(context.l10n.editConnection),
+                ),
               ],
             ),
           ],
@@ -214,7 +224,9 @@ class _SessionScreenState extends State<SessionScreen> {
                     onDestinationSelected: (i) => setState(() => _tab = i),
                     labelType: NavigationRailLabelType.all,
                     destinations: [
-                      for (final (icon, selected, label) in _destinations)
+                      for (final (icon, selected, label) in _destinations(
+                        context,
+                      ))
                         NavigationRailDestination(
                           icon: Icon(icon),
                           selectedIcon: Icon(selected),
@@ -233,7 +245,7 @@ class _SessionScreenState extends State<SessionScreen> {
                 selectedIndex: _tab,
                 onDestinationSelected: (i) => setState(() => _tab = i),
                 destinations: [
-                  for (final (icon, selected, label) in _destinations)
+                  for (final (icon, selected, label) in _destinations(context))
                     NavigationDestination(
                       icon: Icon(icon),
                       selectedIcon: Icon(selected),
@@ -245,12 +257,14 @@ class _SessionScreenState extends State<SessionScreen> {
     );
   }
 
-  static const _destinations = [
-    (Icons.account_tree_outlined, Icons.account_tree, 'Topics'),
-    (Icons.stream_outlined, Icons.stream, 'Stream'),
-    (Icons.send_outlined, Icons.send, 'Publish'),
-    (Icons.dashboard_outlined, Icons.dashboard, 'Dashboard'),
-    (Icons.insights_outlined, Icons.insights, 'Stats'),
+  static List<(IconData, IconData, String)> _destinations(
+    BuildContext context,
+  ) => [
+    (Icons.account_tree_outlined, Icons.account_tree, context.l10n.tabTopics),
+    (Icons.stream_outlined, Icons.stream, context.l10n.tabStream),
+    (Icons.send_outlined, Icons.send, context.l10n.tabPublish),
+    (Icons.dashboard_outlined, Icons.dashboard, context.l10n.tabDashboard),
+    (Icons.insights_outlined, Icons.insights, context.l10n.tabStats),
   ];
 
   Future<void> _toggleRecording() async {
