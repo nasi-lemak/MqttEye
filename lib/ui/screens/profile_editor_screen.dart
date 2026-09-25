@@ -1,6 +1,10 @@
+import 'dart:convert';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/cert_files.dart';
 import '../../core/topic_matcher.dart';
 import '../../models/connection_profile.dart';
 import '../../services/profile_store.dart';
@@ -58,6 +62,9 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
     _form.currentState!.save();
+    p.caCertPem = _ca.text.trim();
+    p.clientCertPem = _cert.text.trim();
+    p.clientKeyPem = _key.text.trim();
     if (p.name.trim().isEmpty) p.name = p.host;
     await context.read<ProfileStore>().save(p);
     if (mounted) Navigator.pop(context, p);
@@ -435,6 +442,48 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
     );
   }
 
+  @override
+  void dispose() {
+    _ca.dispose();
+    _cert.dispose();
+    _key.dispose();
+    super.dispose();
+  }
+
+  late final _ca = TextEditingController(text: p.caCertPem);
+  late final _cert = TextEditingController(text: p.clientCertPem);
+  late final _key = TextEditingController(text: p.clientKeyPem);
+
+  /// Picks a certificate/key file and fills the matching fields.
+  Future<void> _loadCertFile({required bool forCa}) async {
+    final f = await FilePicker.pickFile(type: FileType.any);
+    if (f == null) return;
+    try {
+      final c = CertFiles.parse(f.name, await f.readAsBytes());
+      setState(() {
+        if (c.pkcs12 != null) {
+          p.clientP12 = base64Encode(c.pkcs12!);
+        }
+        if (c.certificatesPem.isNotEmpty) {
+          (forCa ? _ca : _cert).text = c.certificatesPem;
+        }
+        if (c.privateKeyPem.isNotEmpty) _key.text = c.privateKeyPem;
+      });
+      if (mounted) {
+        showSnack(
+          context,
+          c.pkcs12 != null
+              ? 'Loaded PKCS#12 bundle ${f.name}'
+              : 'Loaded ${f.name}',
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        showSnack(context, 'Could not read ${f.name}: $e', error: true);
+      }
+    }
+  }
+
   List<Widget> _tlsSection() => [
     const SectionHeader('TLS'),
     SwitchListTile(
@@ -446,28 +495,50 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
       onChanged: (v) => setState(() => p.allowUntrusted = v),
     ),
     _pem(
-      'CA certificate (PEM)',
-      p.caCertPem,
-      (v) => p.caCertPem = v,
+      'CA certificate',
+      _ca,
       'Trust a private CA in addition to system roots',
+      () => _loadCertFile(forCa: true),
     ),
     _pem(
-      'Client certificate (PEM)',
-      p.clientCertPem,
-      (v) => p.clientCertPem = v,
-      'For mutual TLS',
+      'Client certificate',
+      _cert,
+      'For mutual TLS. Load a .pem/.crt, or a .p12/.pfx bundle',
+      () => _loadCertFile(forCa: false),
     ),
     _pem(
-      'Client private key (PEM)',
-      p.clientKeyPem,
-      (v) => p.clientKeyPem = v,
+      'Client private key',
+      _key,
       'Stored in the device keychain',
+      () => _loadCertFile(forCa: false),
     ),
-    if (p.clientKeyPem.isNotEmpty)
+    if (p.clientP12.isNotEmpty)
+      _pad(
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.key_outlined),
+            title: const Text('PKCS#12 client certificate'),
+            subtitle: Text(
+              '${(base64Decode(p.clientP12).length / 1024).toStringAsFixed(1)} KB · '
+              'stored in the device keychain',
+            ),
+            trailing: IconButton(
+              tooltip: 'Remove',
+              icon: const Icon(Icons.close),
+              onPressed: () => setState(() => p.clientP12 = ''),
+            ),
+          ),
+        ),
+      ),
+    if (_key.text.isNotEmpty || p.clientP12.isNotEmpty)
       _pad(
         TextFormField(
           initialValue: p.clientKeyPassword,
-          decoration: const InputDecoration(labelText: 'Private key password'),
+          decoration: InputDecoration(
+            labelText: p.clientP12.isNotEmpty
+                ? 'PKCS#12 / key password'
+                : 'Private key password',
+          ),
           obscureText: true,
           onSaved: (v) => p.clientKeyPassword = v!,
         ),
@@ -476,29 +547,30 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
 
   Widget _pem(
     String label,
-    String value,
-    void Function(String) onSaved,
+    TextEditingController controller,
     String helper,
+    VoidCallback onLoad,
   ) => _pad(
     TextFormField(
-      initialValue: value,
+      controller: controller,
       decoration: InputDecoration(
         labelText: label,
         helperText: helper,
-        hintText: '-----BEGIN CERTIFICATE-----',
+        helperMaxLines: 2,
+        hintText: 'Paste PEM or load a file',
         alignLabelWithHint: true,
+        suffixIcon: IconButton(
+          tooltip: 'Load from file',
+          icon: const Icon(Icons.upload_file),
+          onPressed: onLoad,
+        ),
       ),
       style: const TextStyle(fontFamily: 'monospace', fontSize: 11),
       minLines: 1,
       maxLines: 6,
       autocorrect: false,
       enableSuggestions: false,
-      onChanged: (v) {
-        // Rebuild so the key password field appears when a key is pasted.
-        if (label.contains('key') && v.isNotEmpty != value.isNotEmpty) {
-          setState(() => onSaved(v));
-        }
-      },
+      onChanged: (_) => setState(() {}),
       validator: (v) {
         final t = v?.trim() ?? '';
         if (t.isNotEmpty && !t.startsWith('-----BEGIN')) {
@@ -506,7 +578,6 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
         }
         return null;
       },
-      onSaved: (v) => onSaved(v!.trim()),
     ),
   );
 

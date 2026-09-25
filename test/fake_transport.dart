@@ -29,7 +29,7 @@ class FakeTransport extends MqttTransport {
   final List<PublishRequest> publishedRequests = [];
 
   @override
-  Future<void> connect(String clientId) async {
+  Future<void> doConnect(String clientId) async {
     if (connectDelay != null) await Future<void>.delayed(connectDelay!);
     if (failWith != null) throw MqttConnectError(failWith!);
     this.clientId = clientId;

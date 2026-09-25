@@ -106,7 +106,37 @@ abstract class MqttTransport {
 
   bool _closing = false;
 
-  Future<void> connect(String clientId);
+  /// Connects to the broker.
+  ///
+  /// The client libraries sometimes raise socket errors asynchronously
+  /// (e.g. "broken pipe" when a broker rejects a TLS client certificate),
+  /// outside of the future they return. Running the connection inside a
+  /// guarded zone turns those into a connect failure or a lost connection
+  /// instead of an unhandled error.
+  Future<void> connect(String clientId) {
+    final done = Completer<void>();
+    runZonedGuarded(
+      () async {
+        try {
+          await doConnect(clientId);
+          if (!done.isCompleted) done.complete();
+        } catch (e, st) {
+          if (!done.isCompleted) done.completeError(e, st);
+        }
+      },
+      (e, st) {
+        if (!done.isCompleted) {
+          done.completeError(MqttConnectError(describeError(e)), st);
+        } else if (!_closing) {
+          connectionLost(describeError(e));
+        }
+      },
+    );
+    return done.future;
+  }
+
+  @protected
+  Future<void> doConnect(String clientId);
   void subscribe(SubscriptionSpec spec);
   void unsubscribe(String filter);
   void publish(PublishRequest request);
@@ -159,6 +189,15 @@ abstract class MqttTransport {
       if (profile.caCertPem.trim().isNotEmpty) {
         ctx.setTrustedCertificatesBytes(utf8.encode(profile.caCertPem.trim()));
       }
+      if (profile.clientP12.isNotEmpty) {
+        // PKCS#12 bundle: certificate chain and key in one file.
+        final p12 = base64Decode(profile.clientP12);
+        final pw = profile.clientKeyPassword.isEmpty
+            ? null
+            : profile.clientKeyPassword;
+        ctx.useCertificateChainBytes(p12, password: pw);
+        ctx.usePrivateKeyBytes(p12, password: pw);
+      }
       if (profile.clientCertPem.trim().isNotEmpty) {
         ctx.useCertificateChainBytes(utf8.encode(profile.clientCertPem.trim()));
       }
@@ -205,7 +244,7 @@ class _Mqtt3Transport extends MqttTransport {
   StreamSubscription? _updatesSub;
 
   @override
-  Future<void> connect(String clientId) async {
+  Future<void> doConnect(String clientId) async {
     _closing = false;
     final p = profile;
     final c = m3s.MqttServerClient.withPort(
@@ -376,7 +415,7 @@ class _Mqtt5Transport extends MqttTransport {
   StreamSubscription? _updatesSub;
 
   @override
-  Future<void> connect(String clientId) async {
+  Future<void> doConnect(String clientId) async {
     _closing = false;
     final p = profile;
     final c = _PatchedMqtt5Client.withPort(

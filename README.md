@@ -25,7 +25,7 @@
 - MQTT **3.1.1** and **5.0**
 - **TCP, TLS, WebSocket and secure WebSocket** transports
 - Username/password (kept in the iOS Keychain / Android Keystore), a custom client ID with an optional random suffix, and keep-alive, clean-session and session-expiry settings
-- **TLS:** a private CA, mutual TLS with a client certificate and key (PEM), or an option to allow self-signed certificates
+- **TLS:** a private CA, mutual TLS with a client certificate and key, or an option to allow self-signed certificates. **Load certificates from files**: PEM (`.pem`/`.crt`/`.key`, including combined files), DER (`.der`/`.cer`) and **PKCS#12 (`.p12`/`.pfx`)** bundles with a password.
 - **Last Will & Testament**
 - **Automatic reconnect** with exponential back-off. It resubscribes after reconnecting and retries right away when the app returns to the foreground.
 - **Several brokers connected at the same time**, each with its own workspace

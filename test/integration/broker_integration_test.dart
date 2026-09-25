@@ -19,7 +19,8 @@ final host = Platform.environment['MQTTEYE_TEST_BROKER'];
 final caPath = Platform.environment['MQTTEYE_TEST_CA'];
 
 const tcpPort = 18830, wsPort = 18831, tlsPort = 18832, wssPort = 18833;
-const authPort = 18834;
+const authPort = 18834, mtlsPort = 18835;
+final clientDir = Platform.environment['MQTTEYE_TEST_CLIENT_DIR'];
 
 String randomTopic() => 'it/${Random().nextInt(1 << 31)}';
 
@@ -206,6 +207,47 @@ void main() {
       });
     }, skip: skip);
   }
+
+  group(
+    'mutual TLS',
+    () {
+      ConnectionProfile mtls(MqttVersion v) =>
+          profile(v, MqttProtocol.tls, mtlsPort, withCa: true);
+
+      for (final v in MqttVersion.values) {
+        test('MQTT ${v.label} rejects a client without certificate', () async {
+          final t = MqttTransport.forProfile(mtls(v));
+          await expectLater(
+            t.connect('mqtteye-mtls'),
+            throwsA(isA<MqttConnectError>()),
+          );
+          t.dispose();
+        });
+
+        test('MQTT ${v.label} with PEM certificate and key', () async {
+          final p = mtls(v)
+            ..clientCertPem = File('$clientDir/client.crt').readAsStringSync()
+            ..clientKeyPem = File('$clientDir/client.key').readAsStringSync();
+          final t = await connected(p);
+          await roundTrip(t);
+          t.dispose();
+        });
+
+        test('MQTT ${v.label} with PKCS#12 bundle', () async {
+          final p = mtls(v)
+            ..clientP12 = base64Encode(
+              File('$clientDir/client.p12').readAsBytesSync(),
+            )
+            ..clientKeyPassword = 'secret';
+          final t = await connected(p);
+          await roundTrip(t);
+          t.dispose();
+        });
+      }
+    },
+    skip:
+        skip ?? (clientDir == null ? 'MQTTEYE_TEST_CLIENT_DIR not set' : null),
+  );
 
   test('MQTT 5 user properties and content type', () async {
     final t = await connected(

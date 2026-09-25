@@ -20,6 +20,14 @@ printf "subjectAltName=DNS:localhost,IP:127.0.0.1" > san.ext
 openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
   -out server.crt -days 7 -extfile san.ext >/dev/null 2>&1
 
+# Client certificate for mutual TLS (PEM and PKCS#12, password "secret").
+openssl req -newkey rsa:2048 -nodes -keyout client.key -out client.csr \
+  -subj "/CN=mqtteye-test-client" >/dev/null 2>&1
+openssl x509 -req -in client.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
+  -out client.crt -days 7 >/dev/null 2>&1
+openssl pkcs12 -export -in client.crt -inkey client.key -out client.p12 \
+  -passout pass:secret >/dev/null 2>&1
+
 : > passwd
 mosquitto_passwd -b passwd alice wonderland >/dev/null 2>&1
 chmod 0700 passwd
@@ -46,6 +54,12 @@ allow_anonymous true
 listener 18834 127.0.0.1
 allow_anonymous false
 password_file $DIR/passwd
+listener 18835 127.0.0.1
+cafile $DIR/ca.crt
+certfile $DIR/server.crt
+keyfile $DIR/server.key
+require_certificate true
+allow_anonymous true
 CONF
 
 # As root Mosquitto drops to the `mosquitto` user, which can't read the
@@ -56,3 +70,4 @@ mosquitto -c mosquitto.conf -d
 sleep 1
 echo "export MQTTEYE_TEST_BROKER=127.0.0.1"
 echo "export MQTTEYE_TEST_CA=$DIR/ca.crt"
+echo "export MQTTEYE_TEST_CLIENT_DIR=$DIR"

@@ -193,6 +193,7 @@ class ConnectionProfile {
     this.clientCertPem = '',
     this.clientKeyPem = '',
     this.clientKeyPassword = '',
+    this.clientP12 = '',
     LastWill? will,
     List<SubscriptionSpec>? subscriptions,
     List<DashboardTile>? dashboard,
@@ -237,6 +238,9 @@ class ConnectionProfile {
   String clientCertPem;
   String clientKeyPem;
   String clientKeyPassword;
+
+  /// Base64 PKCS#12 (.p12/.pfx) client certificate + key. Secret.
+  String clientP12;
   LastWill will;
   List<SubscriptionSpec> subscriptions;
 
@@ -277,7 +281,8 @@ class ConnectionProfile {
   bool get hasTlsMaterial =>
       caCertPem.trim().isNotEmpty ||
       clientCertPem.trim().isNotEmpty ||
-      clientKeyPem.trim().isNotEmpty;
+      clientKeyPem.trim().isNotEmpty ||
+      clientP12.isNotEmpty;
 
   ConnectionProfile copy({bool newIdentity = false}) {
     final p = ConnectionProfile.fromJson(toJson(includeSecrets: true));
@@ -323,12 +328,14 @@ class ConnectionProfile {
     'password': password,
     'clientKeyPem': clientKeyPem,
     'clientKeyPassword': clientKeyPassword,
+    'clientP12': clientP12,
   };
 
   void applySecrets(Map<String, dynamic> j) {
     password = j['password'] as String? ?? '';
     clientKeyPem = j['clientKeyPem'] as String? ?? '';
     clientKeyPassword = j['clientKeyPassword'] as String? ?? '';
+    clientP12 = j['clientP12'] as String? ?? '';
   }
 
   factory ConnectionProfile.fromJson(Map<String, dynamic> j) {
