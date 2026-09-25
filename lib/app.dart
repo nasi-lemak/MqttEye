@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'l10n/l10n.dart';
 
 import 'services/alert_notifier.dart';
+import 'services/app_lock.dart';
 import 'services/app_settings.dart';
 import 'services/app_shortcuts.dart';
 import 'services/broker_session.dart';
@@ -13,9 +14,13 @@ import 'ui/screens/alerts_screen.dart';
 import 'ui/screens/connections_screen.dart';
 import 'ui/screens/session_screen.dart';
 import 'ui/theme.dart';
+import 'ui/widgets/app_lock_gate.dart';
 
 class MqttEyeApp extends StatefulWidget {
-  const MqttEyeApp({super.key, this.enableShortcuts = true});
+  const MqttEyeApp({super.key, this.enableShortcuts = true, this.appLock});
+
+  /// Optional app lock; null in tests.
+  final AppLock? appLock;
 
   /// Registers app icon shortcuts (off in tests: no platform plugin).
   final bool enableShortcuts;
@@ -116,6 +121,10 @@ class _MqttEyeAppState extends State<MqttEyeApp> with WidgetsBindingObserver {
       darkTheme: AppTheme.dark(),
       themeMode: mode,
       home: const ConnectionsScreen(),
+      builder: widget.appLock == null
+          ? null
+          : (context, child) =>
+                AppLockGate(lock: widget.appLock!, child: child!),
     );
   }
 }

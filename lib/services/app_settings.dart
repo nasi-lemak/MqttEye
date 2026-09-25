@@ -17,6 +17,8 @@ class AppSettings extends ChangeNotifier {
     _highlightUpdates = _prefs.getBool('highlightUpdates') ?? true;
     _showDates = _prefs.getBool('showDates') ?? true;
     _chartHistoryHours = _prefs.getInt('chartHistoryHours') ?? 24;
+    _appLock = _prefs.getBool('appLock') ?? false;
+    _appLockGraceSeconds = _prefs.getInt('appLockGraceSeconds') ?? 60;
     _confirmDestructive = _prefs.getBool('confirmDestructive') ?? true;
     _defaultFormat =
         PayloadFormat.values[(_prefs.getInt('defaultFormat') ?? 0).clamp(
@@ -45,6 +47,24 @@ class AppSettings extends ChangeNotifier {
   late bool _highlightUpdates;
   late bool _showDates;
   late int _chartHistoryHours;
+  late bool _appLock;
+  late int _appLockGraceSeconds;
+
+  /// Ask for fingerprint/face/screen lock to open the app (off by default).
+  bool get appLock => _appLock;
+  set appLock(bool v) {
+    _appLock = v;
+    _prefs.setBool('appLock', v);
+    notifyListeners();
+  }
+
+  /// How long the app may be in the background before it locks again.
+  int get appLockGraceSeconds => _appLockGraceSeconds;
+  set appLockGraceSeconds(int v) {
+    _appLockGraceSeconds = v;
+    _prefs.setInt('appLockGraceSeconds', v);
+    notifyListeners();
+  }
 
   /// Hours of history kept (and saved) for dashboard topics; 0 = off.
   int get chartHistoryHours => _chartHistoryHours;

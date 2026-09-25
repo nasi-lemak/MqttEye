@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
+import 'services/app_lock.dart';
 import 'services/app_settings.dart';
 import 'services/baseline_store.dart';
 import 'services/keep_alive.dart';
@@ -28,6 +29,7 @@ Future<void> main() async {
     baselines: BaselineStore(Directory('${support.path}/baselines')),
   );
   BackgroundConnection(sessions, settings);
+  final appLock = AppLock(settings)..attach();
 
   runApp(
     MultiProvider(
@@ -35,8 +37,9 @@ Future<void> main() async {
         ChangeNotifierProvider.value(value: settings),
         ChangeNotifierProvider.value(value: store),
         ChangeNotifierProvider.value(value: sessions),
+        ChangeNotifierProvider.value(value: appLock),
       ],
-      child: const MqttEyeApp(),
+      child: MqttEyeApp(appLock: appLock),
     ),
   );
 }

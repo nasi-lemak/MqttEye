@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/payload_codec.dart';
+import '../../services/app_lock.dart';
 import '../../services/app_settings.dart';
 import '../../services/keep_alive.dart';
 import '../../services/profile_store.dart';
@@ -9,6 +10,15 @@ import '../widgets/common.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
+
+  /// The app lock, when the app provides one (not in isolated tests).
+  static AppLock? _lock(BuildContext context) {
+    try {
+      return context.read<AppLock>();
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -107,6 +117,49 @@ class SettingsScreen extends StatelessWidget {
                 'and reconnect automatically when you return.',
               ),
             ),
+          if (_lock(context) case final lock?) ...[
+            const SectionHeader('Security'),
+            ListenableBuilder(
+              listenable: lock,
+              builder: (context, _) => SwitchListTile(
+                title: const Text('App lock'),
+                subtitle: const Text(
+                  'Ask for fingerprint, face or screen lock to open MqttEye. '
+                  'Off by default.',
+                ),
+                value: s.appLock,
+                onChanged: (v) async {
+                  if (!v) {
+                    lock.disable();
+                    return;
+                  }
+                  final err = await lock.enable();
+                  if (err != null && context.mounted) {
+                    showSnack(context, err, error: true);
+                  }
+                },
+              ),
+            ),
+            if (s.appLock)
+              ListTile(
+                title: const Text('Lock again after'),
+                subtitle: const Text('Time in the background before it locks'),
+                trailing: DropdownButton<int>(
+                  value: s.appLockGraceSeconds,
+                  underline: const SizedBox.shrink(),
+                  items: [
+                    for (final (sec, label) in const [
+                      (0, 'Immediately'),
+                      (60, '1 min'),
+                      (300, '5 min'),
+                      (900, '15 min'),
+                    ])
+                      DropdownMenuItem(value: sec, child: Text(label)),
+                  ],
+                  onChanged: (v) => s.appLockGraceSeconds = v!,
+                ),
+              ),
+          ],
           const SectionHeader('Memory'),
           ListTile(
             title: const Text('History per topic'),
