@@ -272,6 +272,9 @@ class _Mqtt3Transport extends MqttTransport {
     c.logging(on: false);
     c.setProtocolV311();
     c.keepAlivePeriod = p.keepAlive;
+    // Drop half-open connections (network switch, NAT timeout) when a ping
+    // gets no answer instead of showing "connected" for many minutes.
+    if (p.keepAlive > 0) c.disconnectOnNoResponsePeriod = p.keepAlive;
     c.autoReconnect = false;
     // Time to wait for the CONNACK. Don't set socketTimeout here: in
     // mqtt_client 10.x it silently shortens this wait to 10ms, which breaks
@@ -440,6 +443,9 @@ class _Mqtt5Transport extends MqttTransport {
     _client = c;
     c.logging(on: false);
     c.keepAlivePeriod = p.keepAlive;
+    // Drop half-open connections (network switch, NAT timeout) when a ping
+    // gets no answer instead of showing "connected" for many minutes.
+    if (p.keepAlive > 0) c.disconnectOnNoResponsePeriod = p.keepAlive;
     c.autoReconnect = false;
     if (!p.protocol.isWebSocket) c.socketTimeout = _timeout.inMilliseconds;
 

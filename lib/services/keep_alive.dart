@@ -26,6 +26,9 @@ class BackgroundConnection {
   final AppSettings _settings;
   bool _running = false;
   bool _busy = false;
+
+  /// A sync was requested while one was running; run again afterwards.
+  bool _pending = false;
   String? _lastText;
 
   static bool get isSupported => !kIsWeb && Platform.isAndroid;
@@ -55,8 +58,22 @@ class BackgroundConnection {
   }
 
   Future<void> _sync() async {
-    if (_busy) return;
+    if (_busy) {
+      _pending = true;
+      return;
+    }
     _busy = true;
+    try {
+      do {
+        _pending = false;
+        await _syncOnce();
+      } while (_pending);
+    } finally {
+      _busy = false;
+    }
+  }
+
+  Future<void> _syncOnce() async {
     try {
       final connected = _sessions.sessions
           .where((s) => s.state != SessionState.disconnected)
@@ -91,8 +108,6 @@ class BackgroundConnection {
       }
     } catch (e) {
       debugPrint('Background connection service error: $e');
-    } finally {
-      _busy = false;
     }
   }
 

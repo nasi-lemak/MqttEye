@@ -112,7 +112,9 @@ class BaselineStore {
   Future<BrokerSnapshot> save(String profileId, BrokerSnapshot b) async {
     final d = _dirFor(profileId);
     await d.create(recursive: true);
-    final f = File('${d.path}/${Fmt.fileStamp(b.created)}.json');
+    final f = File(
+      '${d.path}/${Fmt.fileStamp(b.created)}-${b.created.millisecond.toString().padLeft(3, '0')}.json',
+    );
     await f.writeAsString(jsonEncode(b.toJson()));
     return BrokerSnapshot(
       name: b.name,

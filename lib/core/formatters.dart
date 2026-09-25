@@ -48,8 +48,17 @@ class Fmt {
 
   /// `1.2k`, `3.4M`
   static String compact(num n) {
-    if (n < 1000) return n is int ? '$n' : n.toStringAsFixed(1);
-    if (n < 1000000) return '${(n / 1000).toStringAsFixed(n < 10000 ? 1 : 0)}k';
+    if (n < 0) return '-${compact(-n)}';
+    if (n < 1000) {
+      final s = n is int ? '$n' : n.toStringAsFixed(1);
+      if (double.parse(s) < 1000) return s;
+    }
+    // Pick the unit from the rounded value so 999999 isn't "1000k".
+    final k = n / 1000;
+    if (k < 10 && double.parse(k.toStringAsFixed(1)) < 10) {
+      return '${k.toStringAsFixed(1)}k';
+    }
+    if (k < 1000 && k.round() < 1000) return '${k.toStringAsFixed(0)}k';
     return '${(n / 1000000).toStringAsFixed(1)}M';
   }
 
@@ -57,7 +66,8 @@ class Fmt {
   static String number(double v) {
     if (v == v.roundToDouble() && v.abs() < 1e15) return v.toInt().toString();
     final s = v.toStringAsFixed(v.abs() < 1 ? 4 : 2);
-    return s.contains('.') ? s.replaceFirst(RegExp(r'\.?0+$'), '') : s;
+    final t = s.contains('.') ? s.replaceFirst(RegExp(r'\.?0+$'), '') : s;
+    return t == '-0' ? '0' : t;
   }
 
   /// File-name friendly timestamp: `20240501-140327`.

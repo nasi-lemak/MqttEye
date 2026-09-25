@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 enum DiffOp { same, added, removed }
 
 class DiffLine {
@@ -20,7 +22,7 @@ class TextDiff {
 
   /// Inputs larger than this many lines on either side fall back to a
   /// simple "everything changed" diff to keep the UI responsive.
-  static const maxLines = 3000;
+  static const maxLines = 2000;
 
   static List<DiffLine> lines(String before, String after) {
     final a = before.split('\n');
@@ -58,12 +60,16 @@ class TextDiff {
   static List<DiffLine> _lcs(List<String> a, List<String> b) {
     final n = a.length, m = b.length;
     // dp[i][j] = LCS length of a[i..] and b[j..]
-    final dp = List.generate(n + 1, (_) => List<int>.filled(m + 1, 0));
+    // Flat 16-bit table (lengths never exceed maxLines).
+    final w = m + 1;
+    final dp = Uint16List((n + 1) * w);
+    int at(int i, int j) => dp[i * w + j];
     for (var i = n - 1; i >= 0; i--) {
       for (var j = m - 1; j >= 0; j--) {
-        dp[i][j] = a[i] == b[j]
-            ? dp[i + 1][j + 1] + 1
-            : (dp[i + 1][j] >= dp[i][j + 1] ? dp[i + 1][j] : dp[i][j + 1]);
+        final down = at(i + 1, j), right = at(i, j + 1);
+        dp[i * w + j] = a[i] == b[j]
+            ? at(i + 1, j + 1) + 1
+            : (down >= right ? down : right);
       }
     }
     final out = <DiffLine>[];
@@ -73,7 +79,7 @@ class TextDiff {
         out.add(DiffLine(DiffOp.same, a[i]));
         i++;
         j++;
-      } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+      } else if (at(i + 1, j) >= at(i, j + 1)) {
         out.add(DiffLine(DiffOp.removed, a[i++]));
       } else {
         out.add(DiffLine(DiffOp.added, b[j++]));

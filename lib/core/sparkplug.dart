@@ -118,11 +118,7 @@ class SparkplugPayload {
   /// Compact JSON-friendly form used by the payload views, charts and diffs:
   /// metrics are keyed by name so they chart consistently across messages.
   Map<String, Object?> toJson() => {
-    if (timestamp != null)
-      'timestamp': DateTime.fromMillisecondsSinceEpoch(
-        timestamp!,
-        isUtc: true,
-      ).toIso8601String(),
+    if (timestamp != null) 'timestamp': SparkplugCodec.isoOrRaw(timestamp!),
     if (seq != null) 'seq': seq,
     if (uuid != null) 'uuid': uuid,
     'metrics': {
@@ -174,7 +170,25 @@ class SparkplugAliasRegistry {
 class SparkplugCodec {
   SparkplugCodec._();
 
+  /// Throws [FormatException] for anything that isn't a valid payload
+  /// (including fields with unexpected wire types).
   static SparkplugPayload decode(Uint8List bytes) {
+    try {
+      return _decode(bytes);
+    } on FormatException {
+      rethrow;
+    } on Error catch (e) {
+      throw FormatException('Invalid Sparkplug payload: $e');
+    }
+  }
+
+  /// ISO time for epoch [ms], or the raw number when out of DateTime range
+  /// (some nodes send µs or ns).
+  static Object isoOrRaw(int ms) => ms.abs() <= 8640000000000000
+      ? DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true).toIso8601String()
+      : ms;
+
+  static SparkplugPayload _decode(Uint8List bytes) {
     int? timestamp, seq;
     String? uuid;
     Uint8List? body;
@@ -252,10 +266,7 @@ class SparkplugCodec {
       case 11: // long_value (uint64)
         return switch (type) {
           4 => f.asInt.toSigned(64),
-          13 => DateTime.fromMillisecondsSinceEpoch(
-            f.asInt,
-            isUtc: true,
-          ).toIso8601String(),
+          13 => isoOrRaw(f.asInt),
           _ => f.asInt,
         };
       case 12:

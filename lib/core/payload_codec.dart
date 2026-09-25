@@ -311,9 +311,13 @@ class PayloadCodec {
       );
     });
     final ts = v['timestamp'];
+    final seq = v['seq'];
+    if (seq != null && seq is! num) {
+      throw const FormatException('"seq" must be a number');
+    }
     return SparkplugCodec.encode(
       timestamp: ts is int ? ts : DateTime.now().millisecondsSinceEpoch,
-      seq: (v['seq'] as num?)?.toInt(),
+      seq: (seq as num?)?.toInt(),
       metrics: metrics,
     );
   }

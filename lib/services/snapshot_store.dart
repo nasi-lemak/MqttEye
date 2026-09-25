@@ -71,7 +71,10 @@ class SnapshotStore {
     final f = _file(profileId);
     try {
       await _dir.create(recursive: true);
-      final tmp = File('${f.path}.tmp');
+      // Unique per save: overlapping saves must not share a temp file.
+      final tmp = File(
+        '${f.path}.${DateTime.now().microsecondsSinceEpoch}.tmp',
+      );
       await tmp.writeAsString(
         jsonEncode({
           'v': 1,

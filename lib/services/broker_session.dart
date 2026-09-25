@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
@@ -241,7 +240,8 @@ class BrokerSession extends ChangeNotifier {
 
   void _scheduleReconnect() {
     _state = SessionState.reconnecting;
-    final delay = min(30, pow(2, _reconnectAttempt).toInt());
+    // 1, 2, 4, 8, 16, then 30 s (no pow: it overflows after ~63 tries).
+    final delay = _reconnectAttempt >= 5 ? 30 : 1 << _reconnectAttempt;
     _reconnectAttempt++;
     _nextReconnectAt = DateTime.now().add(Duration(seconds: delay));
     _log(EventLevel.info, 'Reconnecting in ${delay}s');
@@ -353,19 +353,29 @@ class BrokerSession extends ChangeNotifier {
     if (TopicMatcher.validateTopic(responseTopic) != null) {
       throw ArgumentError('The response topic must not contain wildcards');
     }
+    // The user's own subscription to exactly this topic is never touched,
+    // whatever its state; a matching wildcard counts once it is active.
     final covered = _profile.subscriptions.any(
       (s) =>
           s.enabled &&
-          _subStatus[s.filter] == SubscriptionStatus.active &&
-          TopicMatcher.matches(s.filter, responseTopic),
+          (s.filter == responseTopic ||
+              (_subStatus[s.filter] == SubscriptionStatus.active &&
+                  TopicMatcher.matches(s.filter, responseTopic))),
     );
     final pending = _PendingRequest(responseTopic, r.correlationData);
     _requests.add(pending);
+    // Temporary subscriptions are shared by concurrent requests.
+    final temporary = !covered;
+    if (temporary) {
+      _tempSubs[responseTopic] = (_tempSubs[responseTopic] ?? 0) + 1;
+    }
     try {
-      if (!covered) {
-        final acked = Completer<bool>();
-        _subWaiters[responseTopic] = acked;
-        _subscribe(SubscriptionSpec(filter: responseTopic, qos: 1));
+      if (temporary) {
+        final acked = _subWaiters.putIfAbsent(responseTopic, () {
+          final c = Completer<bool>();
+          _subscribe(SubscriptionSpec(filter: responseTopic, qos: 1));
+          return c;
+        });
         final ok = await acked.future.timeout(timeout, onTimeout: () => false);
         if (!ok) {
           throw StateError(
@@ -377,13 +387,23 @@ class BrokerSession extends ChangeNotifier {
       return await pending.completer.future.timeout(timeout);
     } finally {
       _requests.remove(pending);
-      _subWaiters.remove(responseTopic);
-      if (!covered && !_disposed) {
-        _unsubscribe(responseTopic);
-        _subStatus.remove(responseTopic);
+      if (temporary) {
+        final left = (_tempSubs[responseTopic] ?? 1) - 1;
+        if (left > 0) {
+          _tempSubs[responseTopic] = left;
+        } else {
+          _tempSubs.remove(responseTopic);
+          _subWaiters.remove(responseTopic);
+          if (!_disposed) {
+            _unsubscribe(responseTopic);
+            _subStatus.remove(responseTopic);
+          }
+        }
       }
     }
   }
+
+  final Map<String, int> _tempSubs = {};
 
   void _matchResponse(MqttMessageRecord rec) {
     for (final p in List.of(_requests)) {
@@ -406,14 +426,26 @@ class BrokerSession extends ChangeNotifier {
   /// The active recording, if any.
   RecordingInfo? get recording => isRecording ? _recorder!.info : null;
 
+  bool _startingRecording = false;
+
   Future<void> startRecording(Directory dir, {String filter = '#'}) async {
-    if (isRecording) return;
-    _recorder = await SessionRecorder.start(
-      dir,
-      connection: _profile.name,
-      broker: _profile.uri,
-      filter: filter,
-    );
+    if (isRecording || _startingRecording) return;
+    _startingRecording = true;
+    try {
+      final rec = await SessionRecorder.start(
+        dir,
+        connection: _profile.name,
+        broker: _profile.uri,
+        filter: filter,
+      );
+      if (_disposed) {
+        await rec.stop();
+        return;
+      }
+      _recorder = rec;
+    } finally {
+      _startingRecording = false;
+    }
     _log(EventLevel.info, 'Recording to ${_recorder!.info.name}');
     notifyListeners();
   }
@@ -624,7 +656,7 @@ class BrokerSession extends ChangeNotifier {
     try {
       final p = _sparkplugAliases.decode(topic, rec.payload);
       rec.decoded = DecodedPayload.structured('Sparkplug B', p.toJson());
-    } on FormatException {
+    } on Object {
       // Not valid Sparkplug; fall back to generic detection.
     }
   }
@@ -725,6 +757,7 @@ class BrokerSession extends ChangeNotifier {
         continue;
       }
       _decodeSparkplug(r);
+      _applyDecoders(r);
       tree.add(r);
       restoredTopics.add(r.topic);
     }

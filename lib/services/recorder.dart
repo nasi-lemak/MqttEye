@@ -52,7 +52,10 @@ class SessionRecorder {
     await dir.create(recursive: true);
     final now = DateTime.now();
     final safe = connection.replaceAll(RegExp(r'[^A-Za-z0-9_-]+'), '_');
-    final file = File('${dir.path}/$safe-${Fmt.fileStamp(now)}.jsonl');
+    // Milliseconds keep a quick stop/start from overwriting the last file.
+    final file = File(
+      '${dir.path}/$safe-${Fmt.fileStamp(now)}-${now.millisecond.toString().padLeft(3, '0')}.jsonl',
+    );
     final sink = file.openWrite();
     final info = RecordingInfo(
       file: file,

@@ -298,6 +298,9 @@ class ConnectionDiagnostics extends ChangeNotifier {
       if (f == topic && !subscribed.isCompleted) subscribed.complete(ok);
     };
     final got = t.messages.firstWhere((m) => m.topic == topic);
+    // Not awaited on every path; closing the stream must not surface an
+    // unhandled "No element" error.
+    got.ignore();
     t.subscribe(SubscriptionSpec(filter: topic, qos: 1));
     final ok = await subscribed.future.timeout(
       const Duration(seconds: 5),

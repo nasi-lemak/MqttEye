@@ -369,6 +369,10 @@ class ConnectionProfile {
       'id': _newId(),
       'name': '${p.name} (copy)',
       'lastConnected': null,
+      // Two connections with one client ID kick each other off the broker
+      // forever; give copies of auto-generated IDs their own.
+      if (RegExp(r'^mqtteye-[a-z0-9]{8}$').hasMatch(p.clientId))
+        'clientId': generateClientId(),
     });
   }
 

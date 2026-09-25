@@ -85,7 +85,7 @@ class ProtoReader {
         return ProtoField(number, wire, _fixed(4));
       case WireType.lengthDelimited:
         final len = _varint();
-        if (len < 0 || _pos + len > _b.length) {
+        if (len < 0 || len > _b.length - _pos) {
           throw const FormatException('Truncated length-delimited field');
         }
         final v = Uint8List.sublistView(_b, _pos, _pos + len);
@@ -170,6 +170,9 @@ class RawProtobuf {
       if (fields.isEmpty) return null;
       return _toMap(fields, 0);
     } on FormatException {
+      return null;
+    } on Error {
+      // Malformed input must never escape to the UI.
       return null;
     }
   }

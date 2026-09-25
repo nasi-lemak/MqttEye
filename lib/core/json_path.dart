@@ -16,8 +16,8 @@ class JsonPath {
     Object? cur = json;
     for (final m in _segment.allMatches(p)) {
       if (m.group(2) != null) {
-        final i = int.parse(m.group(2)!);
-        if (cur is List && i < cur.length) {
+        final i = int.tryParse(m.group(2)!);
+        if (i != null && cur is List && i < cur.length) {
           cur = cur[i];
         } else {
           return null;

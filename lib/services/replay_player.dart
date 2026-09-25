@@ -29,6 +29,19 @@ class ReplayPlayer extends ChangeNotifier {
   String? error;
   Completer<void>? _resume;
   bool _stop = false;
+  bool _disposed = false;
+
+  @override
+  void notifyListeners() {
+    // The screen may dispose the player while a replay is still unwinding.
+    if (!_disposed) super.notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
 
   Future<void> start() async {
     if (running) return;

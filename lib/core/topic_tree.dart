@@ -88,11 +88,14 @@ int _compareTopicLevels(String a, String b) {
   for (var i = 0; i < ra.length && i < rb.length; i++) {
     final ca = ra[i].group(0)!;
     final cb = rb[i].group(0)!;
-    final na = int.tryParse(ca);
-    final nb = int.tryParse(cb);
     int c;
-    if (na != null && nb != null) {
-      c = na.compareTo(nb);
+    if (_isDigit(ca) && _isDigit(cb)) {
+      // Compare digit runs as numbers without parsing (any length):
+      // ignore leading zeros, then shorter is smaller, then lexically.
+      final ta = ca.replaceFirst(_leadingZeros, '');
+      final tb = cb.replaceFirst(_leadingZeros, '');
+      c = ta.length.compareTo(tb.length);
+      if (c == 0) c = ta.compareTo(tb);
       if (c == 0) c = ca.length.compareTo(cb.length);
     } else {
       c = ca.toLowerCase().compareTo(cb.toLowerCase());
@@ -105,6 +108,11 @@ int _compareTopicLevels(String a, String b) {
 }
 
 final _chunk = RegExp(r'\d+|\D+');
+final _leadingZeros = RegExp(r'^0+(?=\d)');
+bool _isDigit(String chunk) {
+  final c = chunk.codeUnitAt(0);
+  return c >= 0x30 && c <= 0x39;
+}
 
 /// A tree of every topic seen during a session, similar to MQTT Explorer.
 class TopicTree {

@@ -61,15 +61,22 @@ class ProfileStore extends ChangeNotifier {
     _profiles.clear();
     final raw = _prefs.getString(_key);
     if (raw != null) {
+      List list = const [];
       try {
-        final list = jsonDecode(raw) as List;
-        for (final item in list) {
+        list = jsonDecode(raw) as List;
+      } catch (e) {
+        debugPrint('Failed to load profiles: $e');
+      }
+      // One unreadable entry must not drop the ones after it (they would be
+      // lost on the next save).
+      for (final item in list) {
+        try {
           final p = ConnectionProfile.fromJson(item as Map<String, dynamic>);
           await _loadSecrets(p);
           _profiles.add(p);
+        } catch (e) {
+          debugPrint('Skipping unreadable profile: $e');
         }
-      } catch (e) {
-        debugPrint('Failed to load profiles: $e');
       }
     }
     notifyListeners();
