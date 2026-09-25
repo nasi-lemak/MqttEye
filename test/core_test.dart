@@ -117,7 +117,7 @@ void main() {
       tree.add(msg('a/b/c', '1'));
       tree.add(msg('d/e', '1'));
       expect(tree.visibleNodes().map((n) => n.path), ['a', 'd']);
-      tree.find('a')!.expanded = true;
+      tree.setExpanded(tree.find('a')!, true);
       expect(tree.visibleNodes().map((n) => n.path), ['a', 'a/b', 'd']);
       expect(tree.visibleNodes(query: 'E').map((n) => n.path), ['d', 'd/e']);
       tree.setExpandedAll(true);

@@ -387,3 +387,67 @@ class _SparkPainter extends CustomPainter {
   bool shouldRepaint(_SparkPainter old) =>
       old.values != values || old.color != color;
 }
+
+/// Like [ListenableBuilder], but stops rebuilding while hidden (when an
+/// ancestor [TickerMode] is disabled, e.g. an inactive tab) and catches up
+/// as soon as it becomes visible again.
+class LiveBuilder extends StatefulWidget {
+  const LiveBuilder({
+    super.key,
+    required this.listenable,
+    required this.builder,
+  });
+
+  final Listenable listenable;
+  final WidgetBuilder builder;
+
+  @override
+  State<LiveBuilder> createState() => _LiveBuilderState();
+}
+
+class _LiveBuilderState extends State<LiveBuilder> {
+  bool _active = false;
+  bool _dirty = true;
+  Widget? _last;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final active = TickerMode.valuesOf(context).enabled;
+    if (active == _active) return;
+    _active = active;
+    if (active) {
+      widget.listenable.addListener(_changed);
+      _dirty = true;
+    } else {
+      widget.listenable.removeListener(_changed);
+    }
+  }
+
+  @override
+  void didUpdateWidget(LiveBuilder old) {
+    super.didUpdateWidget(old);
+    _dirty = true;
+    if (old.listenable != widget.listenable && _active) {
+      old.listenable.removeListener(_changed);
+      widget.listenable.addListener(_changed);
+    }
+  }
+
+  void _changed() => setState(() => _dirty = true);
+
+  @override
+  void dispose() {
+    if (_active) widget.listenable.removeListener(_changed);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_dirty || _last == null) {
+      _last = widget.builder(context);
+      _dirty = false;
+    }
+    return _last!;
+  }
+}

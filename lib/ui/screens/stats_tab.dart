@@ -28,7 +28,7 @@ class _StatsTabState extends State<StatsTab> {
   void initState() {
     super.initState();
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
+      if (mounted && TickerMode.valuesOf(context).enabled) setState(() {});
     });
   }
 

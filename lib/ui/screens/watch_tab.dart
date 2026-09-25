@@ -29,7 +29,7 @@ class _WatchTabState extends State<WatchTab> {
     super.initState();
     // Refresh "x seconds ago" labels.
     _ticker = Timer.periodic(const Duration(seconds: 5), (_) {
-      if (mounted) setState(() {});
+      if (mounted && TickerMode.valuesOf(context).enabled) setState(() {});
     });
   }
 
@@ -41,9 +41,9 @@ class _WatchTabState extends State<WatchTab> {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
+    return LiveBuilder(
       listenable: session,
-      builder: (context, _) {
+      builder: (context) {
         final pins = session.profile.pinnedTopics;
         return Scaffold(
           backgroundColor: Colors.transparent,

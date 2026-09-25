@@ -103,7 +103,14 @@ class _SessionScreenState extends State<SessionScreen> {
             builder: (context, _) => _ConnectionBanner(session: session),
           ),
           Expanded(
-            child: IndexedStack(index: _tab, children: tabs),
+            child: IndexedStack(
+              index: _tab,
+              children: [
+                // Hidden tabs stop rebuilding on every incoming message.
+                for (var i = 0; i < tabs.length; i++)
+                  TickerMode(enabled: i == _tab, child: tabs[i]),
+              ],
+            ),
           ),
         ],
       ),

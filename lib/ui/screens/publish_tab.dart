@@ -136,12 +136,7 @@ class PublishFormState extends State<PublishForm> {
     if (m != null) {
       _qos = m.qos;
       _retain = m.retain;
-      if (m.decoded.isBinary) {
-        _encoding = PayloadEncoding.hex;
-        _payload.text = PayloadCodec.toHex(m.payload);
-      } else if (m.decoded.isJson) {
-        _encoding = PayloadEncoding.json;
-      }
+      _applyPayload(m);
       _contentType.text = m.contentType ?? '';
       _responseTopic.text = m.responseTopic ?? '';
       for (final e in m.userProperties.entries) {
@@ -216,16 +211,27 @@ class PublishFormState extends State<PublishForm> {
       _topic.text = m.topic;
       _qos = m.qos;
       _retain = m.retain;
-      if (m.decoded.isBinary) {
-        _encoding = PayloadEncoding.hex;
-        _payload.text = PayloadCodec.toHex(m.payload);
-      } else {
-        _encoding = m.decoded.isJson
-            ? PayloadEncoding.json
-            : PayloadEncoding.text;
-        _payload.text = m.decoded.text ?? '';
-      }
+      _applyPayload(m);
     });
+  }
+
+  /// Fills the payload editor from a received message in the best encoding.
+  void _applyPayload(MqttMessageRecord m) {
+    final d = m.decoded;
+    if (d.decoder == 'Sparkplug B' && d.json is Map) {
+      final j = d.json as Map;
+      _encoding = PayloadEncoding.sparkplug;
+      _payload.text = const JsonEncoder.withIndent('  ').convert({
+        if (j['seq'] != null) 'seq': j['seq'],
+        'metrics': j['metrics'],
+      });
+    } else if (d.isBinary) {
+      _encoding = PayloadEncoding.hex;
+      _payload.text = PayloadCodec.toHex(m.payload);
+    } else {
+      _encoding = d.isJson ? PayloadEncoding.json : PayloadEncoding.text;
+      _payload.text = d.text ?? '';
+    }
   }
 
   /// Replaces `{{...}}` placeholders so repeated sends can vary.
@@ -446,7 +452,8 @@ class PublishFormState extends State<PublishForm> {
                 ),
               ),
             ),
-            if (_encoding == PayloadEncoding.json)
+            if (_encoding == PayloadEncoding.json ||
+                _encoding == PayloadEncoding.sparkplug)
               PopupMenuButton<bool>(
                 tooltip: 'Format JSON',
                 icon: const Icon(Icons.auto_fix_high_outlined),

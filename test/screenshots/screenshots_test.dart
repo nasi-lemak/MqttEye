@@ -306,13 +306,13 @@ void main() {
 
     await tester.tap(find.text('Home Assistant'));
     await tester.pumpAndSettle();
-    s.tree.find('home')!.expanded = true;
-    s.tree.find('home/livingroom')!.expanded = true;
-    s.tree.find('home/livingroom/lamp')!.expanded = true;
-    s.tree.find('zigbee2mqtt')!.expanded = true;
-    s.tree.find('factory')!.expanded = true;
-    s.tree.find('factory/line1')!.expanded = true;
-    s.tree.find('factory/line1/press')!.expanded = true;
+    s.tree.setExpanded(s.tree.find('home')!, true);
+    s.tree.setExpanded(s.tree.find('home/livingroom')!, true);
+    s.tree.setExpanded(s.tree.find('home/livingroom/lamp')!, true);
+    s.tree.setExpanded(s.tree.find('zigbee2mqtt')!, true);
+    s.tree.setExpanded(s.tree.find('factory')!, true);
+    s.tree.setExpanded(s.tree.find('factory/line1')!, true);
+    s.tree.setExpanded(s.tree.find('factory/line1/press')!, true);
     s.ingest(
       rec('home/livingroom/temperature', '22.84', DateTime.now(), retain: true),
     );
@@ -326,7 +326,7 @@ void main() {
 
     // Collapse everything but zigbee2mqtt so the sensor row is on screen.
     s.tree.setExpandedAll(false);
-    s.tree.find('zigbee2mqtt')!.expanded = true;
+    s.tree.setExpanded(s.tree.find('zigbee2mqtt')!, true);
     s.ingest(rec('home/hallway/motion', 'true', DateTime.now(), retain: true));
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pumpAndSettle();

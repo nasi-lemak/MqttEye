@@ -4,7 +4,9 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
+import '../core/payload_codec.dart';
 import '../core/session_stats.dart';
+import '../core/sparkplug.dart';
 import '../core/topic_matcher.dart';
 import '../core/topic_tree.dart';
 import '../models/connection_profile.dart';
@@ -280,11 +282,27 @@ class BrokerSession extends ChangeNotifier {
   /// Adds a received message to the tree, stream and statistics.
   @visibleForTesting
   void ingest(MqttMessageRecord rec) {
+    _decodeSparkplug(rec);
     stats.recordIncoming(rec.size, rec.timestamp);
     tree.add(rec);
     _stream.addLast(rec);
     _trimStream();
     _markDirty();
+  }
+
+  final _sparkplugAliases = SparkplugAliasRegistry();
+
+  /// Sparkplug B payloads are protobuf; decode them (resolving metric aliases
+  /// learned from BIRTH messages) so every view can show them as JSON.
+  void _decodeSparkplug(MqttMessageRecord rec) {
+    final topic = SparkplugTopic.parse(rec.topic);
+    if (topic == null || topic.isState || rec.payload.isEmpty) return;
+    try {
+      final p = _sparkplugAliases.decode(topic, rec.payload);
+      rec.decoded = DecodedPayload.structured('Sparkplug B', p.toJson());
+    } on FormatException {
+      // Not valid Sparkplug; fall back to generic detection.
+    }
   }
 
   void _trimStream() {
@@ -359,6 +377,7 @@ class BrokerSession extends ChangeNotifier {
   /// Removes all received data (tree, stream, stats) but stays connected.
   void clearData() {
     tree.clear();
+    _sparkplugAliases.clear();
     _stream.clear();
     stats.reset();
     notifyListeners();

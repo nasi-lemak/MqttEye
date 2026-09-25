@@ -73,9 +73,9 @@ class _StreamTabState extends State<StreamTab>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    return ListenableBuilder(
+    return LiveBuilder(
       listenable: session,
-      builder: (context, _) {
+      builder: (context) {
         final source = _frozen ?? session.stream.toList();
         final items = source.reversed.where(_matches).toList();
         final newWhilePaused = _frozen == null

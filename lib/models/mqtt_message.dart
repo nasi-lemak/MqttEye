@@ -48,6 +48,10 @@ class MqttMessageRecord {
   /// Lazily decoded payload (text / JSON / binary detection).
   DecodedPayload get decoded => _decoded ??= PayloadCodec.decode(payload);
 
+  /// Overrides payload detection, e.g. with a Sparkplug B decoding that
+  /// needs session context (metric aliases).
+  set decoded(DecodedPayload value) => _decoded = value;
+
   bool get hasProperties =>
       userProperties.isNotEmpty ||
       contentType != null ||
@@ -64,8 +68,11 @@ class MqttMessageRecord {
     'retain': retain,
     'direction': outgoing ? 'out' : 'in',
     'size': size,
-    'payload': decoded.isBinary ? PayloadCodec.toBase64(payload) : decoded.text,
-    'encoding': decoded.isBinary ? 'base64' : 'utf8',
+    'payload': decoded.isBinary || decoded.isStructured
+        ? PayloadCodec.toBase64(payload)
+        : decoded.text,
+    'encoding': decoded.isBinary || decoded.isStructured ? 'base64' : 'utf8',
+    if (decoded.isStructured) 'decoded': decoded.json,
     if (userProperties.isNotEmpty) 'userProperties': userProperties,
     if (contentType != null) 'contentType': contentType,
     if (responseTopic != null) 'responseTopic': responseTopic,

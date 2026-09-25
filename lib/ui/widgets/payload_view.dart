@@ -108,8 +108,9 @@ class _PayloadViewState extends State<PayloadView> {
 
     final base = AppTheme.mono(context, color: theme.colorScheme.onSurface);
     final highlightJson =
-        d.isJson &&
-        (format == PayloadFormat.auto || format == PayloadFormat.json);
+        (d.isJson &&
+            (format == PayloadFormat.auto || format == PayloadFormat.json)) ||
+        (format == PayloadFormat.protobuf && text.startsWith('{'));
     final Widget content = d.isEmpty
         ? Text(
             '(empty payload)',
@@ -231,7 +232,7 @@ class MessageMetaTable extends StatelessWidget {
       ('Retained', m.retain ? 'Yes' : 'No'),
       if (m.duplicate) ('Duplicate', 'Yes'),
       ('Size', PayloadCodec.formatBytes(m.size)),
-      ('Type', m.decoded.kind.name.toUpperCase()),
+      ('Type', m.decoded.decoder ?? m.decoded.kind.name.toUpperCase()),
       if (m.contentType != null) ('Content type', m.contentType!),
       if (m.responseTopic != null) ('Response topic', m.responseTopic!),
       if (m.correlationData != null)

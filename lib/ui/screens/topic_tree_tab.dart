@@ -40,9 +40,9 @@ class _TopicTreeTabState extends State<TopicTreeTab>
   Widget build(BuildContext context) {
     super.build(context);
     final settings = context.watch<AppSettings>();
-    return ListenableBuilder(
+    return LiveBuilder(
       listenable: session,
-      builder: (context, _) {
+      builder: (context) {
         var nodes = session.tree.visibleNodes(query: _query);
         if (!settings.showSysTopics) {
           nodes = nodes.where((n) => !n.path.startsWith(r'$')).toList();
@@ -66,8 +66,9 @@ class _TopicTreeTabState extends State<TopicTreeTab>
                             session: session,
                             searching: _query.isNotEmpty,
                             highlight: settings.highlightUpdates,
-                            onToggle: () =>
-                                setState(() => n.expanded = !n.expanded),
+                            onToggle: () => setState(
+                              () => session.tree.setExpanded(n, !n.expanded),
+                            ),
                             onOpen: () => _open(n),
                             onLongPress: () => _showActions(n),
                           );
@@ -283,7 +284,7 @@ class _TopicTreeTabState extends State<TopicTreeTab>
           context,
           session,
           topic: n.path,
-          payload: n.last?.decoded.text,
+          fromMessage: n.last,
         );
       case 'pin':
         session.togglePin(n.path);

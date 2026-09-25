@@ -38,8 +38,9 @@ class TopicNode {
   /// Last time any message arrived in this subtree.
   DateTime? subtreeUpdatedAt;
 
-  /// UI state.
-  bool expanded = false;
+  /// UI state; change it through [TopicTree.setExpanded].
+  bool get expanded => _expanded;
+  bool _expanded = false;
 
   bool get isRoot => parent == null;
   bool get hasChildren => children.isNotEmpty;
@@ -109,8 +110,18 @@ class TopicTree {
 
   int get totalMessages => root.subtreeMessageCount;
 
-  int get retainedCount =>
-      _index.values.where((n) => n.last?.retain ?? false).length;
+  /// Number of topics whose latest message is retained.
+  int get retainedCount => _retained;
+  int _retained = 0;
+
+  /// Bumped whenever nodes are added/removed or expansion changes, so views
+  /// can cache [visibleNodes].
+  int get structureVersion => _structureVersion;
+  int _structureVersion = 0;
+
+  List<TopicNode>? _visibleCache;
+  String? _visibleCacheQuery;
+  int _visibleCacheVersion = -1;
 
   Iterable<TopicNode> get allTopics => _index.values.where((n) => n.hasValue);
 
@@ -128,17 +139,12 @@ class TopicTree {
       return null;
     }
 
-    final levels = msg.topic.split('/');
-    var node = root;
-    for (final level in levels) {
-      node = node.children.putIfAbsent(level, () {
-        final n = TopicNode._(level, node);
-        _index[n.path] = n;
-        return n;
-      });
-    }
+    // Fast path: known topics skip the (sorted, natural-compare) tree walk.
+    var node = _index[msg.topic] ?? _insert(msg.topic);
 
     final isNewTopic = !node.hasValue;
+    final wasRetained = node.last?.retain ?? false;
+    if (wasRetained != msg.retain) _retained += msg.retain ? 1 : -1;
     node.history.addLast(msg);
     while (node.history.length > maxHistoryPerTopic) {
       node.history.removeFirst();
@@ -155,12 +161,26 @@ class TopicTree {
     return node;
   }
 
+  TopicNode _insert(String topic) {
+    var node = root;
+    for (final level in topic.split('/')) {
+      node = node.children.putIfAbsent(level, () {
+        final n = TopicNode._(level, node);
+        _index[n.path] = n;
+        _structureVersion++;
+        return n;
+      });
+    }
+    return node;
+  }
+
   /// Removes the value stored on [topic] (e.g. after its retained message was
   /// cleared) and prunes empty ancestors.
   void remove(String topic, [DateTime? at]) {
     at ??= DateTime.now();
     final node = _index[topic];
     if (node == null || !node.hasValue) return;
+    if (node.last!.retain) _retained--;
     node.history.clear();
     TopicNode? n = node;
     while (n != null) {
@@ -171,6 +191,7 @@ class TopicTree {
     }
     node.messageCount = 0;
     _prune(node);
+    _structureVersion++;
   }
 
   /// Removes [node] and empty ancestors that carry no value.
@@ -198,6 +219,8 @@ class TopicTree {
     root.subtreeTopicCount = 0;
     root.subtreeUpdatedAt = null;
     _index.clear();
+    _retained = 0;
+    _structureVersion++;
   }
 
   /// Returns the visible rows for a tree list view.
@@ -205,9 +228,24 @@ class TopicTree {
   /// Without a [query] this respects each node's [TopicNode.expanded] flag.
   /// With a query, every node whose path contains the query (case
   /// insensitive) is shown together with its ancestors.
+  ///
+  /// The result is cached until the tree structure or expansion changes.
   List<TopicNode> visibleNodes({String query = ''}) {
-    final out = <TopicNode>[];
     final q = query.trim().toLowerCase();
+    if (_visibleCache != null &&
+        _visibleCacheQuery == q &&
+        _visibleCacheVersion == _structureVersion) {
+      return _visibleCache!;
+    }
+    final out = _computeVisible(q);
+    _visibleCache = out;
+    _visibleCacheQuery = q;
+    _visibleCacheVersion = _structureVersion;
+    return out;
+  }
+
+  List<TopicNode> _computeVisible(String q) {
+    final out = <TopicNode>[];
     if (q.isEmpty) {
       void walk(TopicNode n) {
         for (final c in n.children.values) {
@@ -243,8 +281,15 @@ class TopicTree {
 
   void setExpandedAll(bool expanded, {TopicNode? from}) {
     for (final n in (from ?? root).descendants(includeSelf: from != null)) {
-      n.expanded = expanded;
+      n._expanded = expanded;
     }
+    _structureVersion++;
+  }
+
+  void setExpanded(TopicNode node, bool expanded) {
+    if (node._expanded == expanded) return;
+    node._expanded = expanded;
+    _structureVersion++;
   }
 
   /// Top [count] topics ranked by number of messages.

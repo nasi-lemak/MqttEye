@@ -1,6 +1,9 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'protobuf.dart';
+import 'sparkplug.dart';
+
 /// The detected shape of a payload.
 enum PayloadKind { empty, json, text, binary }
 
@@ -10,7 +13,8 @@ enum PayloadFormat {
   text('Text'),
   json('JSON'),
   hex('Hex'),
-  base64('Base64');
+  base64('Base64'),
+  protobuf('Protobuf');
 
   const PayloadFormat(this.label);
   final String label;
@@ -21,7 +25,8 @@ enum PayloadEncoding {
   text('Text'),
   json('JSON'),
   hex('Hex'),
-  base64('Base64');
+  base64('Base64'),
+  sparkplug('Sparkplug B');
 
   const PayloadEncoding(this.label);
   final String label;
@@ -29,9 +34,23 @@ enum PayloadEncoding {
 
 /// Result of decoding a raw payload.
 class DecodedPayload {
-  DecodedPayload._(this.kind, this.text, this.json);
+  DecodedPayload._(this.kind, this.text, this.json, [this.decoder]);
+
+  /// A binary payload decoded by a structured decoder (e.g. Sparkplug B).
+  /// [json] holds the decoded structure and [text] its compact JSON form.
+  factory DecodedPayload.structured(
+    String decoder,
+    Map<String, Object?> json,
+  ) => DecodedPayload._(PayloadKind.json, jsonEncode(json), json, decoder);
 
   final PayloadKind kind;
+
+  /// Name of the structured decoder that produced this, or null for payloads
+  /// that are plain text / JSON / binary.
+  final String? decoder;
+
+  /// True when the raw bytes are binary but were decoded into [json].
+  bool get isStructured => decoder != null;
 
   /// UTF-8 text, or null for binary payloads.
   final String? text;
@@ -143,8 +162,15 @@ class PayloadCodec {
         return hexDump(bytes);
       case PayloadFormat.base64:
         return toBase64(bytes);
+      case PayloadFormat.protobuf:
+        final p = RawProtobuf.tryDecode(bytes);
+        return p == null ? '(not a valid protobuf message)' : prettyJson(p);
     }
   }
+
+  /// Returns the protobuf field tree for [bytes], or null if it isn't one.
+  static Map<String, Object?>? protobufFields(Uint8List bytes) =>
+      RawProtobuf.tryDecode(bytes);
 
   /// Single line preview for lists.
   static String preview(
@@ -194,6 +220,8 @@ class PayloadCodec {
           out[i] = int.parse(clean.substring(i * 2, i * 2 + 2), radix: 16);
         }
         return out;
+      case PayloadEncoding.sparkplug:
+        return _encodeSparkplug(input);
       case PayloadEncoding.base64:
         try {
           return base64Decode(input.replaceAll(RegExp(r'\s'), ''));
@@ -201,6 +229,41 @@ class PayloadCodec {
           throw const FormatException('Invalid Base64 string');
         }
     }
+  }
+
+  /// Builds a Sparkplug B payload from JSON such as
+  /// `{"seq": 0, "metrics": {"Temperature": 21.5, "Node Control/Rebirth": true}}`.
+  /// Metric types are inferred (bool, Int64, Double, String); `timestamp`
+  /// defaults to now.
+  static Uint8List _encodeSparkplug(String input) {
+    Object? v;
+    try {
+      v = jsonDecode(input);
+    } on FormatException catch (e) {
+      throw FormatException('Invalid JSON: ${e.message}');
+    }
+    if (v is! Map || v['metrics'] is! Map) {
+      throw const FormatException(
+        'Expected {"metrics": {"name": value, ...}, "seq": 0}',
+      );
+    }
+    final metrics = <SparkplugMetric>[];
+    (v['metrics'] as Map).forEach((name, value) {
+      if (value is Map || value is List) {
+        throw FormatException(
+          'Metric "$name" must be a number, bool or string',
+        );
+      }
+      metrics.add(
+        SparkplugMetric(name: '$name', value: value, isNull: value == null),
+      );
+    });
+    final ts = v['timestamp'];
+    return SparkplugCodec.encode(
+      timestamp: ts is int ? ts : DateTime.now().millisecondsSinceEpoch,
+      seq: (v['seq'] as num?)?.toInt(),
+      metrics: metrics,
+    );
   }
 
   /// Extracts plottable numeric values from a payload.

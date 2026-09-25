@@ -85,7 +85,7 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
                     context,
                     session,
                     topic: widget.topic,
-                    payload: node?.last?.decoded.text,
+                    fromMessage: node?.last,
                   ),
                 ),
                 PopupMenuButton<String>(
@@ -357,7 +357,7 @@ class _ValueTab extends StatelessWidget {
             QosTag(m.qos),
             if (m.retain) const RetainTag(),
             Tag(PayloadCodec.formatBytes(m.size)),
-            Tag(m.decoded.kind.name.toUpperCase()),
+            Tag(m.decoded.decoder ?? m.decoded.kind.name.toUpperCase()),
             Tag('${node.messageCount} msgs'),
           ],
         ),
