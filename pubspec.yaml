@@ -53,6 +53,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   intl: any
+  quick_actions: ^1.1.1
 
 dev_dependencies:
   flutter_test:

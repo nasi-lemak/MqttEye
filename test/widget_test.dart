@@ -34,7 +34,7 @@ Future<(ProfileStore, SessionManager)> pumpApp(
         ChangeNotifierProvider.value(value: store),
         ChangeNotifierProvider.value(value: sessions),
       ],
-      child: const MqttEyeApp(),
+      child: const MqttEyeApp(enableShortcuts: false),
     ),
   );
   await tester.pumpAndSettle();

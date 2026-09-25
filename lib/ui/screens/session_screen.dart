@@ -29,15 +29,20 @@ import 'diagnostics_screen.dart';
 
 /// The main workspace for one broker connection.
 class SessionScreen extends StatefulWidget {
-  const SessionScreen({super.key, required this.session});
+  const SessionScreen({super.key, required this.session, this.initialTab = 0});
   final BrokerSession session;
+
+  /// 0 topics, 1 stream, 2 publish, 3 dashboard, 4 stats.
+  final int initialTab;
+
+  static const dashboardTab = 3;
 
   @override
   State<SessionScreen> createState() => _SessionScreenState();
 }
 
 class _SessionScreenState extends State<SessionScreen> {
-  int _tab = 0;
+  late int _tab = widget.initialTab;
 
   BrokerSession get session => widget.session;
 

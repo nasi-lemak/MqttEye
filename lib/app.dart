@@ -5,13 +5,20 @@ import 'l10n/l10n.dart';
 
 import 'services/alert_notifier.dart';
 import 'services/app_settings.dart';
+import 'services/app_shortcuts.dart';
+import 'services/broker_session.dart';
+import 'services/profile_store.dart';
 import 'services/session_manager.dart';
 import 'ui/screens/alerts_screen.dart';
 import 'ui/screens/connections_screen.dart';
+import 'ui/screens/session_screen.dart';
 import 'ui/theme.dart';
 
 class MqttEyeApp extends StatefulWidget {
-  const MqttEyeApp({super.key});
+  const MqttEyeApp({super.key, this.enableShortcuts = true});
+
+  /// Registers app icon shortcuts (off in tests: no platform plugin).
+  final bool enableShortcuts;
 
   @override
   State<MqttEyeApp> createState() => _MqttEyeAppState();
@@ -21,6 +28,7 @@ class _MqttEyeAppState extends State<MqttEyeApp> with WidgetsBindingObserver {
   final _messenger = GlobalKey<ScaffoldMessengerState>();
   final _navigator = GlobalKey<NavigatorState>();
   AlertNotifier? _alerts;
+  AppShortcuts? _shortcuts;
 
   @override
   void initState() {
@@ -40,11 +48,43 @@ class _MqttEyeAppState extends State<MqttEyeApp> with WidgetsBindingObserver {
         );
       },
     );
+    if (widget.enableShortcuts) {
+      _shortcuts = AppShortcuts(
+        context.read<ProfileStore>(),
+        onOpen: _openFromShortcut,
+      )..start();
+    }
+  }
+
+  /// Opens a connection from an app icon shortcut, on its dashboard when it
+  /// has one.
+  void _openFromShortcut(String profileId) {
+    final profile = context.read<ProfileStore>().byId(profileId);
+    if (profile == null) return;
+    final session = context.read<SessionManager>().sessionFor(profile);
+    if (session.state == SessionState.disconnected) session.connect();
+    // On a cold start the navigator may not exist yet.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final nav = _navigator.currentState;
+      if (nav == null) return;
+      nav.popUntil((r) => r.isFirst);
+      nav.push(
+        MaterialPageRoute(
+          builder: (_) => SessionScreen(
+            session: session,
+            initialTab: profile.dashboard.isEmpty
+                ? 0
+                : SessionScreen.dashboardTab,
+          ),
+        ),
+      );
+    });
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _shortcuts?.dispose();
     _alerts?.dispose();
     super.dispose();
   }

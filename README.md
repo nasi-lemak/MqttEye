@@ -49,6 +49,7 @@
 - **Bring your connections along:** import MQTT Explorer's `settings.json` (with its embedded certificates) or an MQTTX data export, from a file or the clipboard. Hosts, ports, transports, WebSocket paths, credentials, client IDs, subscriptions, Last Will, MQTT 5 and TLS options are all carried over. Credentials go straight into secure storage.
 - **Remembers the last value of every topic**, so the tree and watch list are filled as soon as you reopen the app. Values from the previous session are marked "last session".
 - **Stay connected in the background** (Android, optional): an ongoing notification keeps connections alive while you use other apps. Android 15 limits this to 6 hours a day unless you return to the app. iOS doesn't allow long-lived background sockets, so the app reconnects when you return.
+- **App icon shortcuts:** long-press the MqttEye icon to jump straight into one of your four most recently used connections. It connects, and opens on the dashboard if the connection has one.
 - **Keep screen on** option, for dashboards on a wall or bench
 
 ### Topic tree (MQTT Explorer style)
