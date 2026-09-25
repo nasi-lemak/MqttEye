@@ -191,7 +191,11 @@ abstract class MqttTransport {
     }
   }
 
-  SecurityContext _securityContext() {
+  SecurityContext _securityContext() => buildSecurityContext(profile);
+
+  /// TLS context for [profile]: system roots plus the profile's CA, client
+  /// certificate/key or PKCS#12 bundle, and ALPN protocols.
+  static SecurityContext buildSecurityContext(ConnectionProfile profile) {
     final ctx = SecurityContext(withTrustedRoots: true);
     if (profile.alpnProtocols.isNotEmpty) {
       ctx.setAlpnProtocols(profile.alpnProtocols, false);

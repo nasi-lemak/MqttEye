@@ -38,6 +38,7 @@
 - **TLS:** a private CA, mutual TLS with a client certificate and key, or an option to allow self-signed certificates. **Load certificates from files**: PEM (`.pem`/`.crt`/`.key`, including combined files), DER (`.der`/`.cer`) and **PKCS#12 (`.p12`/`.pfx`)** bundles with a password.
 - **Last Will & Testament**
 - **Automatic reconnect** with exponential back-off. It resubscribes after reconnecting and retries right away when the app returns to the foreground.
+- **Connection check**: when a connection fails, "Diagnose" runs DNS → TCP → TLS → WebSocket → MQTT → publish/subscribe round trip step by step. It shows timings, the server certificate (subject, issuer, expiry) and ALPN, and explains what's wrong in plain language: wrong port, untrusted CA, hostname mismatch, TLS on a plain port, rejected credentials or client ID, missing client certificate, or ACLs that block topics. The report can be copied to share. It is available from the error banner, the connection menu and the **Test** button in the connection editor (which checks unsaved changes).
 - **Several brokers connected at the same time**, each with its own workspace
 - **Cloud and home presets** with setup notes:
   - **AWS IoT Core**: mutual TLS, port 443 via ALPN `x-amzn-mqtt-ca`
@@ -150,7 +151,8 @@ lib/
                diff, rolling stats, formatters
   models/      Connection profiles, subscriptions, templates, messages
   services/    MQTT transport (3.1.1 + 5.0), broker session (state machine,
-               reconnect, throttled UI updates), profile store, settings, export
+               reconnect, throttled UI updates), connection diagnostics,
+               profile store, settings, export
   ui/          Screens (connections, session tabs, topic details, editor)
                and widgets (payload view, chart, diff, sparkline)
 ```

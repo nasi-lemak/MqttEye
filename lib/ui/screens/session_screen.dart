@@ -23,6 +23,7 @@ import 'alerts_screen.dart';
 import 'compare_screen.dart';
 import 'dashboard_tab.dart';
 import 'decoders_screen.dart';
+import 'diagnostics_screen.dart';
 
 /// The main workspace for one broker connection.
 class SessionScreen extends StatefulWidget {
@@ -451,7 +452,21 @@ class _ConnectionBannerState extends State<_ConnectionBanner> {
     } else if (s.state == SessionState.disconnected && s.error != null) {
       text = s.error;
       color = AppTheme.danger;
-      action = TextButton(onPressed: s.connect, child: const Text('Retry'));
+      action = Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextButton(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => DiagnosticsScreen(profile: s.profile),
+              ),
+            ),
+            child: const Text('Diagnose'),
+          ),
+          TextButton(onPressed: s.connect, child: const Text('Retry')),
+        ],
+      );
     } else if (s.isReplay) {
       text = 'Recording · ${s.streamLength} messages (offline)';
       color = AppTheme.outgoing;

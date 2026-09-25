@@ -10,6 +10,7 @@ import '../../models/broker_presets.dart';
 import '../../models/connection_profile.dart';
 import '../../services/profile_store.dart';
 import '../widgets/common.dart';
+import 'diagnostics_screen.dart';
 import 'subscriptions_screen.dart';
 
 /// Create or edit a connection profile.
@@ -71,6 +72,20 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
     if (mounted) Navigator.pop(context, p);
   }
 
+  /// Checks the connection as currently entered, without saving.
+  void _test() {
+    if (!_form.currentState!.validate()) return;
+    _form.currentState!.save();
+    final draft = p.copy()
+      ..caCertPem = _ca.text.trim()
+      ..clientCertPem = _cert.text.trim()
+      ..clientKeyPem = _key.text.trim();
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => DiagnosticsScreen(profile: draft)),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -80,6 +95,7 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
       appBar: AppBar(
         title: Text(_isNew ? 'New connection' : 'Edit connection'),
         actions: [
+          TextButton(onPressed: _test, child: const Text('Test')),
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: FilledButton(onPressed: _save, child: const Text('Save')),

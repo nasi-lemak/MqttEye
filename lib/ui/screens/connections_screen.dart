@@ -8,6 +8,7 @@ import '../../services/broker_session.dart';
 import '../../services/profile_store.dart';
 import '../../services/session_manager.dart';
 import '../widgets/common.dart';
+import 'diagnostics_screen.dart';
 import 'profile_editor_screen.dart';
 import 'qr_screens.dart';
 import 'recordings_screen.dart';
@@ -260,6 +261,13 @@ class _ProfileCard extends StatelessWidget {
                 builder: (_) => ProfileEditorScreen(profile: profile),
               ),
             );
+          case 'diagnose':
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => DiagnosticsScreen(profile: profile),
+              ),
+            );
           case 'duplicate':
             store.save(profile.copy(newIdentity: true));
           case 'qr':
@@ -287,6 +295,7 @@ class _ProfileCard extends StatelessWidget {
       },
       itemBuilder: (_) => [
         const PopupMenuItem(value: 'edit', child: Text('Edit')),
+        const PopupMenuItem(value: 'diagnose', child: Text('Check connection')),
         const PopupMenuItem(value: 'duplicate', child: Text('Duplicate')),
         const PopupMenuItem(value: 'qr', child: Text('Share as QR code')),
         const PopupMenuItem(value: 'export', child: Text('Copy as JSON')),
