@@ -4,6 +4,7 @@ import '../core/azure_sas.dart';
 import 'alert_rule.dart';
 import 'custom_decoder.dart';
 import 'dashboard.dart';
+import 'publish_sequence.dart';
 
 /// Transport used to reach the broker.
 enum MqttProtocol {
@@ -219,6 +220,7 @@ class ConnectionProfile {
     List<String>? pinnedTopics,
     List<PublishTemplate>? templates,
     Map<String, String>? topicNames,
+    List<PublishSequence>? sequences,
     this.color = 0xFF3F7CF4,
     this.lastConnected,
   }) : id = id ?? _newId(),
@@ -234,7 +236,8 @@ class ConnectionProfile {
                DashboardTile.value(t),
            ],
        templates = templates ?? [],
-       topicNames = topicNames ?? {};
+       topicNames = topicNames ?? {},
+       sequences = sequences ?? [];
 
   final String id;
   String name;
@@ -286,6 +289,9 @@ class ConnectionProfile {
 
   /// Friendly names for topics or branches, keyed by topic path.
   Map<String, String> topicNames;
+
+  /// Saved publish sequences (step lists with delays).
+  List<PublishSequence> sequences;
   int color;
   DateTime? lastConnected;
 
@@ -395,6 +401,8 @@ class ConnectionProfile {
     'decoders': decoders.map((d) => d.toJson()).toList(),
     'templates': templates.map((t) => t.toJson()).toList(),
     if (topicNames.isNotEmpty) 'topicNames': topicNames,
+    if (sequences.isNotEmpty)
+      'sequences': sequences.map((s) => s.toJson()).toList(),
     'color': color,
     'lastConnected': lastConnected?.toIso8601String(),
     if (includeSecrets) ...secretsJson(),
@@ -462,6 +470,9 @@ class ConnectionProfile {
       pinnedTopics: (j['pinnedTopics'] as List?)?.cast<String>().toList(),
       templates: (j['templates'] as List?)
           ?.map((e) => PublishTemplate.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      sequences: (j['sequences'] as List?)
+          ?.map((e) => PublishSequence.fromJson(e as Map<String, dynamic>))
           .toList(),
       topicNames: (j['topicNames'] as Map?)?.map(
         (k, v) => MapEntry('$k', '$v'),

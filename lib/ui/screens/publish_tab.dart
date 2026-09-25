@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/formatters.dart';
 import '../../core/payload_codec.dart';
+import '../../core/placeholders.dart';
 import '../../core/topic_matcher.dart';
 import '../../models/connection_profile.dart';
 import '../../models/mqtt_message.dart';
@@ -15,6 +16,7 @@ import '../../services/mqtt_transport.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'message_sheet.dart';
+import 'sequences_screen.dart';
 
 /// Opens the publish form in a bottom sheet, optionally pre-filled.
 Future<void> showPublishSheet(
@@ -70,6 +72,37 @@ class _PublishTabState extends State<PublishTab>
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
       children: [
         PublishForm(key: _form, session: widget.session),
+        const SizedBox(height: 12),
+        ListenableBuilder(
+          listenable: widget.session,
+          builder: (context, _) {
+            final running = widget.session.runningSequence;
+            final count = widget.session.sequences.length;
+            return Card(
+              margin: EdgeInsets.zero,
+              child: ListTile(
+                leading: Icon(
+                  running == null ? Icons.playlist_play : Icons.play_circle,
+                ),
+                title: const Text('Sequences'),
+                subtitle: Text(
+                  running != null
+                      ? 'Playing "${running.name}"'
+                      : count == 0
+                      ? 'Publish several messages with pauses in between'
+                      : '$count saved',
+                ),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => SequencesScreen(session: widget.session),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
         ListenableBuilder(
           listenable: widget.session,
           builder: (context, _) => _Library(
@@ -264,33 +297,7 @@ class PublishFormState extends State<PublishForm> {
   }
 
   /// Replaces `{{...}}` placeholders so repeated sends can vary.
-  String _expand(String input) {
-    if (!input.contains('{{')) return input;
-    final now = DateTime.now();
-    final r = Random();
-    return input.replaceAllMapped(RegExp(r'\{\{\s*(\w+)\s*\}\}'), (m) {
-      switch (m.group(1)) {
-        case 'timestamp':
-          return '${now.millisecondsSinceEpoch}';
-        case 'unix':
-          return '${now.millisecondsSinceEpoch ~/ 1000}';
-        case 'iso':
-          return now.toIso8601String();
-        case 'counter':
-          return '$_counter';
-        case 'random':
-          return r.nextDouble().toStringAsFixed(4);
-        case 'randomInt':
-          return '${r.nextInt(100)}';
-        case 'uuid':
-          String hex(int n) =>
-              List.generate(n, (_) => r.nextInt(16).toRadixString(16)).join();
-          return '${hex(8)}-${hex(4)}-4${hex(3)}-${(8 + r.nextInt(4)).toRadixString(16)}${hex(3)}-${hex(12)}';
-        default:
-          return m.group(0)!;
-      }
-    });
-  }
+  String _expand(String input) => Placeholders.expand(input, counter: _counter);
 
   PublishRequest? _buildRequest() {
     final topic = _topic.text.trim();

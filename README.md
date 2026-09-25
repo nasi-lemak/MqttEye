@@ -119,6 +119,7 @@
 - **MQTT 5 request/response:** "Send request & wait for reply" fills in a unique response topic and correlation ID, subscribes to the response topic only while waiting, and shows the matching reply with its round-trip time. Received requests have a **Reply** action that pre-fills the response topic and correlation data, so you can act as the responder.
 - **Placeholders:** `{{timestamp}}`, `{{iso}}`, `{{counter}}`, `{{random}}`, `{{randomInt}}` and `{{uuid}}`
 - **Repeat publishing** at an interval, for simulating devices or light load tests
+- **Sequences:** saved lists of publishes with pauses in between ("set mode, wait 2 s, trigger, wait 5 s, reset"), run once, several times or until stopped, with placeholders like `{{counter}}`, for repeatable device tests. They keep playing while you look at other tabs, and the progress shows on the Publish tab.
 - A **saved message library** with one-tap send, and a list of recently published messages you can load again
 
 ### Dashboard

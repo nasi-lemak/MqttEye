@@ -7,6 +7,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 
 import '../core/payload_codec.dart';
+import '../core/placeholders.dart';
 import '../core/session_stats.dart';
 import '../core/sparkplug.dart';
 import '../core/topic_matcher.dart';
@@ -16,6 +17,7 @@ import '../models/alert_rule.dart';
 import '../models/custom_decoder.dart';
 import '../models/dashboard.dart';
 import '../models/mqtt_message.dart';
+import '../models/publish_sequence.dart';
 import 'mqtt_transport.dart';
 import 'recorder.dart';
 
@@ -854,6 +856,113 @@ class BrokerSession extends ChangeNotifier {
     }
   }
 
+  // Publish sequences -------------------------------------------------------
+
+  List<PublishSequence> get sequences => _profile.sequences;
+
+  PublishSequence? _running;
+  int _runStep = 0;
+  int _runRound = 0;
+  int _runCounter = 0;
+  Timer? _runTimer;
+
+  /// The sequence being played, if any.
+  PublishSequence? get runningSequence => _running;
+
+  /// Index of the step sent last (-1 before the first).
+  int get sequenceStep => _runStep - 1;
+
+  /// Completed rounds of the running sequence.
+  int get sequenceRound => _runRound;
+
+  /// Why the last run stopped early, if it did.
+  String? sequenceError;
+
+  void saveSequence(PublishSequence seq) {
+    final i = _profile.sequences.indexWhere((s) => s.id == seq.id);
+    if (i >= 0) {
+      _profile.sequences[i] = seq;
+    } else {
+      _profile.sequences.add(seq);
+    }
+    onProfileChanged?.call(_profile);
+    notifyListeners();
+  }
+
+  void removeSequence(String id) {
+    if (_running?.id == id) stopSequence();
+    _profile.sequences.removeWhere((s) => s.id == id);
+    onProfileChanged?.call(_profile);
+    notifyListeners();
+  }
+
+  /// Plays [seq]: publishes each step, waits, and repeats as configured.
+  void runSequence(PublishSequence seq) {
+    stopSequence();
+    if (seq.steps.isEmpty) return;
+    _running = seq.copy();
+    _runStep = 0;
+    _runRound = 0;
+    _runCounter = 0;
+    sequenceError = null;
+    _log(EventLevel.info, 'Sequence "${seq.name}" started');
+    _nextStep();
+  }
+
+  void stopSequence() {
+    _runTimer?.cancel();
+    _runTimer = null;
+    if (_running != null) {
+      _log(EventLevel.info, 'Sequence "${_running!.name}" stopped');
+      _running = null;
+      if (!_disposed) notifyListeners();
+    }
+  }
+
+  void _nextStep() {
+    final seq = _running;
+    if (seq == null || _disposed) return;
+    if (_runStep >= seq.steps.length) {
+      _runRound++;
+      _runStep = 0;
+      if (seq.repeat > 0 && _runRound >= seq.repeat) {
+        _running = null;
+        _log(EventLevel.success, 'Sequence "${seq.name}" finished');
+        notifyListeners();
+        return;
+      }
+    }
+    final step = seq.steps[_runStep];
+    try {
+      publish(
+        PublishRequest(
+          topic: step.topic,
+          payload: Uint8List.fromList(
+            utf8.encode(
+              Placeholders.expand(step.payload, counter: _runCounter++),
+            ),
+          ),
+          qos: step.qos,
+          retain: step.retain,
+        ),
+      );
+    } catch (e) {
+      sequenceError = e is StateError ? 'Not connected' : '$e';
+      _log(EventLevel.error, 'Sequence "${seq.name}" stopped: $sequenceError');
+      _running = null;
+      notifyListeners();
+      return;
+    }
+    _runStep++;
+    notifyListeners();
+    // Endless sequences without pauses would flood the broker.
+    final lastOfRound = _runStep >= seq.steps.length;
+    final wait = seq.repeat == 0 && lastOfRound && seq.duration == Duration.zero
+        ? 100
+        : step.waitMs.clamp(0, 24 * 3600 * 1000);
+    _runTimer = Timer(Duration(milliseconds: wait), _nextStep);
+  }
+
   // Friendly names ------------------------------------------------------------
 
   Map<String, String> get topicNames => _profile.topicNames;
@@ -1031,6 +1140,7 @@ class BrokerSession extends ChangeNotifier {
 
   @override
   void dispose() {
+    _runTimer?.cancel();
     _disposed = true;
     _recorder?.stop();
     _notifyTimer?.cancel();
