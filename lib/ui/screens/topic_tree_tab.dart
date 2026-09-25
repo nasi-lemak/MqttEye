@@ -3,12 +3,14 @@ import 'package:provider/provider.dart';
 
 import '../../core/formatters.dart';
 import '../../core/payload_codec.dart';
+import '../../core/topic_table.dart';
 import '../../core/topic_tree.dart';
 import '../../services/app_settings.dart';
 import '../../services/broker_session.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'publish_tab.dart';
+import 'table_screen.dart';
 import 'topic_detail_screen.dart';
 
 /// MQTT Explorer style hierarchical topic browser.
@@ -310,6 +312,12 @@ class _TopicTreeTabState extends State<TopicTreeTab>
             ),
             if (n.hasChildren)
               ListTile(
+                leading: const Icon(Icons.table_chart_outlined),
+                title: const Text('Show as table'),
+                onTap: () => Navigator.pop(ctx, 'table'),
+              ),
+            if (n.hasChildren)
+              ListTile(
                 leading: const Icon(Icons.unfold_more),
                 title: const Text('Expand everything below'),
                 onTap: () => Navigator.pop(ctx, 'expand'),
@@ -338,6 +346,16 @@ class _TopicTreeTabState extends State<TopicTreeTab>
     );
     if (!mounted || action == null) return;
     switch (action) {
+      case 'table':
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => TableScreen(
+              session: session,
+              filter: TopicTable.suggestFilter(n),
+            ),
+          ),
+        );
       case 'rename':
         await renameTopic(context, session, n.path);
       case 'copy':

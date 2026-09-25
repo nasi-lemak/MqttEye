@@ -18,6 +18,7 @@ import 'profile_editor_screen.dart';
 import 'publish_tab.dart';
 import 'quiet_topics_screen.dart';
 import 'stats_tab.dart';
+import 'table_screen.dart';
 import 'stream_tab.dart';
 import 'subscriptions_screen.dart';
 import 'topic_tree_tab.dart';
@@ -212,6 +213,10 @@ class _SessionScreenState extends State<SessionScreen> {
                   child: Text(context.l10n.setUpDevices),
                 ),
                 PopupMenuItem(
+                  value: 'table',
+                  child: Text(context.l10n.tableView),
+                ),
+                PopupMenuItem(
                   value: 'quiet',
                   child: Text(context.l10n.quietTopics),
                 ),
@@ -369,6 +374,11 @@ class _SessionScreenState extends State<SessionScreen> {
         await Navigator.push(
           context,
           MaterialPageRoute(builder: (_) => DevicesScreen(session: session)),
+        );
+      case 'table':
+        await Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => TableScreen(session: session)),
         );
       case 'quiet':
         await Navigator.push(

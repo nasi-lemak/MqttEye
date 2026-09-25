@@ -310,6 +310,12 @@ abstract class AppLocalizations {
   /// **'Quiet topics'**
   String get quietTopics;
 
+  /// No description provided for @tableView.
+  ///
+  /// In en, this message translates to:
+  /// **'Table view'**
+  String get tableView;
+
   /// No description provided for @setUpDevices.
   ///
   /// In en, this message translates to:
