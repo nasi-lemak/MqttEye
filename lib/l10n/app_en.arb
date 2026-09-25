@@ -47,6 +47,7 @@
   "clearAllData": "Clear all data",
   "compareTopics": "Compare topics",
   "quietTopics": "Quiet topics",
+  "snapshots": "Snapshots",
   "tableView": "Table view",
   "setUpDevices": "Set up devices",
   "payloadDecoders": "Payload decoders",

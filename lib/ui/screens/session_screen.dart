@@ -23,6 +23,7 @@ import 'stream_tab.dart';
 import 'subscriptions_screen.dart';
 import 'topic_tree_tab.dart';
 import 'alerts_screen.dart';
+import 'baselines_screen.dart';
 import 'compare_screen.dart';
 import 'dashboard_tab.dart';
 import 'decoders_screen.dart';
@@ -217,6 +218,10 @@ class _SessionScreenState extends State<SessionScreen> {
                   child: Text(context.l10n.tableView),
                 ),
                 PopupMenuItem(
+                  value: 'snapshots',
+                  child: Text(context.l10n.snapshots),
+                ),
+                PopupMenuItem(
                   value: 'quiet',
                   child: Text(context.l10n.quietTopics),
                 ),
@@ -379,6 +384,11 @@ class _SessionScreenState extends State<SessionScreen> {
         await Navigator.push(
           context,
           MaterialPageRoute(builder: (_) => TableScreen(session: session)),
+        );
+      case 'snapshots':
+        await Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => BaselinesScreen(session: session)),
         );
       case 'quiet':
         await Navigator.push(

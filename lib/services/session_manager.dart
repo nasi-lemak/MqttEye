@@ -8,6 +8,7 @@ import '../models/connection_profile.dart';
 import 'app_settings.dart';
 import 'broker_session.dart';
 import 'profile_store.dart';
+import 'baseline_store.dart';
 import 'snapshot_store.dart';
 
 /// Owns one [BrokerSession] per profile so several brokers can be connected
@@ -19,6 +20,7 @@ class SessionManager extends ChangeNotifier {
     this.transportFactory,
     this.snapshots,
     this.recordingsDir,
+    this.baselines,
   }) {
     _store.addListener(_syncProfiles);
     _settings.addListener(_syncSettings);
@@ -32,6 +34,9 @@ class SessionManager extends ChangeNotifier {
 
   /// Where session recordings are written.
   final Directory? recordingsDir;
+
+  /// Saved broker snapshots ("what changed since").
+  final BaselineStore? baselines;
   Timer? _autosave;
   final Map<String, int> _savedVersion = {};
 

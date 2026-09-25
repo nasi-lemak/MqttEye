@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
 import 'services/app_settings.dart';
+import 'services/baseline_store.dart';
 import 'services/keep_alive.dart';
 import 'services/profile_store.dart';
 import 'services/session_manager.dart';
@@ -24,6 +25,7 @@ Future<void> main() async {
     settings,
     snapshots: SnapshotStore(Directory('${support.path}/snapshots')),
     recordingsDir: Directory('${support.path}/recordings'),
+    baselines: BaselineStore(Directory('${support.path}/baselines')),
   );
   BackgroundConnection(sessions, settings);
 
