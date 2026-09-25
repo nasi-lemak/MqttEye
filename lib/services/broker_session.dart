@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:collection';
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -10,6 +11,7 @@ import '../core/sparkplug.dart';
 import '../core/topic_matcher.dart';
 import '../core/topic_tree.dart';
 import '../models/connection_profile.dart';
+import '../models/dashboard.dart';
 import '../models/mqtt_message.dart';
 import 'mqtt_transport.dart';
 
@@ -505,22 +507,72 @@ class BrokerSession extends ChangeNotifier {
   // Pins & templates
   // ---------------------------------------------------------------------------
 
-  bool isPinned(String topic) => _profile.pinnedTopics.contains(topic);
+  // Dashboard ---------------------------------------------------------------
 
+  List<DashboardTile> get tiles => _profile.dashboard;
+
+  /// A topic counts as pinned when the dashboard has a plain value tile for it.
+  bool isPinned(String topic) => _profile.dashboard.any(
+    (t) => t.type == TileType.value && t.topic == topic && t.field.isEmpty,
+  );
+
+  /// Adds or removes a value tile for [topic].
   void togglePin(String topic) {
-    if (!_profile.pinnedTopics.remove(topic)) {
-      _profile.pinnedTopics.add(topic);
+    final i = _profile.dashboard.indexWhere(
+      (t) => t.type == TileType.value && t.topic == topic && t.field.isEmpty,
+    );
+    if (i >= 0) {
+      _profile.dashboard.removeAt(i);
+    } else {
+      _profile.dashboard.add(DashboardTile.value(topic));
     }
     onProfileChanged?.call(_profile);
     notifyListeners();
   }
 
-  /// Moves a pin; [newIndex] is the position after removal.
-  void reorderPins(int oldIndex, int newIndex) {
-    final t = _profile.pinnedTopics.removeAt(oldIndex);
-    _profile.pinnedTopics.insert(newIndex, t);
+  /// Inserts or replaces (by id) a dashboard tile.
+  void saveTile(DashboardTile tile) {
+    final i = _profile.dashboard.indexWhere((t) => t.id == tile.id);
+    if (i >= 0) {
+      _profile.dashboard[i] = tile;
+    } else {
+      _profile.dashboard.add(tile);
+    }
     onProfileChanged?.call(_profile);
     notifyListeners();
+  }
+
+  void removeTile(String id) {
+    _profile.dashboard.removeWhere((t) => t.id == id);
+    onProfileChanged?.call(_profile);
+    notifyListeners();
+  }
+
+  /// Moves a tile by [delta] positions (negative = earlier).
+  void moveTile(String id, int delta) {
+    final i = _profile.dashboard.indexWhere((t) => t.id == id);
+    if (i < 0) return;
+    final j = (i + delta).clamp(0, _profile.dashboard.length - 1);
+    if (i == j) return;
+    final t = _profile.dashboard.removeAt(i);
+    _profile.dashboard.insert(j, t);
+    onProfileChanged?.call(_profile);
+    notifyListeners();
+  }
+
+  /// Publishes a command from a control tile. [value] is the text to send
+  /// (already rendered from the tile's template).
+  void publishFromTile(DashboardTile tile, String value) {
+    final topic = tile.effectiveCommandTopic;
+    if (topic.isEmpty) throw ArgumentError('This tile has no command topic');
+    publish(
+      PublishRequest(
+        topic: topic,
+        payload: Uint8List.fromList(utf8.encode(value)),
+        qos: tile.qos,
+        retain: tile.retain,
+      ),
+    );
   }
 
   void saveTemplate(PublishTemplate t) {

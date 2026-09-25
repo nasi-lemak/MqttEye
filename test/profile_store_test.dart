@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mqtteye/models/connection_profile.dart';
+import 'package:mqtteye/models/dashboard.dart';
 import 'package:mqtteye/services/profile_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -52,7 +53,9 @@ void main() {
     expect(p.will.enabled, isTrue);
     expect(p.subscriptions.single.noLocal, isTrue);
     expect(p.subscriptions.single.qos, 1);
-    expect(p.pinnedTopics, ['a/b']);
+    // Legacy pinned topics are migrated to dashboard value tiles.
+    expect(p.dashboard.single.topic, 'a/b');
+    expect(p.dashboard.single.type, TileType.value);
     expect(p.templates.single.userProperties, {'k': 'v'});
     expect(p.uri, 'mqtts://mqtt.example.com:8883');
   });

@@ -11,7 +11,7 @@
 <p>
 <img src="docs/screenshots/06_stream.png" width="200" alt="Live stream">
 <img src="docs/screenshots/07_publish.png" width="200" alt="Publish">
-<img src="docs/screenshots/08_watch.png" width="200" alt="Watch list">
+<img src="docs/screenshots/08_dashboard.png" width="200" alt="Dashboard">
 <img src="docs/screenshots/09_stats.png" width="200" alt="Stats">
 </p>
 <p>
@@ -70,8 +70,17 @@
 - **Repeat publishing** at an interval, for simulating devices or light load tests
 - A **saved message library** with one-tap send, and a list of recently published messages you can load again
 
-### Watch list
-- Pin topics to a dashboard that shows big numbers, JSON fields, sparklines and warnings for stale values
+### Dashboard
+- Build a grid of tiles for monitoring and control, like MQTT Dash or IoT MQTT Panel:
+  - **Value**: big number or text, with unit, trend line and age
+  - **Gauge**: dial between a min and max
+  - **Chart**: history of a numeric value
+  - **Switch**: on/off with configurable payloads and optimistic state
+  - **Button**: publishes a fixed payload
+  - **Slider**: publishes a number
+  - **Text input**: type and send
+- Tiles can read a **JSON field** (for example `state` or `sensor.temperature`) and publish to a separate command topic, using a template such as `{"brightness": {{value}}}`
+- Tiles warn when their topic isn't covered by a subscription. Topics pinned from the tree become value tiles.
 
 ### Stats
 - Uptime, ping latency and reconnect count

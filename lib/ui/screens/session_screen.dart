@@ -16,7 +16,7 @@ import 'stats_tab.dart';
 import 'stream_tab.dart';
 import 'subscriptions_screen.dart';
 import 'topic_tree_tab.dart';
-import 'watch_tab.dart';
+import 'dashboard_tab.dart';
 
 /// The main workspace for one broker connection.
 class SessionScreen extends StatefulWidget {
@@ -38,7 +38,7 @@ class _SessionScreenState extends State<SessionScreen> {
       TopicTreeTab(session: session),
       StreamTab(session: session),
       PublishTab(session: session),
-      WatchTab(session: session),
+      DashboardTab(session: session),
       StatsTab(session: session),
     ];
 
@@ -138,9 +138,9 @@ class _SessionScreenState extends State<SessionScreen> {
               label: 'Publish',
             ),
             NavigationDestination(
-              icon: Icon(Icons.push_pin_outlined),
-              selectedIcon: Icon(Icons.push_pin),
-              label: 'Watch',
+              icon: Icon(Icons.dashboard_outlined),
+              selectedIcon: Icon(Icons.dashboard),
+              label: 'Dashboard',
             ),
             NavigationDestination(
               icon: Icon(Icons.insights_outlined),

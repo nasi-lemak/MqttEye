@@ -161,7 +161,7 @@ class ProfileStore extends ChangeNotifier {
     var out = encode();
     for (final (key, label) in [
       ('templates', 'saved messages'),
-      ('pinnedTopics', 'watch list'),
+      ('dashboard', 'dashboard'),
       ('clientCertPem', 'client certificate'),
       ('caCertPem', 'CA certificate'),
     ]) {

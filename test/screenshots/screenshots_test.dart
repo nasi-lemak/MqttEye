@@ -15,6 +15,7 @@ import 'package:mqtteye/app.dart';
 import 'package:mqtteye/core/sparkplug.dart';
 import 'package:mqtteye/ui/screens/topic_detail_screen.dart';
 import 'package:mqtteye/models/connection_profile.dart';
+import 'package:mqtteye/models/dashboard.dart';
 import 'package:mqtteye/models/mqtt_message.dart';
 import 'package:mqtteye/services/app_settings.dart';
 import 'package:mqtteye/services/broker_session.dart';
@@ -291,11 +292,59 @@ void main() {
       name: 'Home Assistant',
       host: 'homeassistant.local',
       username: 'mqtt',
-      pinnedTopics: [
-        'home/livingroom/temperature',
-        'zigbee2mqtt/kitchen_sensor',
-        'factory/line1/press/state',
-        'home/energy/meter',
+      dashboard: [
+        DashboardTile(
+          type: TileType.value,
+          title: 'Living room',
+          topic: 'home/livingroom/temperature',
+          unit: '°C',
+        ),
+        DashboardTile(
+          type: TileType.gauge,
+          title: 'Kitchen humidity',
+          topic: 'zigbee2mqtt/kitchen_sensor',
+          field: 'humidity',
+          unit: '%',
+          color: 0xFF00B8D9,
+        ),
+        DashboardTile(
+          type: TileType.toggle,
+          title: 'Living room lamp',
+          topic: 'home/livingroom/lamp/state',
+          field: 'state',
+          commandTopic: 'home/livingroom/lamp/set',
+          color: 0xFFF5A623,
+        ),
+        DashboardTile(
+          type: TileType.slider,
+          title: 'Brightness',
+          topic: 'home/livingroom/lamp/state',
+          field: 'brightness',
+          commandTopic: 'home/livingroom/lamp/set',
+          payload: '{"brightness": {{value}}}',
+          max: 254,
+          color: 0xFFF5A623,
+        ),
+        DashboardTile(
+          type: TileType.chart,
+          title: 'Press pressure',
+          topic: 'factory/line1/press/pressure',
+          unit: 'bar',
+          wide: true,
+          color: 0xFF7B61FF,
+        ),
+        DashboardTile(
+          type: TileType.value,
+          title: 'Press state',
+          topic: 'factory/line1/press/state',
+        ),
+        DashboardTile(
+          type: TileType.button,
+          title: 'Garage door',
+          topic: 'home/garage/door/set',
+          payload: 'TOGGLE',
+          color: 0xFFE5484D,
+        ),
       ],
       templates: [
         PublishTemplate(
@@ -420,8 +469,8 @@ void main() {
     await tester.tap(find.text('JSON').first);
     FocusManager.instance.primaryFocus?.unfocus();
     await shot(tester, '07_publish');
-    await tester.tap(find.text('Watch'));
-    await shot(tester, '08_watch');
+    await tester.tap(find.text('Dashboard'));
+    await shot(tester, '08_dashboard');
     await tester.tap(find.text('Stats'));
     await tester.pump(const Duration(milliseconds: 300));
     await expectLater(

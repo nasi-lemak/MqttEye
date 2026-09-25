@@ -1,0 +1,708 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+
+import '../../core/formatters.dart';
+import '../../core/payload_codec.dart';
+import '../../core/topic_matcher.dart';
+import '../../core/topic_tree.dart';
+import '../../models/dashboard.dart';
+import '../../models/mqtt_message.dart';
+import '../../services/broker_session.dart';
+import '../theme.dart';
+import '../widgets/common.dart';
+import '../widgets/gauge.dart';
+import '../widgets/value_chart.dart';
+import 'tile_editor.dart';
+import 'topic_detail_screen.dart';
+
+/// Grid of tiles that show values and send commands (like MQTT Dash or
+/// IoT MQTT Panel).
+class DashboardTab extends StatefulWidget {
+  const DashboardTab({super.key, required this.session});
+  final BrokerSession session;
+
+  @override
+  State<DashboardTab> createState() => _DashboardTabState();
+}
+
+class _DashboardTabState extends State<DashboardTab> {
+  bool _editing = false;
+  Timer? _ticker;
+
+  BrokerSession get session => widget.session;
+
+  @override
+  void initState() {
+    super.initState();
+    // Refresh "x ago" labels.
+    _ticker = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (mounted && TickerMode.valuesOf(context).enabled) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _edit([DashboardTile? tile]) async {
+    await showTileEditor(context, session, tile: tile);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return LiveBuilder(
+      listenable: session,
+      builder: (context) {
+        final tiles = session.tiles;
+        return Scaffold(
+          backgroundColor: Colors.transparent,
+          floatingActionButton: FloatingActionButton(
+            tooltip: 'Add tile',
+            onPressed: _edit,
+            child: const Icon(Icons.add),
+          ),
+          body: tiles.isEmpty
+              ? EmptyState(
+                  icon: Icons.dashboard_customize_outlined,
+                  title: 'Build your dashboard',
+                  message:
+                      'Add tiles to watch values, gauges and charts, or to '
+                      'control devices with switches, buttons and sliders. '
+                      'You can also pin topics from the tree.',
+                  action: FilledButton.icon(
+                    onPressed: _edit,
+                    icon: const Icon(Icons.add),
+                    label: const Text('Add tile'),
+                  ),
+                )
+              : LayoutBuilder(
+                  builder: (context, box) {
+                    const pad = 12.0, gap = 10.0;
+                    final cols = max(2, (box.maxWidth / 200).floor());
+                    final w =
+                        (box.maxWidth - pad * 2 - gap * (cols - 1)) / cols;
+                    return ListView(
+                      padding: const EdgeInsets.fromLTRB(pad, 8, pad, 96),
+                      children: [
+                        Row(
+                          children: [
+                            Text(
+                              '${tiles.length} tile${tiles.length == 1 ? '' : 's'}',
+                              style: Theme.of(context).textTheme.labelMedium,
+                            ),
+                            const Spacer(),
+                            TextButton.icon(
+                              onPressed: () =>
+                                  setState(() => _editing = !_editing),
+                              icon: Icon(
+                                _editing ? Icons.check : Icons.edit_outlined,
+                                size: 18,
+                              ),
+                              label: Text(_editing ? 'Done' : 'Edit'),
+                            ),
+                          ],
+                        ),
+                        Wrap(
+                          spacing: gap,
+                          runSpacing: gap,
+                          children: [
+                            for (final t in tiles)
+                              SizedBox(
+                                key: ValueKey(t.id),
+                                width: t.wide ? box.maxWidth - pad * 2 : w,
+                                child: _TileCard(
+                                  session: session,
+                                  tile: t,
+                                  editing: _editing,
+                                  onEdit: () => _edit(t),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    );
+                  },
+                ),
+        );
+      },
+    );
+  }
+}
+
+class _TileCard extends StatelessWidget {
+  const _TileCard({
+    required this.session,
+    required this.tile,
+    required this.editing,
+    required this.onEdit,
+  });
+
+  final BrokerSession session;
+  final DashboardTile tile;
+  final bool editing;
+  final VoidCallback onEdit;
+
+  bool get _subscribed {
+    if (tile.topic.isEmpty) return true;
+    return session.profile.subscriptions.any(
+      (s) => s.enabled && TopicMatcher.matches(s.filter, tile.topic),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final node = tile.topic.isEmpty ? null : session.tree.find(tile.topic);
+    final m = node?.last;
+    final accent = tile.color == null
+        ? theme.colorScheme.primary
+        : Color(tile.color!);
+    final height = switch (tile.type) {
+      TileType.chart => 220.0,
+      TileType.slider || TileType.text => 150.0,
+      _ => 150.0,
+    };
+
+    final body = switch (tile.type) {
+      TileType.value => _ValueBody(tile: tile, node: node, accent: accent),
+      TileType.gauge => _GaugeBody(tile: tile, message: m, accent: accent),
+      TileType.toggle => _ToggleBody(session: session, tile: tile, message: m),
+      TileType.button => _ButtonBody(
+        session: session,
+        tile: tile,
+        accent: accent,
+      ),
+      TileType.slider => _SliderBody(session: session, tile: tile, message: m),
+      TileType.text => _TextBody(session: session, tile: tile),
+      TileType.chart => _ChartBody(tile: tile, node: node, accent: accent),
+    };
+
+    return SizedBox(
+      height: height,
+      child: Card(
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: editing
+              ? onEdit
+              : (tile.type.isControl || tile.topic.isEmpty)
+              ? null
+              : () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        TopicDetailScreen(session: session, topic: tile.topic),
+                  ),
+                ),
+          onLongPress: onEdit,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 4,
+                      height: 14,
+                      decoration: BoxDecoration(
+                        color: accent,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        tile.displayTitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    if (!_subscribed)
+                      const Tooltip(
+                        message:
+                            'Not covered by any active subscription, so no '
+                            'state will arrive',
+                        child: Icon(
+                          Icons.warning_amber_rounded,
+                          size: 16,
+                          color: AppTheme.warning,
+                        ),
+                      ),
+                    if (editing) ...[
+                      _mini(
+                        Icons.chevron_left,
+                        'Move earlier',
+                        () => session.moveTile(tile.id, -1),
+                      ),
+                      _mini(
+                        Icons.chevron_right,
+                        'Move later',
+                        () => session.moveTile(tile.id, 1),
+                      ),
+                      _mini(Icons.edit_outlined, 'Edit', onEdit),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Expanded(child: body),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _mini(IconData icon, String tip, VoidCallback onTap) => SizedBox(
+    width: 30,
+    height: 26,
+    child: IconButton(
+      padding: EdgeInsets.zero,
+      iconSize: 18,
+      tooltip: tip,
+      icon: Icon(icon),
+      onPressed: onTap,
+    ),
+  );
+}
+
+String _format(Object? v) {
+  if (v == null) return '—';
+  if (v is double) return Fmt.number(v);
+  if (v is Map || v is List) return PayloadCodec.prettyJson(v);
+  return '$v';
+}
+
+class _Footer extends StatelessWidget {
+  const _Footer({required this.message});
+  final MqttMessageRecord? message;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final m = message;
+    if (m == null) {
+      return Text(
+        'Waiting for data',
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: theme.colorScheme.outline,
+        ),
+      );
+    }
+    final stale = DateTime.now().difference(m.timestamp).inMinutes >= 5;
+    return Row(
+      children: [
+        Icon(
+          m.restored ? Icons.history : Icons.schedule,
+          size: 12,
+          color: stale ? AppTheme.warning : theme.colorScheme.outline,
+        ),
+        const SizedBox(width: 3),
+        Flexible(
+          child: Text(
+            m.restored ? 'last session' : Fmt.ago(m.timestamp, DateTime.now()),
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.outline,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _ValueBody extends StatelessWidget {
+  const _ValueBody({
+    required this.tile,
+    required this.node,
+    required this.accent,
+  });
+  final DashboardTile tile;
+  final TopicNode? node;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final m = node?.last;
+    final value = m == null ? null : tile.extract(m);
+    final series = <double>[
+      if (node != null)
+        for (final h in node!.history) ?tile.numeric(h),
+    ];
+    final isScalar = value != null && value is! Map && value is! List;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: isScalar || value == null
+              ? Align(
+                  alignment: Alignment.centerLeft,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(text: _format(value)),
+                          if (tile.unit.isNotEmpty && value != null)
+                            TextSpan(
+                              text: ' ${tile.unit}',
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                        ],
+                      ),
+                      maxLines: 2,
+                      style: theme.textTheme.headlineMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                )
+              : Text(
+                  PayloadCodec.preview(m!.decoded, m.payload, maxLength: 160),
+                  maxLines: 4,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTheme.mono(context, size: 12),
+                ),
+        ),
+        if (series.length >= 2)
+          Sparkline(
+            values: series.length > 60
+                ? series.sublist(series.length - 60)
+                : series,
+            height: 22,
+            color: accent,
+          ),
+        const SizedBox(height: 4),
+        _Footer(message: m),
+      ],
+    );
+  }
+}
+
+class _GaugeBody extends StatelessWidget {
+  const _GaugeBody({
+    required this.tile,
+    required this.message,
+    required this.accent,
+  });
+  final DashboardTile tile;
+  final MqttMessageRecord? message;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final v = message == null ? null : tile.numeric(message!);
+    return Gauge(
+      value: v,
+      min: tile.min,
+      max: tile.max,
+      color: accent,
+      label: v == null
+          ? '—'
+          : '${Fmt.number(v)}${tile.unit.isEmpty ? '' : ' ${tile.unit}'}',
+    );
+  }
+}
+
+/// Shows a snackbar for publish errors from control tiles.
+bool _send(
+  BuildContext context,
+  BrokerSession session,
+  DashboardTile tile,
+  String value,
+) {
+  if (!session.isConnected) {
+    showSnack(context, 'Not connected', error: true);
+    return false;
+  }
+  try {
+    session.publishFromTile(tile, value);
+    return true;
+  } catch (e) {
+    showSnack(context, 'Publish failed: $e', error: true);
+    return false;
+  }
+}
+
+class _ToggleBody extends StatefulWidget {
+  const _ToggleBody({
+    required this.session,
+    required this.tile,
+    required this.message,
+  });
+  final BrokerSession session;
+  final DashboardTile tile;
+  final MqttMessageRecord? message;
+
+  @override
+  State<_ToggleBody> createState() => _ToggleBodyState();
+}
+
+class _ToggleBodyState extends State<_ToggleBody> {
+  /// Optimistic state until the device reports back.
+  bool? _pending;
+  int? _pendingSince;
+  Timer? _timeout;
+
+  @override
+  void didUpdateWidget(_ToggleBody old) {
+    super.didUpdateWidget(old);
+    if (widget.message?.id != _pendingSince && _pending != null) {
+      // A new state message arrived; trust it.
+      _pending = null;
+      _timeout?.cancel();
+    }
+  }
+
+  @override
+  void dispose() {
+    _timeout?.cancel();
+    super.dispose();
+  }
+
+  void _set(bool on) {
+    final t = widget.tile;
+    if (!_send(context, widget.session, t, on ? t.onPayload : t.offPayload)) {
+      return;
+    }
+    setState(() {
+      _pending = on;
+      _pendingSince = widget.message?.id;
+    });
+    _timeout?.cancel();
+    _timeout = Timer(const Duration(seconds: 4), () {
+      if (mounted) setState(() => _pending = null);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final m = widget.message;
+    final reported = m == null ? null : widget.tile.isOn(m);
+    final on = _pending ?? reported ?? false;
+    final label = _pending != null
+        ? 'Sending…'
+        : reported == null
+        ? (m == null ? 'Unknown' : _format(widget.tile.extract(m)))
+        : (reported ? 'On' : 'Off');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: on ? theme.colorScheme.primary : null,
+                  ),
+                ),
+              ),
+              Transform.scale(
+                scale: 1.2,
+                child: Switch(
+                  value: on,
+                  onChanged: widget.session.isConnected ? _set : null,
+                ),
+              ),
+            ],
+          ),
+        ),
+        _Footer(message: m),
+      ],
+    );
+  }
+}
+
+class _ButtonBody extends StatelessWidget {
+  const _ButtonBody({
+    required this.session,
+    required this.tile,
+    required this.accent,
+  });
+  final BrokerSession session;
+  final DashboardTile tile;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: SizedBox(
+        width: double.infinity,
+        height: 56,
+        child: FilledButton(
+          style: FilledButton.styleFrom(
+            backgroundColor: accent,
+            foregroundColor: Colors.white,
+            textStyle: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          onPressed: session.isConnected
+              ? () {
+                  if (_send(context, session, tile, tile.payload)) {
+                    showSnack(context, 'Sent to ${tile.effectiveCommandTopic}');
+                  }
+                }
+              : null,
+          child: Text(
+            tile.payload.isEmpty ? 'Send' : tile.payload,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SliderBody extends StatefulWidget {
+  const _SliderBody({
+    required this.session,
+    required this.tile,
+    required this.message,
+  });
+  final BrokerSession session;
+  final DashboardTile tile;
+  final MqttMessageRecord? message;
+
+  @override
+  State<_SliderBody> createState() => _SliderBodyState();
+}
+
+class _SliderBodyState extends State<_SliderBody> {
+  double? _drag;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.tile;
+    final theme = Theme.of(context);
+    final lo = t.min, hi = t.max > t.min ? t.max : t.min + 1;
+    final reported = widget.message == null ? null : t.numeric(widget.message!);
+    final v = (_drag ?? reported ?? lo).clamp(lo, hi).toDouble();
+    final divisions = t.step > 0 ? ((hi - lo) / t.step).round() : null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '${Fmt.number(v)}${t.unit.isEmpty ? '' : ' ${t.unit}'}',
+          style: theme.textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        Expanded(
+          child: Slider(
+            value: v,
+            min: lo,
+            max: hi,
+            divisions: divisions != null && divisions > 0 && divisions <= 1000
+                ? divisions
+                : null,
+            label: Fmt.number(v),
+            onChanged: widget.session.isConnected
+                ? (x) => setState(() => _drag = x)
+                : null,
+            onChangeEnd: (x) {
+              _send(context, widget.session, t, t.render(Fmt.number(x)));
+              setState(() => _drag = null);
+            },
+          ),
+        ),
+        _Footer(message: widget.message),
+      ],
+    );
+  }
+}
+
+class _TextBody extends StatefulWidget {
+  const _TextBody({required this.session, required this.tile});
+  final BrokerSession session;
+  final DashboardTile tile;
+
+  @override
+  State<_TextBody> createState() => _TextBodyState();
+}
+
+class _TextBodyState extends State<_TextBody> {
+  final _c = TextEditingController();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (_c.text.isEmpty) return;
+    if (_send(
+      context,
+      widget.session,
+      widget.tile,
+      widget.tile.render(_c.text),
+    )) {
+      showSnack(context, 'Sent');
+      _c.clear();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: TextField(
+        controller: _c,
+        enabled: widget.session.isConnected,
+        textInputAction: TextInputAction.send,
+        onSubmitted: (_) => _submit(),
+        decoration: InputDecoration(
+          hintText: widget.tile.effectiveCommandTopic,
+          suffixIcon: IconButton(
+            icon: const Icon(Icons.send),
+            onPressed: _submit,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ChartBody extends StatelessWidget {
+  const _ChartBody({
+    required this.tile,
+    required this.node,
+    required this.accent,
+  });
+  final DashboardTile tile;
+  final TopicNode? node;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final points = <ChartPoint>[
+      if (node != null)
+        for (final h in node!.history)
+          if (tile.numeric(h) case final v?) ChartPoint(h.timestamp, v),
+    ];
+    if (points.length < 2) {
+      return Center(
+        child: Text(
+          points.isEmpty ? 'Waiting for numeric data' : 'Waiting for more data',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      );
+    }
+    return ValueChart(points: points, color: accent);
+  }
+}

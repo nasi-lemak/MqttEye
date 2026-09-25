@@ -236,8 +236,8 @@ class _TopicTreeTabState extends State<TopicTreeTab>
               ),
               title: Text(
                 session.isPinned(n.path)
-                    ? 'Remove from watch list'
-                    : 'Add to watch list',
+                    ? 'Remove from dashboard'
+                    : 'Add to dashboard',
               ),
               onTap: () => Navigator.pop(ctx, 'pin'),
             ),

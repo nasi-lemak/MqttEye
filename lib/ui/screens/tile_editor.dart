@@ -1,0 +1,405 @@
+import 'package:flutter/material.dart';
+
+import '../../core/json_path.dart';
+import '../../core/topic_matcher.dart';
+import '../../models/dashboard.dart';
+import '../../services/broker_session.dart';
+import '../theme.dart';
+import '../widgets/common.dart';
+import '../widgets/topic_field.dart';
+
+/// Opens the editor for [tile], or for a new tile (optionally for [topic]).
+Future<void> showTileEditor(
+  BuildContext context,
+  BrokerSession session, {
+  DashboardTile? tile,
+  String? topic,
+  TileType? type,
+}) {
+  return showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    useSafeArea: true,
+    builder: (_) => _TileEditor(
+      session: session,
+      original: tile,
+      initial:
+          tile?.copy() ??
+          DashboardTile(
+            type: type ?? TileType.value,
+            topic: topic ?? '',
+            title: topic?.split('/').last ?? '',
+          ),
+    ),
+  );
+}
+
+class _TileEditor extends StatefulWidget {
+  const _TileEditor({
+    required this.session,
+    required this.original,
+    required this.initial,
+  });
+  final BrokerSession session;
+  final DashboardTile? original;
+  final DashboardTile initial;
+
+  @override
+  State<_TileEditor> createState() => _TileEditorState();
+}
+
+class _TileEditorState extends State<_TileEditor> {
+  final _form = GlobalKey<FormState>();
+  late final DashboardTile t = widget.initial;
+  late final _topic = TextEditingController(text: t.topic);
+  late final _field = TextEditingController(text: t.field);
+
+  static const _colors = [
+    null,
+    0xFF3F7CF4,
+    0xFF2BB673,
+    0xFFF5A623,
+    0xFFE5484D,
+    0xFF7B61FF,
+    0xFF00B8D9,
+  ];
+
+  @override
+  void dispose() {
+    _topic.dispose();
+    _field.dispose();
+    super.dispose();
+  }
+
+  bool get _needsState => t.type != TileType.button && t.type != TileType.text;
+
+  void _save() {
+    if (!_form.currentState!.validate()) return;
+    _form.currentState!.save();
+    t.topic = _topic.text.trim();
+    t.field = _field.text.trim();
+    widget.session.saveTile(t);
+    Navigator.pop(context);
+  }
+
+  List<String> _fieldSuggestions() {
+    final m = widget.session.tree.find(_topic.text.trim())?.last;
+    if (m == null || !m.decoded.isJson) return const [];
+    return JsonPath.scalarPaths(m.decoded.json);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final fields = _fieldSuggestions();
+    final pad = EdgeInsets.fromLTRB(
+      16,
+      0,
+      16,
+      MediaQuery.of(context).viewInsets.bottom + 24,
+    );
+
+    return Padding(
+      padding: pad,
+      child: Form(
+        key: _form,
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            Text(
+              widget.original == null ? 'Add tile' : 'Edit tile',
+              style: theme.textTheme.titleLarge,
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                for (final type in TileType.values)
+                  ChoiceChip(
+                    label: Text(type.label),
+                    selected: t.type == type,
+                    showCheckmark: false,
+                    onSelected: (_) => setState(() {
+                      t.type = type;
+                      if (type == TileType.chart) t.wide = true;
+                    }),
+                  ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 6, bottom: 12),
+              child: Text(t.type.description, style: theme.textTheme.bodySmall),
+            ),
+            TextFormField(
+              initialValue: t.title,
+              decoration: const InputDecoration(labelText: 'Title'),
+              onSaved: (v) => t.title = v!.trim(),
+            ),
+            const SizedBox(height: 12),
+            TopicField(
+              controller: _topic,
+              topics: () => widget.session.tree.allTopicNames,
+              label: _needsState ? 'State topic' : 'Topic',
+              helper: _needsState
+                  ? 'Where the current value is read from'
+                  : 'Where commands are published',
+              onChanged: (_) => setState(() {}),
+              validator: (v) {
+                final s = v?.trim() ?? '';
+                if (s.isEmpty) {
+                  return _needsState || t.commandTopic.trim().isEmpty
+                      ? 'Required'
+                      : null;
+                }
+                return TopicMatcher.validateTopic(s);
+              },
+            ),
+            if (_needsState) ...[
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _field,
+                autocorrect: false,
+                style: AppTheme.mono(context, size: 14),
+                decoration: const InputDecoration(
+                  labelText: 'JSON field (optional)',
+                  hintText: 'e.g. state or sensor.temperature',
+                ),
+                onChanged: (_) => setState(() {}),
+              ),
+              if (fields.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: [
+                      for (final f in fields.take(16))
+                        ActionChip(
+                          label: Text(
+                            f,
+                            style: AppTheme.mono(context, size: 11),
+                          ),
+                          onPressed: () => setState(() => _field.text = f),
+                        ),
+                    ],
+                  ),
+                ),
+            ],
+            if (t.type != TileType.button &&
+                t.type != TileType.text &&
+                t.type != TileType.toggle) ...[
+              const SizedBox(height: 12),
+              TextFormField(
+                initialValue: t.unit,
+                decoration: const InputDecoration(
+                  labelText: 'Unit',
+                  hintText: '°C, %, W…',
+                ),
+                onSaved: (v) => t.unit = v!.trim(),
+              ),
+            ],
+            if (t.type == TileType.gauge || t.type == TileType.slider) ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(child: _num('Min', t.min, (v) => t.min = v)),
+                  const SizedBox(width: 8),
+                  Expanded(child: _num('Max', t.max, (v) => t.max = v)),
+                  if (t.type == TileType.slider) ...[
+                    const SizedBox(width: 8),
+                    Expanded(child: _num('Step', t.step, (v) => t.step = v)),
+                  ],
+                ],
+              ),
+            ],
+            if (t.type == TileType.toggle) ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      initialValue: t.onPayload,
+                      decoration: const InputDecoration(
+                        labelText: 'On payload',
+                      ),
+                      onSaved: (v) => t.onPayload = v!,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextFormField(
+                      initialValue: t.offPayload,
+                      decoration: const InputDecoration(
+                        labelText: 'Off payload',
+                      ),
+                      onSaved: (v) => t.offPayload = v!,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            if (t.type.isControl) ...[
+              const SectionHeader(
+                'Command',
+                padding: EdgeInsets.fromLTRB(0, 20, 0, 8),
+              ),
+              TextFormField(
+                initialValue: t.commandTopic,
+                autocorrect: false,
+                style: AppTheme.mono(context, size: 14),
+                decoration: InputDecoration(
+                  labelText: 'Command topic',
+                  hintText: _topic.text.isEmpty
+                      ? 'devices/lamp/set'
+                      : _topic.text,
+                  helperText:
+                      t.type == TileType.button || t.type == TileType.text
+                      ? null
+                      : 'Leave empty to publish to the state topic',
+                ),
+                onChanged: (v) => t.commandTopic = v,
+                validator: (v) {
+                  final s = v?.trim() ?? '';
+                  if (s.isEmpty) return null;
+                  return TopicMatcher.validateTopic(s);
+                },
+                onSaved: (v) => t.commandTopic = v!.trim(),
+              ),
+              if (t.type != TileType.toggle) ...[
+                const SizedBox(height: 12),
+                TextFormField(
+                  initialValue: t.payload,
+                  autocorrect: false,
+                  style: AppTheme.mono(context, size: 13),
+                  minLines: 1,
+                  maxLines: 4,
+                  decoration: InputDecoration(
+                    labelText: t.type == TileType.button
+                        ? 'Payload'
+                        : 'Payload template',
+                    hintText: t.type == TileType.button
+                        ? 'ON'
+                        : '{"brightness": {{value}}}',
+                    helperText: t.type == TileType.button
+                        ? null
+                        : '{{value}} is replaced; empty sends the value as is',
+                  ),
+                  onSaved: (v) => t.payload = v!,
+                ),
+              ],
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  const Text('QoS'),
+                  const SizedBox(width: 10),
+                  SegmentedButton<int>(
+                    segments: const [
+                      ButtonSegment(value: 0, label: Text('0')),
+                      ButtonSegment(value: 1, label: Text('1')),
+                      ButtonSegment(value: 2, label: Text('2')),
+                    ],
+                    selected: {t.qos},
+                    showSelectedIcon: false,
+                    style: const ButtonStyle(
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    onSelectionChanged: (s) => setState(() => t.qos = s.first),
+                  ),
+                  const Spacer(),
+                  const Text('Retain'),
+                  Switch(
+                    value: t.retain,
+                    onChanged: (v) => setState(() => t.retain = v),
+                  ),
+                ],
+              ),
+            ],
+            const SectionHeader(
+              'Look',
+              padding: EdgeInsets.fromLTRB(0, 20, 0, 8),
+            ),
+            SizedBox(
+              height: 34,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: [
+                  for (final c in _colors)
+                    GestureDetector(
+                      onTap: () => setState(() => t.color = c),
+                      child: Container(
+                        width: 30,
+                        height: 30,
+                        margin: const EdgeInsets.only(right: 10),
+                        decoration: BoxDecoration(
+                          color: c == null
+                              ? theme.colorScheme.primary
+                              : Color(c),
+                          shape: BoxShape.circle,
+                          border: t.color == c
+                              ? Border.all(
+                                  color: theme.colorScheme.onSurface,
+                                  width: 3,
+                                )
+                              : null,
+                        ),
+                        child: c == null
+                            ? const Icon(
+                                Icons.auto_awesome,
+                                size: 14,
+                                color: Colors.white,
+                              )
+                            : null,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Full width'),
+              value: t.wide,
+              onChanged: (v) => setState(() => t.wide = v),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                if (widget.original != null)
+                  TextButton.icon(
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppTheme.danger,
+                    ),
+                    onPressed: () {
+                      widget.session.removeTile(t.id);
+                      Navigator.pop(context);
+                    },
+                    icon: const Icon(Icons.delete_outline),
+                    label: const Text('Delete'),
+                  ),
+                const Spacer(),
+                FilledButton(onPressed: _save, child: const Text('Save')),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _num(String label, double value, void Function(double) set) =>
+      TextFormField(
+        initialValue: _fmt(value),
+        decoration: InputDecoration(labelText: label),
+        keyboardType: const TextInputType.numberWithOptions(
+          decimal: true,
+          signed: true,
+        ),
+        validator: (v) =>
+            double.tryParse(v?.trim() ?? '') == null ? 'Number' : null,
+        onSaved: (v) => set(double.parse(v!.trim())),
+      );
+
+  static String _fmt(double v) =>
+      v == v.roundToDouble() ? '${v.toInt()}' : '$v';
+}

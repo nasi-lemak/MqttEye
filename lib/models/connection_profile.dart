@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'dashboard.dart';
+
 /// Transport used to reach the broker.
 enum MqttProtocol {
   tcp('mqtt://', 'TCP', 1883),
@@ -192,6 +194,9 @@ class ConnectionProfile {
     this.clientKeyPassword = '',
     LastWill? will,
     List<SubscriptionSpec>? subscriptions,
+    List<DashboardTile>? dashboard,
+
+    /// Legacy "watch list" (pre-dashboard); converted into value tiles.
     List<String>? pinnedTopics,
     List<PublishTemplate>? templates,
     this.color = 0xFF3F7CF4,
@@ -200,7 +205,12 @@ class ConnectionProfile {
        clientId = clientId ?? generateClientId(),
        will = will ?? LastWill(),
        subscriptions = subscriptions ?? [SubscriptionSpec(filter: '#')],
-       pinnedTopics = pinnedTopics ?? [],
+       dashboard =
+           dashboard ??
+           [
+             for (final t in pinnedTopics ?? const <String>[])
+               DashboardTile.value(t),
+           ],
        templates = templates ?? [];
 
   final String id;
@@ -226,7 +236,9 @@ class ConnectionProfile {
   String clientKeyPassword;
   LastWill will;
   List<SubscriptionSpec> subscriptions;
-  List<String> pinnedTopics;
+
+  /// Dashboard tiles (values, gauges, switches, buttons, sliders...).
+  List<DashboardTile> dashboard;
   List<PublishTemplate> templates;
   int color;
   DateTime? lastConnected;
@@ -293,7 +305,7 @@ class ConnectionProfile {
     'clientCertPem': clientCertPem,
     'will': will.toJson(),
     'subscriptions': subscriptions.map((s) => s.toJson()).toList(),
-    'pinnedTopics': pinnedTopics,
+    'dashboard': dashboard.map((t) => t.toJson()).toList(),
     'templates': templates.map((t) => t.toJson()).toList(),
     'color': color,
     'lastConnected': lastConnected?.toIso8601String(),
@@ -342,6 +354,9 @@ class ConnectionProfile {
       will: LastWill.fromJson(j['will'] as Map<String, dynamic>?),
       subscriptions: (j['subscriptions'] as List?)
           ?.map((e) => SubscriptionSpec.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      dashboard: (j['dashboard'] as List?)
+          ?.map((e) => DashboardTile.fromJson(e as Map<String, dynamic>))
           .toList(),
       pinnedTopics: (j['pinnedTopics'] as List?)?.cast<String>().toList(),
       templates: (j['templates'] as List?)

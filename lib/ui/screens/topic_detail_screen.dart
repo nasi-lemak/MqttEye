@@ -74,7 +74,9 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
               ),
               actions: [
                 IconButton(
-                  tooltip: pinned ? 'Unpin' : 'Pin to watch list',
+                  tooltip: pinned
+                      ? 'Remove from dashboard'
+                      : 'Add to dashboard',
                   icon: Icon(pinned ? Icons.push_pin : Icons.push_pin_outlined),
                   onPressed: () => session.togglePin(widget.topic),
                 ),
