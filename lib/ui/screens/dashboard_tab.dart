@@ -16,14 +16,18 @@ import '../widgets/common.dart';
 import '../widgets/gauge.dart';
 import '../widgets/value_chart.dart';
 import 'compare_screen.dart';
+import 'kiosk_screen.dart';
 import 'tile_editor.dart';
 import 'topic_detail_screen.dart';
 
 /// Grid of tiles that show values and send commands (like MQTT Dash or
 /// IoT MQTT Panel).
 class DashboardTab extends StatefulWidget {
-  const DashboardTab({super.key, required this.session});
+  const DashboardTab({super.key, required this.session, this.kiosk = false});
   final BrokerSession session;
+
+  /// Full-screen display: no editing, no navigation away.
+  final bool kiosk;
 
   @override
   State<DashboardTab> createState() => _DashboardTabState();
@@ -62,11 +66,13 @@ class _DashboardTabState extends State<DashboardTab> {
         final tiles = session.tiles;
         return Scaffold(
           backgroundColor: Colors.transparent,
-          floatingActionButton: FloatingActionButton(
-            tooltip: 'Add tile',
-            onPressed: _edit,
-            child: const Icon(Icons.add),
-          ),
+          floatingActionButton: widget.kiosk
+              ? null
+              : FloatingActionButton(
+                  tooltip: 'Add tile',
+                  onPressed: _edit,
+                  child: const Icon(Icons.add),
+                ),
           body: tiles.isEmpty
               ? EmptyState(
                   icon: Icons.dashboard_customize_outlined,
@@ -88,26 +94,43 @@ class _DashboardTabState extends State<DashboardTab> {
                     final w =
                         (box.maxWidth - pad * 2 - gap * (cols - 1)) / cols;
                     return ListView(
-                      padding: const EdgeInsets.fromLTRB(pad, 8, pad, 96),
+                      padding: EdgeInsets.fromLTRB(
+                        pad,
+                        8,
+                        pad,
+                        widget.kiosk ? 16 : 96,
+                      ),
                       children: [
-                        Row(
-                          children: [
-                            Text(
-                              '${tiles.length} tile${tiles.length == 1 ? '' : 's'}',
-                              style: Theme.of(context).textTheme.labelMedium,
-                            ),
-                            const Spacer(),
-                            TextButton.icon(
-                              onPressed: () =>
-                                  setState(() => _editing = !_editing),
-                              icon: Icon(
-                                _editing ? Icons.check : Icons.edit_outlined,
-                                size: 18,
+                        if (!widget.kiosk)
+                          Row(
+                            children: [
+                              Text(
+                                '${tiles.length} tile${tiles.length == 1 ? '' : 's'}',
+                                style: Theme.of(context).textTheme.labelMedium,
                               ),
-                              label: Text(_editing ? 'Done' : 'Edit'),
-                            ),
-                          ],
-                        ),
+                              const Spacer(),
+                              IconButton(
+                                tooltip: 'Kiosk mode',
+                                icon: const Icon(Icons.fullscreen),
+                                onPressed: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        KioskScreen(session: session),
+                                  ),
+                                ),
+                              ),
+                              TextButton.icon(
+                                onPressed: () =>
+                                    setState(() => _editing = !_editing),
+                                icon: Icon(
+                                  _editing ? Icons.check : Icons.edit_outlined,
+                                  size: 18,
+                                ),
+                                label: Text(_editing ? 'Done' : 'Edit'),
+                              ),
+                            ],
+                          ),
                         Wrap(
                           spacing: gap,
                           runSpacing: gap,
@@ -119,7 +142,8 @@ class _DashboardTabState extends State<DashboardTab> {
                                 child: _TileCard(
                                   session: session,
                                   tile: t,
-                                  editing: _editing,
+                                  editing: _editing && !widget.kiosk,
+                                  kiosk: widget.kiosk,
                                   onEdit: () => _edit(t),
                                 ),
                               ),
@@ -141,11 +165,13 @@ class _TileCard extends StatelessWidget {
     required this.tile,
     required this.editing,
     required this.onEdit,
+    this.kiosk = false,
   });
 
   final BrokerSession session;
   final DashboardTile tile;
   final bool editing;
+  final bool kiosk;
   final VoidCallback onEdit;
 
   bool get _subscribed {
@@ -194,7 +220,7 @@ class _TileCard extends StatelessWidget {
         child: InkWell(
           onTap: editing
               ? onEdit
-              : (tile.type.isControl || tile.topic.isEmpty)
+              : (kiosk || tile.type.isControl || tile.topic.isEmpty)
               ? null
               : () => Navigator.push(
                   context,

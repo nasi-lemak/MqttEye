@@ -1,0 +1,135 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../core/formatters.dart';
+import '../../services/broker_session.dart';
+import '../../services/keep_alive.dart';
+import '../theme.dart';
+import 'dashboard_tab.dart';
+
+/// Full-screen dashboard for a wall-mounted tablet or a workbench: no
+/// system bars, screen kept on, controls still work. Hold the clock to
+/// leave.
+class KioskScreen extends StatefulWidget {
+  const KioskScreen({super.key, required this.session});
+  final BrokerSession session;
+
+  @override
+  State<KioskScreen> createState() => _KioskScreenState();
+}
+
+class _KioskScreenState extends State<KioskScreen> {
+  Timer? _clock;
+
+  @override
+  void initState() {
+    super.initState();
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    _clock = Timer.periodic(const Duration(seconds: 15), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _clock?.cancel();
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    super.dispose();
+  }
+
+  void _hint() {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Hold the clock to leave kiosk mode'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _hint();
+      },
+      child: KeepScreenOn(
+        enabled: true,
+        child: Scaffold(
+          body: SafeArea(
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          widget.session.profile.name,
+                          style: theme.textTheme.titleMedium,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      ListenableBuilder(
+                        listenable: widget.session,
+                        builder: (context, _) =>
+                            _StatusDot(state: widget.session.state),
+                      ),
+                      const SizedBox(width: 12),
+                      GestureDetector(
+                        key: const ValueKey('kiosk-exit'),
+                        onTap: _hint,
+                        onLongPress: () => Navigator.of(context).pop(),
+                        child: Text(
+                          Fmt.time(
+                            DateTime.now(),
+                            millis: false,
+                          ).substring(0, 5),
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: DashboardTab(session: widget.session, kiosk: true),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _StatusDot extends StatelessWidget {
+  const _StatusDot({required this.state});
+  final SessionState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final (color, label) = switch (state) {
+      SessionState.connected => (AppTheme.success, 'Connected'),
+      SessionState.connecting ||
+      SessionState.reconnecting => (AppTheme.warning, 'Reconnecting'),
+      _ => (AppTheme.danger, 'Offline'),
+    };
+    return Tooltip(
+      message: label,
+      child: Container(
+        width: 12,
+        height: 12,
+        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      ),
+    );
+  }
+}

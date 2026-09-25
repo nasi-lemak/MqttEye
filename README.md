@@ -126,6 +126,7 @@
   - **Text input**: type and send
 - Tiles can read a **JSON field** (for example `state` or `sensor.temperature`) and publish to a separate command topic, using a template such as `{"brightness": {{value}}}`
 - Control tiles give a small vibration when they send, and can **ask before sending** (for doors, locks or pumps, where a mistaken tap matters)
+- **Kiosk mode** (full-screen button on the dashboard): for a wall-mounted tablet or a workbench. It hides the system bars, keeps the screen on, shows the connection status and a clock, and blocks the back button; hold the clock to leave. Switches, buttons and sliders keep working.
 - **Set up devices automatically** (session menu): reads **Home Assistant MQTT discovery**, **Zigbee2MQTT** (`bridge/devices`) and **Tasmota** discovery, lists each device with its sensors, switches, lights, sliders and buttons, and adds the ones you tick as ready-made tiles (correct topics, JSON fields, units, on/off payloads and ranges). Topics named only by an IEEE address or device ID get the device's name. One tap subscribes to the discovery topics if needed.
 - Switch tiles can use different values for the command and the reported state (e.g. send `{"state": "ON"}`, read `ON`)
 - Tiles warn when their topic isn't covered by a subscription. Topics pinned from the tree become value tiles.
