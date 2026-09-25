@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
@@ -17,6 +18,7 @@ class SessionManager extends ChangeNotifier {
     this._settings, {
     this.transportFactory,
     this.snapshots,
+    this.recordingsDir,
   }) {
     _store.addListener(_syncProfiles);
     _settings.addListener(_syncSettings);
@@ -27,6 +29,9 @@ class SessionManager extends ChangeNotifier {
 
   /// Where the latest topic values are persisted between app runs.
   final SnapshotStore? snapshots;
+
+  /// Where session recordings are written.
+  final Directory? recordingsDir;
   Timer? _autosave;
   final Map<String, int> _savedVersion = {};
 

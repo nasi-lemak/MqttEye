@@ -1,0 +1,106 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+
+import '../models/mqtt_message.dart';
+import 'broker_session.dart';
+import 'mqtt_transport.dart';
+import 'recorder.dart';
+
+/// Re-publishes a recording to a connected broker, preserving the original
+/// timing (scaled by [speed]).
+class ReplayPlayer extends ChangeNotifier {
+  ReplayPlayer({required this.file, required this.target});
+
+  final File file;
+  final BrokerSession target;
+
+  /// 1 = real time, 10 = ten times faster, 0 = as fast as possible.
+  double speed = 1;
+
+  /// Gaps longer than this are shortened so long pauses don't stall replay.
+  Duration maxGap = const Duration(seconds: 5);
+
+  int sent = 0;
+  int total = 0;
+  bool running = false;
+  bool paused = false;
+  String? error;
+  Completer<void>? _resume;
+  bool _stop = false;
+
+  Future<void> start() async {
+    if (running) return;
+    running = true;
+    _stop = false;
+    error = null;
+    sent = 0;
+    notifyListeners();
+    try {
+      final messages = await RecordingReader.messages(file)
+          .where((m) => !m.outgoing)
+          .toList();
+      total = messages.length;
+      notifyListeners();
+      DateTime? prev;
+      for (final m in messages) {
+        if (_stop) break;
+        if (paused) {
+          _resume = Completer<void>();
+          await _resume!.future;
+          if (_stop) break;
+        }
+        if (prev != null && speed > 0) {
+          var gap = m.timestamp.difference(prev);
+          if (gap > maxGap) gap = maxGap;
+          final wait = gap * (1 / speed);
+          if (wait > Duration.zero) await Future<void>.delayed(wait);
+        }
+        prev = m.timestamp;
+        if (!target.isConnected) {
+          error = 'Target disconnected';
+          break;
+        }
+        target.publish(_request(m));
+        sent++;
+        if (sent % 20 == 0 || sent == total) notifyListeners();
+        if (speed == 0 && sent % 200 == 0) {
+          await Future<void>.delayed(Duration.zero);
+        }
+      }
+    } catch (e) {
+      error = '$e';
+    } finally {
+      running = false;
+      paused = false;
+      notifyListeners();
+    }
+  }
+
+  static PublishRequest _request(MqttMessageRecord m) => PublishRequest(
+    topic: m.topic,
+    payload: m.payload,
+    qos: m.qos,
+    retain: m.retain,
+    userProperties: m.userProperties,
+    contentType: m.contentType,
+  );
+
+  void pause() {
+    paused = true;
+    notifyListeners();
+  }
+
+  void resume() {
+    paused = false;
+    _resume?.complete();
+    _resume = null;
+    notifyListeners();
+  }
+
+  void stop() {
+    _stop = true;
+    if (paused) resume();
+  }
+}

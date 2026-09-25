@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -16,6 +17,7 @@ import '../models/custom_decoder.dart';
 import '../models/dashboard.dart';
 import '../models/mqtt_message.dart';
 import 'mqtt_transport.dart';
+import 'recorder.dart';
 
 enum SessionState { disconnected, connecting, connected, reconnecting }
 
@@ -41,6 +43,7 @@ class BrokerSession extends ChangeNotifier {
     int historyPerTopic = 200,
     this._streamLimit = 5000,
     this.onProfileChanged,
+    this.isReplay = false,
     TransportFactory? transportFactory,
   }) : tree = TopicTree(maxHistoryPerTopic: historyPerTopic),
        _transportFactory = transportFactory ?? MqttTransport.forProfile;
@@ -58,6 +61,9 @@ class BrokerSession extends ChangeNotifier {
   /// Called whenever this session mutates its profile (subscriptions, pins,
   /// templates) so the change can be persisted.
   final void Function(ConnectionProfile profile)? onProfileChanged;
+
+  /// Offline session showing a recording (no broker connection).
+  final bool isReplay;
   final TransportFactory _transportFactory;
 
   final TopicTree tree;
@@ -288,12 +294,83 @@ class BrokerSession extends ChangeNotifier {
   void ingest(MqttMessageRecord rec) {
     _decodeSparkplug(rec);
     _applyDecoders(rec);
-    _checkAlerts(rec);
+    if (!_loadingRecording) _checkAlerts(rec);
+    _record(rec);
     stats.recordIncoming(rec.size, rec.timestamp);
     tree.add(rec);
     _stream.addLast(rec);
     _trimStream();
     _markDirty();
+  }
+
+  // Recording -----------------------------------------------------------------
+
+  SessionRecorder? _recorder;
+  bool _loadingRecording = false;
+
+  bool get isRecording => _recorder?.isActive ?? false;
+
+  /// The active recording, if any.
+  RecordingInfo? get recording => isRecording ? _recorder!.info : null;
+
+  Future<void> startRecording(Directory dir, {String filter = '#'}) async {
+    if (isRecording) return;
+    _recorder = await SessionRecorder.start(
+      dir,
+      connection: _profile.name,
+      broker: _profile.uri,
+      filter: filter,
+    );
+    _log(EventLevel.info, 'Recording to ${_recorder!.info.name}');
+    notifyListeners();
+  }
+
+  Future<RecordingInfo?> stopRecording() async {
+    final r = _recorder;
+    if (r == null || !r.isActive) return null;
+    final info = await r.stop();
+    _log(
+      EventLevel.info,
+      'Recording stopped: ${info.messages} messages in ${info.name}',
+    );
+    notifyListeners();
+    return info;
+  }
+
+  void _record(MqttMessageRecord rec) {
+    final r = _recorder;
+    if (r == null || !r.isActive) return;
+    if (!r.write(rec)) {
+      _log(EventLevel.warning, 'Recording reached its size limit and stopped');
+      stopRecording();
+    }
+  }
+
+  /// Loads a recording into this (replay) session. Returns the number of
+  /// messages loaded.
+  Future<int> loadRecording(File file) async {
+    var n = 0;
+    _loadingRecording = true;
+    try {
+      await for (final m in RecordingReader.messages(file)) {
+        if (m.outgoing) {
+          _stream.addLast(m);
+          stats.recordOutgoing(m.size, m.timestamp);
+        } else {
+          ingest(m);
+        }
+        n++;
+      }
+    } finally {
+      _loadingRecording = false;
+    }
+    _trimStream();
+    _log(
+      EventLevel.info,
+      'Loaded $n messages from ${file.uri.pathSegments.last}',
+    );
+    notifyListeners();
+    return n;
   }
 
   // Custom decoders -----------------------------------------------------------
@@ -486,6 +563,7 @@ class BrokerSession extends ChangeNotifier {
       messageExpiryInterval: r.messageExpiryInterval,
     );
     stats.recordOutgoing(rec.size, now);
+    _record(rec);
     _stream.addLast(rec);
     _trimStream();
     _published.addFirst(rec);
@@ -761,6 +839,7 @@ class BrokerSession extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _recorder?.stop();
     _notifyTimer?.cancel();
     _cancelReconnect();
     _closeTransport();

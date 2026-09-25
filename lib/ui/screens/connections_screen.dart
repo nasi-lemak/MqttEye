@@ -10,6 +10,7 @@ import '../../services/session_manager.dart';
 import '../widgets/common.dart';
 import 'profile_editor_screen.dart';
 import 'qr_screens.dart';
+import 'recordings_screen.dart';
 import 'session_screen.dart';
 import 'settings_screen.dart';
 
@@ -52,6 +53,14 @@ class ConnectionsScreen extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+          IconButton(
+            tooltip: 'Recordings',
+            icon: const Icon(Icons.video_library_outlined),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const RecordingsScreen()),
+            ),
           ),
           IconButton(
             tooltip: 'Settings',

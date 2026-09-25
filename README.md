@@ -58,6 +58,12 @@
 - Each series shows its last, min and max values
 - Open it from a topic's Chart tab ("Compare") or the session menu, and pin a comparison to the dashboard as a multi-series chart tile
 
+### Record & replay
+- **Record a session to a file** (JSON Lines) with an optional topic filter and a 200 MB cap. A red bar shows progress while recording.
+- The **Recordings** library shows each file's duration, message count and size. You can share files or delete them.
+- **Open a recording in the explorer** as an offline session, with the tree, stream, charts, diffs and dashboard
+- **Replay a recording to a connected broker** at 1×, 10×, 100× or maximum speed, keeping the original timing, topics, QoS and retain flags. Useful for reproducing bugs and feeding test systems.
+
 ### Custom decoders
 - Turn proprietary payloads into JSON without writing code:
   - **Binary struct**: integer, float, boolean, hex, ASCII and skip fields, with byte order, scale and offset. The bytes can come from the raw payload, hex or Base64 text, or **a Base64/hex field inside JSON**, as in LoRaWAN/TTN uplinks.

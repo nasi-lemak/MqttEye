@@ -23,6 +23,7 @@ Future<void> main() async {
     store,
     settings,
     snapshots: SnapshotStore(Directory('${support.path}/snapshots')),
+    recordingsDir: Directory('${support.path}/recordings'),
   );
   BackgroundConnection(sessions, settings);
 

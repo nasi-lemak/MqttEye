@@ -4,10 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/formatters.dart';
+import '../../core/payload_codec.dart';
 import '../../services/app_settings.dart';
 import '../../services/broker_session.dart';
 import '../../services/exporter.dart';
 import '../../services/keep_alive.dart';
+import '../../services/session_manager.dart';
+import '../../core/topic_matcher.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'profile_editor_screen.dart';
@@ -82,37 +85,55 @@ class _SessionScreenState extends State<SessionScreen> {
                 );
               },
             ),
-            IconButton(
-              tooltip: 'Subscriptions',
-              icon: const Icon(Icons.filter_alt_outlined),
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => SubscriptionsScreen(session: session),
+            if (!session.isReplay)
+              ListenableBuilder(
+                listenable: session,
+                builder: (context, _) => IconButton(
+                  tooltip: session.isRecording
+                      ? 'Stop recording'
+                      : 'Record to file',
+                  icon: Icon(
+                    session.isRecording
+                        ? Icons.stop_circle_outlined
+                        : Icons.fiber_manual_record_outlined,
+                    color: session.isRecording ? AppTheme.danger : null,
+                  ),
+                  onPressed: _toggleRecording,
                 ),
               ),
-            ),
-            ListenableBuilder(
-              listenable: session,
-              builder: (context, _) =>
-                  session.state == SessionState.disconnected
-                  ? IconButton(
-                      tooltip: 'Connect',
-                      icon: const Icon(
-                        Icons.power_settings_new,
-                        color: AppTheme.success,
+            if (!session.isReplay)
+              IconButton(
+                tooltip: 'Subscriptions',
+                icon: const Icon(Icons.filter_alt_outlined),
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => SubscriptionsScreen(session: session),
+                  ),
+                ),
+              ),
+            if (!session.isReplay)
+              ListenableBuilder(
+                listenable: session,
+                builder: (context, _) =>
+                    session.state == SessionState.disconnected
+                    ? IconButton(
+                        tooltip: 'Connect',
+                        icon: const Icon(
+                          Icons.power_settings_new,
+                          color: AppTheme.success,
+                        ),
+                        onPressed: session.connect,
+                      )
+                    : IconButton(
+                        tooltip: 'Disconnect',
+                        icon: const Icon(
+                          Icons.power_settings_new,
+                          color: AppTheme.danger,
+                        ),
+                        onPressed: session.disconnect,
                       ),
-                      onPressed: session.connect,
-                    )
-                  : IconButton(
-                      tooltip: 'Disconnect',
-                      icon: const Icon(
-                        Icons.power_settings_new,
-                        color: AppTheme.danger,
-                      ),
-                      onPressed: session.disconnect,
-                    ),
-            ),
+              ),
             PopupMenuButton<String>(
               onSelected: _onMenu,
               itemBuilder: (_) => const [
@@ -140,6 +161,36 @@ class _SessionScreenState extends State<SessionScreen> {
             ListenableBuilder(
               listenable: session,
               builder: (context, _) => _ConnectionBanner(session: session),
+            ),
+            ListenableBuilder(
+              listenable: session,
+              builder: (context, _) {
+                final r = session.recording;
+                if (r == null) return const SizedBox.shrink();
+                return Container(
+                  width: double.infinity,
+                  color: AppTheme.danger.withValues(alpha: 0.14),
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.fiber_manual_record,
+                        size: 12,
+                        color: AppTheme.danger,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Recording ${r.filter == '#' ? '' : '${r.filter} '}· '
+                          '${r.messages} messages · '
+                          '${PayloadCodec.formatBytes(r.bytes)}',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
             ),
             Expanded(
               child: IndexedStack(
@@ -186,6 +237,61 @@ class _SessionScreenState extends State<SessionScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _toggleRecording() async {
+    if (session.isRecording) {
+      final info = await session.stopRecording();
+      if (mounted && info != null) {
+        showSnack(context, 'Saved ${info.messages} messages to ${info.name}');
+      }
+      return;
+    }
+    final dir = context.read<SessionManager>().recordingsDir;
+    if (dir == null) return;
+    final filter = TextEditingController(text: '#');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Record to file'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Every message received or published is written to a file on '
+              'this device until you stop (max 200 MB). Open recordings from '
+              'the connections screen.',
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: filter,
+              decoration: const InputDecoration(
+                labelText: 'Only topics matching',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Start'),
+          ),
+        ],
+      ),
+    );
+    final f = filter.text.trim().isEmpty ? '#' : filter.text.trim();
+    if (ok != true || !mounted) return;
+    final err = TopicMatcher.validateFilter(f);
+    if (err != null) {
+      showSnack(context, err, error: true);
+      return;
+    }
+    await session.startRecording(dir, filter: f);
   }
 
   Future<void> _onMenu(String v) async {
@@ -333,6 +439,9 @@ class _ConnectionBannerState extends State<_ConnectionBanner> {
       text = s.error;
       color = AppTheme.danger;
       action = TextButton(onPressed: s.connect, child: const Text('Retry'));
+    } else if (s.isReplay) {
+      text = 'Recording · ${s.streamLength} messages (offline)';
+      color = AppTheme.outgoing;
     } else if (s.state == SessionState.disconnected) {
       text = 'Offline — showing data from the last session';
       color = theme.colorScheme.outline;

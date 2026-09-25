@@ -1,0 +1,213 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
+
+import '../core/formatters.dart';
+import '../core/topic_matcher.dart';
+import '../models/mqtt_message.dart';
+
+/// Header of a recording file (first line).
+class RecordingInfo {
+  RecordingInfo({
+    required this.file,
+    required this.connection,
+    required this.broker,
+    required this.started,
+    this.filter = '#',
+    this.messages = 0,
+    this.bytes = 0,
+    this.ended,
+  });
+
+  final File file;
+  final String connection;
+  final String broker;
+  final DateTime started;
+  final String filter;
+  int messages;
+  int bytes;
+  DateTime? ended;
+
+  String get name => file.uri.pathSegments.last;
+  Duration? get duration => ended?.difference(started);
+}
+
+/// Writes messages to a JSON Lines file:
+///
+///     {"format":"mqtteye.recording","version":1,...}   (header)
+///     {"t":1700000000000,"topic":"a/b","q":0,"r":false,"d":"in","p":"base64"}
+class SessionRecorder {
+  SessionRecorder._(this.info, this._sink, this.maxBytes);
+
+  /// Starts a recording in [dir] for connection [connection].
+  static Future<SessionRecorder> start(
+    Directory dir, {
+    required String connection,
+    required String broker,
+    String filter = '#',
+    int maxBytes = 200 * 1024 * 1024,
+  }) async {
+    await dir.create(recursive: true);
+    final now = DateTime.now();
+    final safe = connection.replaceAll(RegExp(r'[^A-Za-z0-9_-]+'), '_');
+    final file = File('${dir.path}/$safe-${Fmt.fileStamp(now)}.jsonl');
+    final sink = file.openWrite();
+    final info = RecordingInfo(
+      file: file,
+      connection: connection,
+      broker: broker,
+      started: now,
+      filter: filter,
+    );
+    sink.writeln(
+      jsonEncode({
+        'format': 'mqtteye.recording',
+        'version': 1,
+        'connection': connection,
+        'broker': broker,
+        'started': now.toIso8601String(),
+        'filter': filter,
+      }),
+    );
+    return SessionRecorder._(info, sink, maxBytes);
+  }
+
+  final RecordingInfo info;
+  final IOSink _sink;
+  final int maxBytes;
+  bool _closed = false;
+
+  bool get isActive => !_closed;
+
+  /// True once [maxBytes] was reached (recording stops automatically).
+  bool get isFull => info.bytes >= maxBytes;
+
+  /// Appends [m] if it matches the filter. Returns false once full/closed.
+  bool write(MqttMessageRecord m) {
+    if (_closed || isFull) return false;
+    if (!TopicMatcher.matches(info.filter, m.topic)) return true;
+    final line = jsonEncode({
+      't': m.timestamp.millisecondsSinceEpoch,
+      'topic': m.topic,
+      'q': m.qos,
+      'r': m.retain,
+      'd': m.outgoing ? 'out' : 'in',
+      'p': base64Encode(m.payload),
+      if (m.userProperties.isNotEmpty) 'up': m.userProperties,
+      if (m.contentType != null) 'ct': m.contentType,
+    });
+    _sink.writeln(line);
+    info.messages++;
+    info.bytes += line.length + 1;
+    return !isFull;
+  }
+
+  Future<RecordingInfo> stop() async {
+    if (!_closed) {
+      _closed = true;
+      info.ended = DateTime.now();
+      await _sink.flush();
+      await _sink.close();
+    }
+    return info;
+  }
+}
+
+/// Reads recordings back.
+class RecordingReader {
+  RecordingReader._();
+
+  static Future<RecordingInfo> readInfo(File file) async {
+    final lines = file
+        .openRead()
+        .transform(utf8.decoder)
+        .transform(const LineSplitter());
+    Map<String, dynamic>? header;
+    var count = 0;
+    DateTime? last;
+    await for (final line in lines) {
+      if (header == null) {
+        header = jsonDecode(line) as Map<String, dynamic>;
+        if (header['format'] != 'mqtteye.recording') {
+          throw const FormatException('Not an MqttEye recording');
+        }
+        continue;
+      }
+      if (line.isEmpty) continue;
+      count++;
+      final t = RegExp(r'"t":(\d+)').firstMatch(line)?.group(1);
+      if (t != null) last = DateTime.fromMillisecondsSinceEpoch(int.parse(t));
+    }
+    if (header == null) throw const FormatException('Empty recording');
+    final started = DateTime.parse(header['started'] as String);
+    return RecordingInfo(
+      file: file,
+      connection: header['connection'] as String? ?? '',
+      broker: header['broker'] as String? ?? '',
+      started: started,
+      filter: header['filter'] as String? ?? '#',
+      messages: count,
+      bytes: await file.length(),
+      ended: last ?? started,
+    );
+  }
+
+  /// Streams the messages of [file] in recorded order.
+  static Stream<MqttMessageRecord> messages(File file) async* {
+    final lines = file
+        .openRead()
+        .transform(utf8.decoder)
+        .transform(const LineSplitter());
+    var first = true;
+    var id = 0;
+    await for (final line in lines) {
+      if (first) {
+        first = false;
+        continue;
+      }
+      if (line.isEmpty) continue;
+      try {
+        final j = jsonDecode(line) as Map<String, dynamic>;
+        yield MqttMessageRecord(
+          id: ++id,
+          topic: j['topic'] as String,
+          payload: Uint8List.fromList(base64Decode(j['p'] as String)),
+          qos: (j['q'] as num?)?.toInt() ?? 0,
+          retain: j['r'] as bool? ?? false,
+          outgoing: j['d'] == 'out',
+          timestamp: DateTime.fromMillisecondsSinceEpoch(
+            (j['t'] as num).toInt(),
+          ),
+          userProperties:
+              (j['up'] as Map?)?.map((k, v) => MapEntry('$k', '$v')) ??
+              const {},
+          contentType: j['ct'] as String?,
+        );
+      } catch (e) {
+        debugPrint('Skipping bad recording line: $e');
+      }
+    }
+  }
+
+  /// All recordings in [dir], newest first.
+  static Future<List<RecordingInfo>> list(Directory dir) async {
+    if (!await dir.exists()) return [];
+    final files = await dir
+        .list()
+        .where((e) => e is File && e.path.endsWith('.jsonl'))
+        .cast<File>()
+        .toList();
+    final out = <RecordingInfo>[];
+    for (final f in files) {
+      try {
+        out.add(await readInfo(f));
+      } catch (e) {
+        debugPrint('Unreadable recording ${f.path}: $e');
+      }
+    }
+    out.sort((a, b) => b.started.compareTo(a.started));
+    return out;
+  }
+}
