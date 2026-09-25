@@ -19,7 +19,17 @@
 <img src="docs/screenshots/11_sparkplug_chart.png" width="200" alt="Sparkplug metric chart">
 </p>
 
+<p>
+<img src="docs/screenshots/12_tablet_topics.png" width="410" alt="Tablet: topics">
+<img src="docs/screenshots/13_tablet_stream.png" width="410" alt="Tablet: stream">
+</p>
+
 ## Features
+
+### Phones and tablets
+- On tablets and wide screens, a side navigation rail replaces the bottom bar
+- The **topic tree and topic details** appear side by side, as do the **stream and message details**. Forms and lists are centred at a readable width.
+
 
 ### Connect to anything
 - MQTT **3.1.1** and **5.0**

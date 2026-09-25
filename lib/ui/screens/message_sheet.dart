@@ -26,84 +26,121 @@ Future<void> showMessageSheet(
       initialChildSize: 0.7,
       maxChildSize: 0.95,
       minChildSize: 0.4,
-      builder: (ctx, scroll) {
-        final theme = Theme.of(ctx);
-        return ListView(
-          controller: scroll,
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
-          children: [
-            Row(
-              children: [
-                Icon(
-                  m.outgoing ? Icons.north_east : Icons.south_west,
-                  size: 18,
-                  color: m.outgoing ? AppTheme.outgoing : AppTheme.success,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: SelectableText(
-                    m.topic,
-                    style: AppTheme.mono(
-                      ctx,
-                      size: 15,
-                    ).copyWith(fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(
-              Fmt.dateTime(m.timestamp),
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                ActionChip(
-                  avatar: const Icon(Icons.copy, size: 16),
-                  label: const Text('Topic'),
-                  onPressed: () =>
-                      copyToClipboard(ctx, m.topic, what: 'Topic copied'),
-                ),
-                if (showOpenTopic && session.tree.find(m.topic) != null)
-                  ActionChip(
-                    avatar: const Icon(Icons.open_in_new, size: 16),
-                    label: const Text('Open topic'),
-                    onPressed: () {
-                      Navigator.pop(ctx);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => TopicDetailScreen(
-                            session: session,
-                            topic: m.topic,
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ActionChip(
-                  avatar: const Icon(Icons.replay, size: 16),
-                  label: const Text('Republish'),
-                  onPressed: () {
-                    Navigator.pop(ctx);
-                    showPublishSheet(context, session, fromMessage: m);
-                  },
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            PayloadView(message: m),
-            const SizedBox(height: 16),
-            const SectionHeader('Details', padding: EdgeInsets.only(bottom: 6)),
-            MessageMetaTable(message: m),
-          ],
-        );
-      },
+      builder: (ctx, scroll) => MessageDetails(
+        session: session,
+        message: m,
+        controller: scroll,
+        showOpenTopic: showOpenTopic,
+        // Actions from inside the sheet close it first.
+        onNavigate: () => Navigator.pop(ctx),
+        hostContext: context,
+      ),
     ),
   );
+}
+
+/// Full view of one message (payload, metadata and actions). Used in the
+/// bottom sheet on phones and as a side pane on tablets.
+class MessageDetails extends StatelessWidget {
+  const MessageDetails({
+    super.key,
+    required this.session,
+    required this.message,
+    this.controller,
+    this.showOpenTopic = true,
+    this.onNavigate,
+    this.hostContext,
+  });
+
+  final BrokerSession session;
+  final MqttMessageRecord message;
+  final ScrollController? controller;
+  final bool showOpenTopic;
+
+  /// Called before navigating away (e.g. to close a sheet).
+  final VoidCallback? onNavigate;
+
+  /// Context to navigate from (the sheet's parent), defaults to [context].
+  final BuildContext? hostContext;
+
+  @override
+  Widget build(BuildContext context) {
+    final m = message;
+    final theme = Theme.of(context);
+    final nav = hostContext ?? context;
+    return ListView(
+      controller: controller,
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+      children: [
+        Row(
+          children: [
+            Icon(
+              m.outgoing ? Icons.north_east : Icons.south_west,
+              size: 18,
+              color: m.outgoing ? AppTheme.outgoing : AppTheme.success,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: SelectableText(
+                m.topic,
+                style: AppTheme.mono(
+                  context,
+                  size: 15,
+                ).copyWith(fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text(
+          Fmt.dateTime(m.timestamp),
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            ActionChip(
+              avatar: const Icon(Icons.copy, size: 16),
+              label: const Text('Topic'),
+              onPressed: () =>
+                  copyToClipboard(context, m.topic, what: 'Topic copied'),
+            ),
+            if (showOpenTopic && session.tree.find(m.topic) != null)
+              ActionChip(
+                avatar: const Icon(Icons.open_in_new, size: 16),
+                label: const Text('Open topic'),
+                onPressed: () {
+                  onNavigate?.call();
+                  Navigator.push(
+                    nav,
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          TopicDetailScreen(session: session, topic: m.topic),
+                    ),
+                  );
+                },
+              ),
+            if (!session.isReplay)
+              ActionChip(
+                avatar: const Icon(Icons.replay, size: 16),
+                label: const Text('Republish'),
+                onPressed: () {
+                  onNavigate?.call();
+                  showPublishSheet(nav, session, fromMessage: m);
+                },
+              ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        PayloadView(key: ValueKey(m.id), message: m),
+        const SizedBox(height: 16),
+        const SectionHeader('Details', padding: EdgeInsets.only(bottom: 6)),
+        MessageMetaTable(message: m),
+      ],
+    );
+  }
 }

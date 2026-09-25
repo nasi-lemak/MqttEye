@@ -48,6 +48,55 @@ class _SessionScreenState extends State<SessionScreen> {
       StatsTab(session: session),
     ];
 
+    final wide = isWide(context);
+    final Widget content = Column(
+      children: [
+        ListenableBuilder(
+          listenable: session,
+          builder: (context, _) => _ConnectionBanner(session: session),
+        ),
+        ListenableBuilder(
+          listenable: session,
+          builder: (context, _) {
+            final r = session.recording;
+            if (r == null) return const SizedBox.shrink();
+            return Container(
+              width: double.infinity,
+              color: AppTheme.danger.withValues(alpha: 0.14),
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+              child: Row(
+                children: [
+                  const Icon(
+                    Icons.fiber_manual_record,
+                    size: 12,
+                    color: AppTheme.danger,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Recording ${r.filter == '#' ? '' : '${r.filter} '}· '
+                      '${r.messages} messages · '
+                      '${PayloadCodec.formatBytes(r.bytes)}',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+        Expanded(
+          child: IndexedStack(
+            index: _tab,
+            children: [
+              // Hidden tabs stop rebuilding on every incoming message.
+              for (var i = 0; i < tabs.length; i++)
+                TickerMode(enabled: i == _tab, child: tabs[i]),
+            ],
+          ),
+        ),
+      ],
+    );
     return KeepScreenOn(
       enabled: context.select<AppSettings, bool>((s) => s.keepScreenOn),
       child: Scaffold(
@@ -156,88 +205,52 @@ class _SessionScreenState extends State<SessionScreen> {
             ),
           ],
         ),
-        body: Column(
-          children: [
-            ListenableBuilder(
-              listenable: session,
-              builder: (context, _) => _ConnectionBanner(session: session),
-            ),
-            ListenableBuilder(
-              listenable: session,
-              builder: (context, _) {
-                final r = session.recording;
-                if (r == null) return const SizedBox.shrink();
-                return Container(
-                  width: double.infinity,
-                  color: AppTheme.danger.withValues(alpha: 0.14),
-                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.fiber_manual_record,
-                        size: 12,
-                        color: AppTheme.danger,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Recording ${r.filter == '#' ? '' : '${r.filter} '}· '
-                          '${r.messages} messages · '
-                          '${PayloadCodec.formatBytes(r.bytes)}',
-                          style: Theme.of(context).textTheme.bodySmall,
+        body: wide
+            ? Row(
+                children: [
+                  NavigationRail(
+                    selectedIndex: _tab,
+                    onDestinationSelected: (i) => setState(() => _tab = i),
+                    labelType: NavigationRailLabelType.all,
+                    destinations: [
+                      for (final (icon, selected, label) in _destinations)
+                        NavigationRailDestination(
+                          icon: Icon(icon),
+                          selectedIcon: Icon(selected),
+                          label: Text(label),
                         ),
-                      ),
                     ],
                   ),
-                );
-              },
-            ),
-            Expanded(
-              child: IndexedStack(
-                index: _tab,
-                children: [
-                  // Hidden tabs stop rebuilding on every incoming message.
-                  for (var i = 0; i < tabs.length; i++)
-                    TickerMode(enabled: i == _tab, child: tabs[i]),
+                  const VerticalDivider(width: 1),
+                  Expanded(child: content),
+                ],
+              )
+            : content,
+        bottomNavigationBar: wide
+            ? null
+            : NavigationBar(
+                selectedIndex: _tab,
+                onDestinationSelected: (i) => setState(() => _tab = i),
+                destinations: [
+                  for (final (icon, selected, label) in _destinations)
+                    NavigationDestination(
+                      icon: Icon(icon),
+                      selectedIcon: Icon(selected),
+                      label: label,
+                    ),
                 ],
               ),
-            ),
-          ],
-        ),
-        bottomNavigationBar: NavigationBar(
-          selectedIndex: _tab,
-          onDestinationSelected: (i) => setState(() => _tab = i),
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.account_tree_outlined),
-              selectedIcon: Icon(Icons.account_tree),
-              label: 'Topics',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.stream_outlined),
-              selectedIcon: Icon(Icons.stream),
-              label: 'Stream',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.send_outlined),
-              selectedIcon: Icon(Icons.send),
-              label: 'Publish',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.dashboard_outlined),
-              selectedIcon: Icon(Icons.dashboard),
-              label: 'Dashboard',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.insights_outlined),
-              selectedIcon: Icon(Icons.insights),
-              label: 'Stats',
-            ),
-          ],
-        ),
       ),
     );
   }
+
+  static const _destinations = [
+    (Icons.account_tree_outlined, Icons.account_tree, 'Topics'),
+    (Icons.stream_outlined, Icons.stream, 'Stream'),
+    (Icons.send_outlined, Icons.send, 'Publish'),
+    (Icons.dashboard_outlined, Icons.dashboard, 'Dashboard'),
+    (Icons.insights_outlined, Icons.insights, 'Stats'),
+  ];
 
   Future<void> _toggleRecording() async {
     if (session.isRecording) {

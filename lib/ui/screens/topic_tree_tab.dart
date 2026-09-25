@@ -47,7 +47,7 @@ class _TopicTreeTabState extends State<TopicTreeTab>
         if (!settings.showSysTopics) {
           nodes = nodes.where((n) => !n.path.startsWith(r'$')).toList();
         }
-        return Column(
+        final list = Column(
           children: [
             _toolbar(context),
             Expanded(
@@ -71,6 +71,7 @@ class _TopicTreeTabState extends State<TopicTreeTab>
                             ),
                             onOpen: () => _open(n),
                             onLongPress: () => _showActions(n),
+                            selected: _selected == n.path,
                           );
                         },
                       ),
@@ -78,9 +79,38 @@ class _TopicTreeTabState extends State<TopicTreeTab>
             ),
           ],
         );
+        if (!isWide(context)) return list;
+        // Tablet: tree and topic details side by side.
+        return LayoutBuilder(
+          builder: (context, box) => Row(
+            children: [
+              SizedBox(
+                width: (box.maxWidth * 0.42).clamp(320, 520),
+                child: list,
+              ),
+              const VerticalDivider(width: 1),
+              Expanded(
+                child: _selected == null
+                    ? const DetailPlaceholder(
+                        icon: Icons.touch_app_outlined,
+                        text: 'Select a topic to see its value, history and chart',
+                      )
+                    : TopicDetailScreen(
+                        key: ValueKey(_selected),
+                        session: session,
+                        topic: _selected!,
+                        embedded: true,
+                      ),
+              ),
+            ],
+          ),
+        );
       },
     );
   }
+
+  /// Topic shown in the detail pane on tablets.
+  String? _selected;
 
   Widget _toolbar(BuildContext context) {
     final theme = Theme.of(context);
@@ -184,6 +214,10 @@ class _TopicTreeTabState extends State<TopicTreeTab>
   }
 
   void _open(TopicNode n) {
+    if (isWide(context)) {
+      setState(() => _selected = n.path);
+      return;
+    }
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -345,6 +379,7 @@ class _TopicRow extends StatefulWidget {
     required this.onToggle,
     required this.onOpen,
     required this.onLongPress,
+    this.selected = false,
   });
 
   final TopicNode node;
@@ -354,6 +389,7 @@ class _TopicRow extends StatefulWidget {
   final VoidCallback onToggle;
   final VoidCallback onOpen;
   final VoidCallback onLongPress;
+  final bool selected;
 
   @override
   State<_TopicRow> createState() => _TopicRowState();
@@ -410,7 +446,9 @@ class _TopicRowState extends State<_TopicRow>
       animation: _flash,
       builder: (context, child) => Container(
         color: _flash.value >= 1
-            ? null
+            ? (widget.selected
+                  ? theme.colorScheme.primaryContainer.withValues(alpha: 0.5)
+                  : null)
             : AppTheme.flash.withValues(alpha: 0.28 * (1 - _flash.value)),
         child: child,
       ),
@@ -507,7 +545,7 @@ class _TopicRowState extends State<_TopicRow>
                       '${n.subtreeTopicCount} topics, '
                       '${n.subtreeMessageCount} messages',
                   child: Text(
-                    '${Fmt.compact(n.subtreeTopicCount)} topics · '
+                    '${Fmt.compact(n.subtreeTopicCount)} topic${n.subtreeTopicCount == 1 ? '' : 's'} · '
                     '${Fmt.compact(n.subtreeMessageCount)} msgs',
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: theme.colorScheme.outline,

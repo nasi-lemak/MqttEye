@@ -30,11 +30,15 @@ class TopicDetailScreen extends StatefulWidget {
     required this.session,
     required this.topic,
     this.initialTab = 0,
+    this.embedded = false,
   });
 
   final BrokerSession session;
   final String topic;
   final int initialTab;
+
+  /// Shown inside a tablet pane (no back button).
+  final bool embedded;
 
   @override
   State<TopicDetailScreen> createState() => _TopicDetailScreenState();
@@ -59,6 +63,7 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
           initialIndex: widget.initialTab,
           child: Scaffold(
             appBar: AppBar(
+              automaticallyImplyLeading: !widget.embedded,
               title: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

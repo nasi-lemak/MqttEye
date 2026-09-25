@@ -451,3 +451,64 @@ class _LiveBuilderState extends State<LiveBuilder> {
     return _last!;
   }
 }
+
+/// Width from which layouts switch to tablet mode (side-by-side panes).
+const kWideLayout = 840.0;
+
+bool isWide(BuildContext context) =>
+    MediaQuery.sizeOf(context).width >= kWideLayout;
+
+/// Centers [child] with a maximum width (forms and lists on tablets).
+class MaxWidth extends StatelessWidget {
+  const MaxWidth({super.key, required this.child, this.width = 760});
+  final Widget child;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.topCenter,
+    child: ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: width),
+      child: child,
+    ),
+  );
+}
+
+/// Placeholder for an empty detail pane.
+class DetailPlaceholder extends StatelessWidget {
+  const DetailPlaceholder({super.key, required this.icon, required this.text});
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => EmptyState(icon: icon, title: text);
+}
+
+/// A [ListView] whose content is centred with a maximum width, so forms and
+/// lists stay readable on tablets.
+class CenteredList extends StatelessWidget {
+  const CenteredList({
+    super.key,
+    required this.children,
+    this.padding = EdgeInsets.zero,
+    this.maxWidth = 760,
+  });
+
+  final List<Widget> children;
+  final EdgeInsets padding;
+  final double maxWidth;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final side = box.maxWidth > maxWidth
+          ? (box.maxWidth - maxWidth) / 2
+          : 0.0;
+      return ListView(
+        padding:
+            padding.add(EdgeInsets.symmetric(horizontal: side)) as EdgeInsets,
+        children: children,
+      );
+    },
+  );
+}

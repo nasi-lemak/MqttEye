@@ -15,7 +15,7 @@ class SettingsScreen extends StatelessWidget {
     final s = context.watch<AppSettings>();
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
-      body: ListView(
+      body: CenteredList(
         children: [
           const SectionHeader('Appearance'),
           Padding(

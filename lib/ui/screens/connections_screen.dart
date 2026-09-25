@@ -22,6 +22,9 @@ class ConnectionsScreen extends StatelessWidget {
     final store = context.watch<ProfileStore>();
     context.watch<SessionManager>();
     final profiles = store.profiles;
+    final width = MediaQuery.sizeOf(context).width;
+    // Keep cards readable on tablets.
+    final side = width > 900 ? (width - 900) / 2 : 0.0;
 
     return Scaffold(
       appBar: AppBar(
@@ -80,7 +83,7 @@ class ConnectionsScreen extends StatelessWidget {
       body: profiles.isEmpty
           ? _Welcome(onAdd: () => _edit(context, null))
           : ReorderableListView.builder(
-              padding: const EdgeInsets.fromLTRB(12, 8, 12, 96),
+              padding: EdgeInsets.fromLTRB(12 + side, 8, 12 + side, 96),
               itemCount: profiles.length,
               onReorderItem: store.reorder,
               footer: const _PublicBrokers(),

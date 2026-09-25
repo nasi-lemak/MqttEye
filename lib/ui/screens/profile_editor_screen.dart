@@ -88,7 +88,7 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
       ),
       body: Form(
         key: _form,
-        child: ListView(
+        child: CenteredList(
           key: ValueKey(_formVersion),
           padding: const EdgeInsets.only(bottom: 48),
           children: [

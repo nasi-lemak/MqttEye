@@ -81,7 +81,8 @@ class _StreamTabState extends State<StreamTab>
         final newWhilePaused = _frozen == null
             ? 0
             : session.stream.where((m) => m.id > _frozenAtSeq).length;
-        return Column(
+        final wide = isWide(context);
+        final list = Column(
           children: [
             _toolbar(context, items.length, source.length),
             if (_frozen != null)
@@ -118,9 +119,35 @@ class _StreamTabState extends State<StreamTab>
                         itemBuilder: (context, i) => _StreamItem(
                           key: ValueKey(items[i].id),
                           message: items[i],
-                          onTap: () =>
-                              showMessageSheet(context, session, items[i]),
+                          selected: wide && _selected?.id == items[i].id,
+                          onTap: () => wide
+                              ? setState(() => _selected = items[i])
+                              : showMessageSheet(context, session, items[i]),
                         ),
+                      ),
+                    ),
+            ),
+          ],
+        );
+        if (!wide) return list;
+        // Tablet: stream and message details side by side.
+        return Row(
+          children: [
+            Expanded(flex: 5, child: list),
+            const VerticalDivider(width: 1),
+            Expanded(
+              flex: 6,
+              child: _selected == null
+                  ? const DetailPlaceholder(
+                      icon: Icons.touch_app_outlined,
+                      text: 'Select a message to inspect it',
+                    )
+                  : Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: MessageDetails(
+                        key: ValueKey(_selected!.id),
+                        session: session,
+                        message: _selected!,
                       ),
                     ),
             ),
@@ -129,6 +156,9 @@ class _StreamTabState extends State<StreamTab>
       },
     );
   }
+
+  /// Message shown in the detail pane on tablets.
+  MqttMessageRecord? _selected;
 
   Widget _toolbar(BuildContext context, int shown, int total) {
     final theme = Theme.of(context);
@@ -226,9 +256,15 @@ class _StreamTabState extends State<StreamTab>
 }
 
 class _StreamItem extends StatelessWidget {
-  const _StreamItem({super.key, required this.message, required this.onTap});
+  const _StreamItem({
+    super.key,
+    required this.message,
+    required this.onTap,
+    this.selected = false,
+  });
   final MqttMessageRecord message;
   final VoidCallback onTap;
+  final bool selected;
 
   @override
   Widget build(BuildContext context) {
@@ -241,6 +277,9 @@ class _StreamItem extends StatelessWidget {
       onTap: onTap,
       child: Container(
         decoration: BoxDecoration(
+          color: selected
+              ? theme.colorScheme.primaryContainer.withValues(alpha: 0.5)
+              : null,
           border: Border(
             left: BorderSide(color: accent, width: 3),
             bottom: BorderSide(

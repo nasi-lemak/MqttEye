@@ -50,7 +50,8 @@ class _StatsTabState extends State<StatsTab> {
     final busiest = session.tree.busiestTopics(8);
     final uptime = s.uptime(now);
 
-    return ListView(
+    return CenteredList(
+      maxWidth: 900,
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
       children: [
         Card(

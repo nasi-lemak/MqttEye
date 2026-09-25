@@ -63,7 +63,7 @@ class _PublishTabState extends State<PublishTab>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    return ListView(
+    return CenteredList(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
       children: [
         PublishForm(key: _form, session: widget.session),

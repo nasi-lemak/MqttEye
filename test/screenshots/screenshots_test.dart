@@ -278,10 +278,14 @@ void seed(BrokerSession s) {
 void main() {
   const size = Size(390, 844);
 
-  Future<(BrokerSession, SessionManager)> boot(WidgetTester tester) async {
+  Future<(BrokerSession, SessionManager)> boot(
+    WidgetTester tester, {
+    Size logical = size,
+    double dpr = 3,
+  }) async {
     await loadFonts();
-    tester.view.physicalSize = size * 3;
-    tester.view.devicePixelRatio = 3;
+    tester.view.physicalSize = logical * dpr;
+    tester.view.devicePixelRatio = dpr;
     addTearDown(tester.view.reset);
 
     SharedPreferences.setMockInitialValues({});
@@ -492,6 +496,27 @@ void main() {
     await tester.tap(find.text('Chart'));
     await shot(tester, '11_sparkplug_chart');
 
+    await sessions.close(s.profile.id);
+    await tester.pumpAndSettle();
+  }, skip: !enabled);
+
+  testWidgets('tablet screenshots', (tester) async {
+    final (s, sessions) = await boot(
+      tester,
+      logical: const Size(1194, 834),
+      dpr: 2,
+    );
+    await tester.tap(find.text('Home Assistant'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.chevron_right).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('kitchen_sensor'));
+    await tester.pumpAndSettle();
+    await shot(tester, '12_tablet_topics');
+    await tester.tap(find.text('Stream').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('home/energy/meter').first);
+    await shot(tester, '13_tablet_stream');
     await sessions.close(s.profile.id);
     await tester.pumpAndSettle();
   }, skip: !enabled);
