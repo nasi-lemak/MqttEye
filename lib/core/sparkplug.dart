@@ -31,6 +31,20 @@ class SparkplugTopic {
 
   /// Aliases are scoped per edge node (device metrics share the node scope).
   String get aliasScope => '$group/$edgeNode';
+
+  /// The edge node a topic or tree branch belongs to, e.g. for
+  /// `spBv1.0/Plant1/NDATA/Line3` or `spBv1.0/Plant1/DDATA/Line3/Motor`:
+  /// (`Plant1`, `Line3`). Null for other topics and STATE.
+  static (String group, String edgeNode)? edgeNodeOf(String topic) {
+    final p = topic.split('/');
+    if (p.length < 4 || p[0] != namespace || p[1] == 'STATE') return null;
+    if (p[1].isEmpty || p[3].isEmpty) return null;
+    return (p[1], p[3]);
+  }
+
+  /// Topic for a node command (NCMD) to [edgeNode].
+  static String ncmdTopic(String group, String edgeNode) =>
+      '$namespace/$group/NCMD/$edgeNode';
 }
 
 /// Sparkplug B metric data types (subset relevant for display).
@@ -259,6 +273,14 @@ class SparkplugCodec {
         return RawProtobuf.tryDecode(f.asBytes) ?? f.asBytes;
     }
   }
+
+  /// NCMD payload asking an edge node to republish its birth certificates.
+  static Uint8List rebirthCommand({int? timestamp}) => encode(
+    timestamp: timestamp ?? DateTime.now().millisecondsSinceEpoch,
+    metrics: [
+      SparkplugMetric(name: 'Node Control/Rebirth', datatype: 11, value: true),
+    ],
+  );
 
   /// Encodes a payload with simple metrics (used for publishing & tests).
   static Uint8List encode({

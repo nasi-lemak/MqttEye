@@ -665,6 +665,16 @@ class BrokerSession extends ChangeNotifier {
     _markDirty();
   }
 
+  /// Asks a Sparkplug B edge node to resend its NBIRTH/DBIRTH messages
+  /// (NCMD with `Node Control/Rebirth = true`). Returns the command topic.
+  String requestSparkplugRebirth(String group, String edgeNode) {
+    final topic = SparkplugTopic.ncmdTopic(group, edgeNode);
+    publish(
+      PublishRequest(topic: topic, payload: SparkplugCodec.rebirthCommand()),
+    );
+    return topic;
+  }
+
   /// Clears the retained message on [topic] by publishing an empty retained
   /// message, then removes it from the local tree.
   void deleteRetained(String topic) {

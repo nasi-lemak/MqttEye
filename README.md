@@ -71,7 +71,8 @@
 
 ### Industrial payloads
 - **Sparkplug B**: payloads on `spBv1.0/...` topics are decoded from Protobuf automatically. Metric names come from the NBIRTH/DBIRTH messages, so DATA messages that only carry aliases still show readable names. Metrics can be charted, diffed and watched like JSON fields.
-- You can **publish Sparkplug B** (for example an NCMD `Node Control/Rebirth`) by writing it as JSON.
+- **Request rebirth** with one tap: long-press any edge node or device branch under `spBv1.0/…` (or use the topic menu) to send the NCMD `Node Control/Rebirth`, so the node resends its birth certificates with all metric names.
+- You can also **publish any Sparkplug B** message by writing it as JSON.
 - A **Protobuf** view decodes any binary payload without a schema, showing field numbers with nested messages, strings and numbers.
 
 ### Compare topics

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/formatters.dart';
 import '../../core/payload_codec.dart';
+import '../../core/sparkplug.dart';
 import '../../core/topic_table.dart';
 import '../../core/tree_export.dart';
 import '../../core/topic_tree.dart';
@@ -311,6 +312,13 @@ class _TopicTreeTabState extends State<TopicTreeTab>
               ),
               onTap: () => Navigator.pop(ctx, 'pin'),
             ),
+            if (SparkplugTopic.edgeNodeOf(n.path) case (final g, final e))
+              ListTile(
+                leading: const Icon(Icons.restart_alt),
+                title: Text('Request rebirth from $e'),
+                subtitle: Text('Sparkplug NCMD to group $g'),
+                onTap: () => Navigator.pop(ctx, 'rebirth'),
+              ),
             if (n.hasChildren)
               ListTile(
                 leading: const Icon(Icons.data_object),
@@ -353,6 +361,8 @@ class _TopicTreeTabState extends State<TopicTreeTab>
     );
     if (!mounted || action == null) return;
     switch (action) {
+      case 'rebirth':
+        await requestRebirth(context, session, n.path);
       case 'copyJson':
         await copyToClipboard(
           context,

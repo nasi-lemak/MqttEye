@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../core/formatters.dart';
 import '../../core/payload_codec.dart';
 import '../../core/topic_tree.dart';
+import '../../core/sparkplug.dart';
 import '../../models/dashboard.dart';
 import '../../models/mqtt_message.dart';
 import '../../services/app_settings.dart';
@@ -104,6 +105,11 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
                 PopupMenuButton<String>(
                   onSelected: (v) => _menu(v, node),
                   itemBuilder: (_) => [
+                    if (SparkplugTopic.edgeNodeOf(widget.topic) != null)
+                      const PopupMenuItem(
+                        value: 'rebirth',
+                        child: Text('Request Sparkplug rebirth'),
+                      ),
                     const PopupMenuItem(
                       value: 'rename',
                       child: Text('Friendly name…'),
@@ -182,6 +188,8 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
                 DecoderEditorScreen(session: session, topic: widget.topic),
           ),
         );
+      case 'rebirth':
+        await requestRebirth(context, session, widget.topic);
       case 'rename':
         await renameTopic(context, session, widget.topic);
       case 'copy':

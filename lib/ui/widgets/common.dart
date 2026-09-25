@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/sparkplug.dart';
 import '../../services/broker_session.dart';
 import '../theme.dart';
 
@@ -312,6 +313,39 @@ Future<String?> promptText(
       ],
     ),
   );
+}
+
+/// Confirms and sends a Sparkplug rebirth request to the edge node that
+/// [topic] belongs to.
+Future<void> requestRebirth(
+  BuildContext context,
+  BrokerSession session,
+  String topic,
+) async {
+  final node = SparkplugTopic.edgeNodeOf(topic);
+  if (node == null) return;
+  final (group, edge) = node;
+  if (!session.isConnected) {
+    showSnack(context, 'Not connected', error: true);
+    return;
+  }
+  if (!await confirm(
+    context,
+    title: 'Request rebirth from $edge?',
+    message:
+        'Publishes "Node Control/Rebirth = true" to '
+        '${SparkplugTopic.ncmdTopic(group, edge)}. The edge node then '
+        'resends its birth certificates with all metric names and values.',
+    confirmLabel: 'Send',
+  )) {
+    return;
+  }
+  try {
+    final t = session.requestSparkplugRebirth(group, edge);
+    if (context.mounted) showSnack(context, 'Rebirth requested on $t');
+  } catch (e) {
+    if (context.mounted) showSnack(context, 'Failed: $e', error: true);
+  }
 }
 
 /// Lets the user give [topic] (a topic or branch) a friendly name.
