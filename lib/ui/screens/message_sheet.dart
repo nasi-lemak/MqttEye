@@ -81,12 +81,19 @@ class MessageDetails extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             Expanded(
-              child: SelectableText(
-                m.topic,
-                style: AppTheme.mono(
-                  context,
-                  size: 15,
-                ).copyWith(fontWeight: FontWeight.w600),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (session.displayName(m.topic) case final name?)
+                    Text(name, style: Theme.of(context).textTheme.titleSmall),
+                  SelectableText(
+                    m.topic,
+                    style: AppTheme.mono(
+                      context,
+                      size: 15,
+                    ).copyWith(fontWeight: FontWeight.w600),
+                  ),
+                ],
               ),
             ),
           ],

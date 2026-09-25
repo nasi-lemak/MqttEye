@@ -55,8 +55,10 @@
 - A live hierarchical tree with natural sorting, so `sensor2` comes before `sensor10`
 - Each row shows the last value inline, a retained badge, and topic and message counts for its subtree
 - Rows **flash when their topic updates**
-- Filter by any part of the topic path; matching branches expand automatically
-- Long-press a row to copy it, publish to it, pin it, expand everything below it, or **delete retained messages**, either for one topic or for a whole subtree
+- **Sort** by name, by most recently updated (see what just changed), or by busiest branch
+- Filter by any part of the topic path or friendly name; matching branches expand automatically
+- **Friendly names:** name a topic or a whole branch (e.g. `zigbee2mqtt/0x00158d0001a2b3c4` → "Kitchen sensor"). The name shows in the tree, stream, topic details, charts and alert notifications, and topics below a named branch read as "Kitchen sensor/temperature".
+- Long-press a row to name it, copy it, publish to it, pin it, expand everything below it, or **delete retained messages**, either for one topic or for a whole subtree
 - `$SYS` topics can be shown or hidden
 
 ### Industrial payloads

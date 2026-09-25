@@ -56,7 +56,8 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
       listenable: session,
       builder: (context, _) {
         final node = session.tree.find(widget.topic);
-        final name = widget.topic.split('/').last;
+        final name =
+            session.displayName(widget.topic) ?? widget.topic.split('/').last;
         final pinned = session.isPinned(widget.topic);
         return DefaultTabController(
           length: 4,
@@ -103,6 +104,10 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
                 PopupMenuButton<String>(
                   onSelected: (v) => _menu(v, node),
                   itemBuilder: (_) => [
+                    const PopupMenuItem(
+                      value: 'rename',
+                      child: Text('Friendly name…'),
+                    ),
                     const PopupMenuItem(
                       value: 'copy',
                       child: Text('Copy topic'),
@@ -177,6 +182,8 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
                 DecoderEditorScreen(session: session, topic: widget.topic),
           ),
         );
+      case 'rename':
+        await renameTopic(context, session, widget.topic);
       case 'copy':
         await copyToClipboard(context, widget.topic, what: 'Topic copied');
       case 'export':

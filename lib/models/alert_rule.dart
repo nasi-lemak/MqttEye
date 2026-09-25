@@ -177,10 +177,14 @@ class AlertEvent {
     required this.time,
     required this.connection,
     required this.profileId,
-  });
+    String? topicLabel,
+  }) : topicLabel = topicLabel ?? topic;
 
   final AlertRule rule;
   final String topic;
+
+  /// The topic's friendly name, or the topic itself.
+  final String topicLabel;
   final String value;
   final DateTime time;
 

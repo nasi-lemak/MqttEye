@@ -2,6 +2,16 @@ import 'dart:collection';
 
 import '../models/mqtt_message.dart';
 
+/// Order of sibling nodes in [TopicTree.visibleNodes].
+enum TopicSort {
+  name('Name'),
+  recent('Recently updated'),
+  busiest('Most messages');
+
+  const TopicSort(this.label);
+  final String label;
+}
+
 /// A node in the hierarchical topic tree (one per topic level).
 class TopicNode {
   TopicNode._(this.name, this.parent)
@@ -122,6 +132,11 @@ class TopicTree {
   List<TopicNode>? _visibleCache;
   String? _visibleCacheQuery;
   int _visibleCacheVersion = -1;
+  TopicSort? _visibleCacheSort;
+  int _visibleCacheData = -1;
+
+  /// Bumped on every message; sorted views depend on it.
+  int _dataVersion = 0;
 
   Iterable<TopicNode> get allTopics => _index.values.where((n) => n.hasValue);
 
@@ -150,6 +165,7 @@ class TopicTree {
       node.history.removeFirst();
     }
     node.messageCount++;
+    _dataVersion++;
 
     TopicNode? n = node;
     while (n != null) {
@@ -226,29 +242,63 @@ class TopicTree {
   /// Returns the visible rows for a tree list view.
   ///
   /// Without a [query] this respects each node's [TopicNode.expanded] flag.
-  /// With a query, every node whose path contains the query (case
-  /// insensitive) is shown together with its ancestors.
+  /// With a query, every node whose path (or friendly name in [names])
+  /// contains the query, case insensitive, is shown together with its
+  /// ancestors; a branch matched by name also shows everything below it.
   ///
-  /// The result is cached until the tree structure or expansion changes.
-  List<TopicNode> visibleNodes({String query = ''}) {
+  /// Siblings are ordered by [sort]. The result is cached until the tree
+  /// structure or expansion changes (and, for [TopicSort.recent] and
+  /// [TopicSort.busiest], until new messages arrive).
+  List<TopicNode> visibleNodes({
+    String query = '',
+    TopicSort sort = TopicSort.name,
+    Map<String, String> names = const {},
+  }) {
     final q = query.trim().toLowerCase();
+    final data = sort == TopicSort.name ? 0 : _dataVersion;
     if (_visibleCache != null &&
         _visibleCacheQuery == q &&
+        _visibleCacheSort == sort &&
+        _visibleCacheData == data &&
         _visibleCacheVersion == _structureVersion) {
       return _visibleCache!;
     }
-    final out = _computeVisible(q);
+    final out = _computeVisible(q, sort, names);
     _visibleCache = out;
     _visibleCacheQuery = q;
+    _visibleCacheSort = sort;
+    _visibleCacheData = data;
     _visibleCacheVersion = _structureVersion;
     return out;
   }
 
-  List<TopicNode> _computeVisible(String q) {
+  Iterable<TopicNode> _ordered(TopicNode n, TopicSort sort) {
+    switch (sort) {
+      case TopicSort.name:
+        return n.children.values;
+      case TopicSort.recent:
+        final epoch = DateTime.fromMillisecondsSinceEpoch(0);
+        return n.children.values.toList()..sort(
+          (a, b) => (b.subtreeUpdatedAt ?? epoch).compareTo(
+            a.subtreeUpdatedAt ?? epoch,
+          ),
+        );
+      case TopicSort.busiest:
+        return n.children.values.toList()..sort(
+          (a, b) => b.subtreeMessageCount.compareTo(a.subtreeMessageCount),
+        );
+    }
+  }
+
+  List<TopicNode> _computeVisible(
+    String q,
+    TopicSort sort,
+    Map<String, String> names,
+  ) {
     final out = <TopicNode>[];
     if (q.isEmpty) {
       void walk(TopicNode n) {
-        for (final c in n.children.values) {
+        for (final c in _ordered(n, sort)) {
           out.add(c);
           if (c.expanded) walk(c);
         }
@@ -266,8 +316,15 @@ class TopicTree {
         include.addAll(n.ancestors);
       }
     }
+    for (final e in names.entries) {
+      if (!e.value.toLowerCase().contains(q)) continue;
+      final n = _index[e.key];
+      if (n == null) continue;
+      include.addAll(n.descendants());
+      include.addAll(n.ancestors);
+    }
     void walk(TopicNode n) {
-      for (final c in n.children.values) {
+      for (final c in _ordered(n, sort)) {
         if (include.contains(c)) {
           out.add(c);
           walk(c);
@@ -285,6 +342,9 @@ class TopicTree {
     }
     _structureVersion++;
   }
+
+  /// Forces [visibleNodes] to recompute, e.g. after topic names changed.
+  void invalidate() => _structureVersion++;
 
   void setExpanded(TopicNode node, bool expanded) {
     if (node._expanded == expanded) return;

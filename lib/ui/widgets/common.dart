@@ -274,6 +274,65 @@ Future<bool> confirm(
   return r ?? false;
 }
 
+/// Asks for a single line of text. Returns null when cancelled.
+Future<String?> promptText(
+  BuildContext context, {
+  required String title,
+  String initial = '',
+  String? label,
+  String? hint,
+  String? helper,
+  String confirmLabel = 'Save',
+}) {
+  final controller = TextEditingController(text: initial);
+  return showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(title),
+      content: TextField(
+        controller: controller,
+        autofocus: true,
+        decoration: InputDecoration(
+          labelText: label,
+          hintText: hint,
+          helperText: helper,
+          helperMaxLines: 3,
+        ),
+        onSubmitted: (v) => Navigator.pop(ctx, v),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(ctx, controller.text),
+          child: Text(confirmLabel),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Lets the user give [topic] (a topic or branch) a friendly name.
+Future<void> renameTopic(
+  BuildContext context,
+  BrokerSession session,
+  String topic,
+) async {
+  final name = await promptText(
+    context,
+    title: 'Friendly name',
+    initial: session.nameOf(topic) ?? '',
+    label: 'Name',
+    hint: 'e.g. Kitchen sensor',
+    helper:
+        'Shown instead of "$topic" in the tree, stream, charts and alerts. '
+        'Leave empty to remove.',
+  );
+  if (name != null) session.setTopicName(topic, name);
+}
+
 /// Section header used in forms and detail screens.
 class SectionHeader extends StatelessWidget {
   const SectionHeader(this.title, {super.key, this.trailing, this.padding});

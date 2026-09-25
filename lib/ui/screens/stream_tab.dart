@@ -52,6 +52,8 @@ class _StreamTabState extends State<StreamTab>
     }
     final lq = q.toLowerCase();
     if (m.topic.toLowerCase().contains(lq)) return true;
+    final name = widget.session.displayName(m.topic);
+    if (name != null && name.toLowerCase().contains(lq)) return true;
     if (_searchPayload) {
       final t = m.decoded.text;
       return t != null && t.toLowerCase().contains(lq);
@@ -119,6 +121,7 @@ class _StreamTabState extends State<StreamTab>
                         itemBuilder: (context, i) => _StreamItem(
                           key: ValueKey(items[i].id),
                           message: items[i],
+                          label: session.label(items[i].topic),
                           selected: wide && _selected?.id == items[i].id,
                           onTap: () => wide
                               ? setState(() => _selected = items[i])
@@ -259,10 +262,14 @@ class _StreamItem extends StatelessWidget {
   const _StreamItem({
     super.key,
     required this.message,
+    required this.label,
     required this.onTap,
     this.selected = false,
   });
   final MqttMessageRecord message;
+
+  /// Friendly name or topic.
+  final String label;
   final VoidCallback onTap;
   final bool selected;
 
@@ -302,7 +309,7 @@ class _StreamItem extends StatelessWidget {
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    m.topic,
+                    label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTheme.mono(

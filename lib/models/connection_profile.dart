@@ -218,6 +218,7 @@ class ConnectionProfile {
     /// Legacy "watch list" (pre-dashboard); converted into value tiles.
     List<String>? pinnedTopics,
     List<PublishTemplate>? templates,
+    Map<String, String>? topicNames,
     this.color = 0xFF3F7CF4,
     this.lastConnected,
   }) : id = id ?? _newId(),
@@ -232,7 +233,8 @@ class ConnectionProfile {
              for (final t in pinnedTopics ?? const <String>[])
                DashboardTile.value(t),
            ],
-       templates = templates ?? [];
+       templates = templates ?? [],
+       topicNames = topicNames ?? {};
 
   final String id;
   String name;
@@ -281,6 +283,9 @@ class ConnectionProfile {
   /// Dashboard tiles (values, gauges, switches, buttons, sliders...).
   List<DashboardTile> dashboard;
   List<PublishTemplate> templates;
+
+  /// Friendly names for topics or branches, keyed by topic path.
+  Map<String, String> topicNames;
   int color;
   DateTime? lastConnected;
 
@@ -389,6 +394,7 @@ class ConnectionProfile {
     'alerts': alerts.map((a) => a.toJson()).toList(),
     'decoders': decoders.map((d) => d.toJson()).toList(),
     'templates': templates.map((t) => t.toJson()).toList(),
+    if (topicNames.isNotEmpty) 'topicNames': topicNames,
     'color': color,
     'lastConnected': lastConnected?.toIso8601String(),
     if (includeSecrets) ...secretsJson(),
@@ -457,6 +463,9 @@ class ConnectionProfile {
       templates: (j['templates'] as List?)
           ?.map((e) => PublishTemplate.fromJson(e as Map<String, dynamic>))
           .toList(),
+      topicNames: (j['topicNames'] as Map?)?.map(
+        (k, v) => MapEntry('$k', '$v'),
+      ),
       color: (j['color'] as num?)?.toInt() ?? 0xFF3F7CF4,
       lastConnected: j['lastConnected'] == null
           ? null

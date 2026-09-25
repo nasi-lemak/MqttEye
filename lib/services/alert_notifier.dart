@@ -34,7 +34,7 @@ class AlertNotifier {
   }
 
   void _onAlert(AlertEvent e) {
-    final text = '${e.rule.displayName}\n${e.topic} = ${e.value}';
+    final text = '${e.rule.displayName}\n${e.topicLabel} = ${e.value}';
     if (_inForeground) {
       messengerKey.currentState
         ?..hideCurrentSnackBar()
@@ -59,7 +59,7 @@ class AlertNotifier {
     } else if (e.rule.notify) {
       _system.show(
         title: '${e.connection}: ${e.rule.displayName}',
-        body: '${e.topic} = ${e.value}',
+        body: '${e.topicLabel} = ${e.value}',
       );
     }
   }

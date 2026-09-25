@@ -21,7 +21,9 @@ List<ChartSeries> buildSeries(
   return [
     for (var i = 0; i < refs.length; i++)
       ChartSeries(
-        label: refs[i].label,
+        label: refs[i].field.isEmpty
+            ? session.label(refs[i].topic)
+            : '${session.label(refs[i].topic)} › ${refs[i].field}',
         color: i == 0 && firstColor != null
             ? firstColor
             : seriesPalette[i % seriesPalette.length],

@@ -43,7 +43,11 @@ class _TopicTreeTabState extends State<TopicTreeTab>
     return LiveBuilder(
       listenable: session,
       builder: (context) {
-        var nodes = session.tree.visibleNodes(query: _query);
+        var nodes = session.tree.visibleNodes(
+          query: _query,
+          sort: settings.treeSort,
+          names: session.topicNames,
+        );
         if (!settings.showSysTopics) {
           nodes = nodes.where((n) => !n.path.startsWith(r'$')).toList();
         }
@@ -114,6 +118,7 @@ class _TopicTreeTabState extends State<TopicTreeTab>
 
   Widget _toolbar(BuildContext context) {
     final theme = Theme.of(context);
+    final settings = context.watch<AppSettings>();
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 4, 4),
       child: Column(
@@ -146,6 +151,25 @@ class _TopicTreeTabState extends State<TopicTreeTab>
                     onChanged: (v) => setState(() => _query = v),
                   ),
                 ),
+              ),
+              PopupMenuButton<TopicSort>(
+                icon: Icon(
+                  Icons.sort,
+                  color: settings.treeSort == TopicSort.name
+                      ? null
+                      : theme.colorScheme.primary,
+                ),
+                tooltip: 'Sort: ${settings.treeSort.label}',
+                initialValue: settings.treeSort,
+                onSelected: (v) => settings.treeSort = v,
+                itemBuilder: (_) => [
+                  for (final s in TopicSort.values)
+                    CheckedPopupMenuItem(
+                      value: s,
+                      checked: s == settings.treeSort,
+                      child: Text(s.label),
+                    ),
+                ],
               ),
               PopupMenuButton<String>(
                 icon: const Icon(Icons.unfold_more),
@@ -247,6 +271,15 @@ class _TopicTreeTabState extends State<TopicTreeTab>
               ),
             ),
             ListTile(
+              leading: const Icon(Icons.label_outline),
+              title: Text(
+                session.nameOf(n.path) == null
+                    ? 'Give it a friendly name'
+                    : 'Rename "${session.nameOf(n.path)}"',
+              ),
+              onTap: () => Navigator.pop(ctx, 'rename'),
+            ),
+            ListTile(
               leading: const Icon(Icons.copy),
               title: const Text('Copy topic'),
               onTap: () => Navigator.pop(ctx, 'copy'),
@@ -305,6 +338,8 @@ class _TopicTreeTabState extends State<TopicTreeTab>
     );
     if (!mounted || action == null) return;
     switch (action) {
+      case 'rename':
+        await renameTopic(context, session, n.path);
       case 'copy':
         await copyToClipboard(context, n.path, what: 'Topic copied');
       case 'copyValue':
@@ -433,6 +468,7 @@ class _TopicRowState extends State<_TopicRow>
     final expanded = widget.searching || n.expanded;
     final last = n.last;
     final pinned = widget.session.isPinned(n.path);
+    final alias = widget.session.nameOf(n.path);
 
     final nameStyle = AppTheme.mono(
       context,
@@ -487,9 +523,31 @@ class _TopicRowState extends State<_TopicRow>
                 flex: 0,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 220),
-                  child: Text(
-                    n.name.isEmpty ? '∅' : n.name,
-                    style: nameStyle,
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        if (alias != null) ...[
+                          TextSpan(
+                            text: alias,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: nameStyle.color,
+                            ),
+                          ),
+                          const TextSpan(text: '  '),
+                        ],
+                        TextSpan(
+                          text: n.name.isEmpty ? '∅' : n.name,
+                          style: alias == null
+                              ? nameStyle
+                              : AppTheme.mono(
+                                  context,
+                                  size: 11,
+                                  color: theme.colorScheme.outline,
+                                ),
+                        ),
+                      ],
+                    ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),

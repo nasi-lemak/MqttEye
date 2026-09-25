@@ -128,7 +128,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
                 ),
                 title: Text(e.rule.displayName),
                 subtitle: Text(
-                  '${e.topic} = ${e.value}',
+                  '${e.topicLabel} = ${e.value}',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: AppTheme.mono(context, size: 12),

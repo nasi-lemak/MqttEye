@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/payload_codec.dart';
+import '../core/topic_tree.dart';
 
 /// User preferences, persisted with shared_preferences.
 class AppSettings extends ChangeNotifier {
@@ -24,6 +25,11 @@ class AppSettings extends ChangeNotifier {
     _rememberValues = _prefs.getBool('rememberValues') ?? true;
     _keepScreenOn = _prefs.getBool('keepScreenOn') ?? false;
     _backgroundConnection = _prefs.getBool('backgroundConnection') ?? false;
+    _treeSort =
+        TopicSort.values[(_prefs.getInt('treeSort') ?? 0).clamp(
+          0,
+          TopicSort.values.length - 1,
+        )];
   }
 
   static Future<AppSettings> load() async =>
@@ -41,6 +47,15 @@ class AppSettings extends ChangeNotifier {
   late bool _rememberValues;
   late bool _keepScreenOn;
   late bool _backgroundConnection;
+  late TopicSort _treeSort;
+
+  /// Order of topics in the tree.
+  TopicSort get treeSort => _treeSort;
+  set treeSort(TopicSort v) {
+    _treeSort = v;
+    _prefs.setInt('treeSort', v.index);
+    notifyListeners();
+  }
 
   /// Save the latest value of every topic and show them after a restart.
   bool get rememberValues => _rememberValues;

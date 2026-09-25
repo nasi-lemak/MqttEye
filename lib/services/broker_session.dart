@@ -571,6 +571,7 @@ class BrokerSession extends ChangeNotifier {
       final event = AlertEvent(
         rule: rule,
         topic: rec.topic,
+        topicLabel: label(rec.topic),
         value: text.length > 200 ? '${text.substring(0, 200)}…' : text,
         time: rec.timestamp,
         connection: _profile.name,
@@ -797,6 +798,52 @@ class BrokerSession extends ChangeNotifier {
         'Unsubscribe from $filter failed: ${MqttTransport.describeError(e)}',
       );
     }
+  }
+
+  // Friendly names ------------------------------------------------------------
+
+  Map<String, String> get topicNames => _profile.topicNames;
+
+  /// The friendly name given to exactly [topic], if any.
+  String? nameOf(String topic) {
+    final n = _profile.topicNames[topic];
+    return n == null || n.isEmpty ? null : n;
+  }
+
+  /// [topic] with its nearest named ancestor (or itself) replaced by its
+  /// friendly name, e.g. `Kitchen sensor/temperature`. Null when no part of
+  /// the topic has a name.
+  String? displayName(String topic) {
+    final names = _profile.topicNames;
+    if (names.isEmpty) return null;
+    var prefix = topic;
+    while (true) {
+      final n = names[prefix];
+      if (n != null && n.isNotEmpty) {
+        return prefix.length == topic.length
+            ? n
+            : '$n${topic.substring(prefix.length)}';
+      }
+      final i = prefix.lastIndexOf('/');
+      if (i < 0) return null;
+      prefix = prefix.substring(0, i);
+    }
+  }
+
+  /// Friendly name or the topic itself.
+  String label(String topic) => displayName(topic) ?? topic;
+
+  /// Sets (or with an empty [name], removes) the friendly name of [topic].
+  void setTopicName(String topic, String name) {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) {
+      _profile.topicNames.remove(topic);
+    } else {
+      _profile.topicNames[topic] = trimmed;
+    }
+    onProfileChanged?.call(_profile);
+    tree.invalidate();
+    notifyListeners();
   }
 
   // ---------------------------------------------------------------------------
