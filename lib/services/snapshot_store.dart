@@ -17,17 +17,44 @@ class SnapshotStore {
   static const maxPayloadBytes = 64 * 1024;
   static const maxTotalBytes = 8 * 1024 * 1024;
 
+  /// Chart history: small payloads only, bounded in total.
+  static const maxHistoryPayloadBytes = 1024;
+  static const maxHistoryBytes = 16 * 1024 * 1024;
+
   File _file(String profileId) => File(
     '${_dir.path}/snapshot-${profileId.replaceAll(RegExp(r'[^\w-]'), '_')}.json',
   );
 
+  /// Saves the latest value of every topic, plus the full recent [history]
+  /// of some topics (dashboard charts).
   Future<void> save(
     String profileId,
-    Iterable<MqttMessageRecord> latest,
-  ) async {
+    Iterable<MqttMessageRecord> latest, {
+    Map<String, List<MqttMessageRecord>> history = const {},
+  }) async {
     final items = <Map<String, Object?>>[];
+    final hist = <String, List<List<Object>>>{};
+    var historyBytes = 0;
+    for (final e in history.entries) {
+      if (historyBytes >= maxHistoryBytes) break;
+      final points = <List<Object>>[];
+      for (final m in e.value) {
+        if (m.size > maxHistoryPayloadBytes) continue;
+        historyBytes += m.size + 16;
+        points.add([
+          m.timestamp.millisecondsSinceEpoch,
+          base64Encode(m.payload),
+          if (m.retain) 1,
+        ]);
+      }
+      if (points.isNotEmpty) hist[e.key] = points;
+    }
     var total = 0;
     for (final m in latest) {
+      // Its latest value is the last point of its history.
+      if (hist.containsKey(m.topic) && m.size <= maxHistoryPayloadBytes) {
+        continue;
+      }
       if (items.length >= maxTopics || total >= maxTotalBytes) break;
       if (m.size > maxPayloadBytes) continue;
       total += m.size;
@@ -45,7 +72,13 @@ class SnapshotStore {
     try {
       await _dir.create(recursive: true);
       final tmp = File('${f.path}.tmp');
-      await tmp.writeAsString(jsonEncode({'v': 1, 'messages': items}));
+      await tmp.writeAsString(
+        jsonEncode({
+          'v': 1,
+          'messages': items,
+          if (hist.isNotEmpty) 'history': hist,
+        }),
+      );
       await tmp.rename(f.path);
     } catch (e) {
       debugPrint('Snapshot save failed: $e');
@@ -59,7 +92,21 @@ class SnapshotStore {
       final j = jsonDecode(await f.readAsString()) as Map<String, dynamic>;
       final list = j['messages'] as List;
       var id = 0;
+      final history = j['history'] as Map<String, dynamic>? ?? const {};
       return [
+        for (final e in history.entries)
+          for (final p in (e.value as List).cast<List>())
+            MqttMessageRecord(
+              id: --id,
+              topic: e.key,
+              payload: Uint8List.fromList(base64Decode(p[1] as String)),
+              qos: 0,
+              retain: p.length > 2,
+              timestamp: DateTime.fromMillisecondsSinceEpoch(
+                (p[0] as num).toInt(),
+              ),
+              restored: true,
+            ),
         for (final e in list.cast<Map<String, dynamic>>())
           MqttMessageRecord(
             id: --id, // negative ids never clash with live messages

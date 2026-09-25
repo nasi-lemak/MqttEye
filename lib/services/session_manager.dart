@@ -57,6 +57,7 @@ class SessionManager extends ChangeNotifier {
       final s = BrokerSession(
         profile: profile,
         historyPerTopic: _settings.historyPerTopic,
+        chartHistory: _settings.chartHistory,
         streamLimit: _settings.streamLimit,
         onProfileChanged: _store.touch,
         transportFactory: transportFactory,
@@ -94,7 +95,11 @@ class SessionManager extends ChangeNotifier {
       final version = e.value.dataVersion;
       if (_savedVersion[e.key] == version) continue;
       _savedVersion[e.key] = version;
-      await snap.save(e.key, e.value.latestValues.toList());
+      await snap.save(
+        e.key,
+        e.value.latestValues.toList(),
+        history: e.value.chartHistoryToSave,
+      );
     }
   }
 
@@ -144,6 +149,7 @@ class SessionManager extends ChangeNotifier {
     }
     for (final s in _sessions.values) {
       s.tree.applyHistoryLimit(_settings.historyPerTopic);
+      s.chartHistory = _settings.chartHistory;
       s.streamLimit = _settings.streamLimit;
     }
   }

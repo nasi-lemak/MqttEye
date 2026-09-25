@@ -161,9 +161,7 @@ class TopicTree {
     final wasRetained = node.last?.retain ?? false;
     if (wasRetained != msg.retain) _retained += msg.retain ? 1 : -1;
     node.history.addLast(msg);
-    while (node.history.length > maxHistoryPerTopic) {
-      node.history.removeFirst();
-    }
+    _trim(node, msg.timestamp);
     node.messageCount++;
     _dataVersion++;
 
@@ -223,9 +221,45 @@ class TopicTree {
   void applyHistoryLimit(int limit) {
     maxHistoryPerTopic = limit;
     for (final n in _index.values) {
-      while (n.history.length > limit) {
-        n.history.removeFirst();
+      if (n.hasValue) _trim(n, n.last!.timestamp);
+    }
+  }
+
+  /// Topics (e.g. on the dashboard) that keep up to [longHistoryAge] of
+  /// history instead of [maxHistoryPerTopic] messages.
+  Set<String> get longHistoryTopics => _longTopics;
+  Set<String> _longTopics = const {};
+  Duration longHistoryAge = Duration.zero;
+
+  /// Cap for long histories, whatever their age.
+  static const longHistoryMaxPoints = 10000;
+
+  void setLongHistory(Set<String> topics, Duration age) {
+    final before = _longTopics;
+    _longTopics = topics;
+    longHistoryAge = age;
+    for (final t in {...before, ...topics}) {
+      final n = _index[t];
+      if (n != null && n.hasValue) _trim(n, n.last!.timestamp);
+    }
+  }
+
+  void _trim(TopicNode node, DateTime now) {
+    final h = node.history;
+    if (longHistoryAge > Duration.zero && _longTopics.contains(node.path)) {
+      while (h.length > longHistoryMaxPoints) {
+        h.removeFirst();
       }
+      final cutoff = now.subtract(longHistoryAge);
+      // Keep at least the normal amount, however old.
+      while (h.length > maxHistoryPerTopic &&
+          h.first.timestamp.isBefore(cutoff)) {
+        h.removeFirst();
+      }
+      return;
+    }
+    while (h.length > maxHistoryPerTopic) {
+      h.removeFirst();
     }
   }
 

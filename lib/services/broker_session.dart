@@ -41,12 +41,36 @@ class BrokerSession extends ChangeNotifier {
   BrokerSession({
     required this._profile,
     int historyPerTopic = 200,
+    this._chartHistory = Duration.zero,
     this._streamLimit = 5000,
     this.onProfileChanged,
     this.isReplay = false,
     TransportFactory? transportFactory,
   }) : tree = TopicTree(maxHistoryPerTopic: historyPerTopic),
-       _transportFactory = transportFactory ?? MqttTransport.forProfile;
+       _transportFactory = transportFactory ?? MqttTransport.forProfile {
+    _syncLongHistory();
+  }
+
+  Duration _chartHistory;
+
+  /// How much history dashboard topics keep (and save across restarts).
+  Duration get chartHistory => _chartHistory;
+  set chartHistory(Duration d) {
+    _chartHistory = d;
+    _syncLongHistory();
+  }
+
+  /// Topics whose history the dashboard shows (values, gauges, charts).
+  Set<String> get dashboardTopics => {
+    for (final t in _profile.dashboard)
+      if (t.type == TileType.chart ||
+          t.type == TileType.value ||
+          t.type == TileType.gauge)
+        for (final s in t.allSeries) s.topic,
+  };
+
+  void _syncLongHistory() =>
+      tree.setLongHistory(dashboardTopics, _chartHistory);
 
   ConnectionProfile _profile;
   ConnectionProfile get profile => _profile;
@@ -55,6 +79,7 @@ class BrokerSession extends ChangeNotifier {
   /// connect for connection parameters.
   set profile(ConnectionProfile p) {
     _profile = p;
+    _syncLongHistory();
     notifyListeners();
   }
 
@@ -675,17 +700,36 @@ class BrokerSession extends ChangeNotifier {
   /// watch list but don't count as traffic; topics that already received a
   /// live message are left alone.
   void restore(Iterable<MqttMessageRecord> records) {
-    var n = 0;
+    // Several records per topic (saved chart history) arrive oldest first.
+    // Topics that already received live data are left alone.
+    final live = <String>{};
+    final restoredTopics = <String>{};
     for (final r in records) {
-      if (tree.find(r.topic)?.hasValue ?? false) continue;
+      if (live.contains(r.topic)) continue;
+      if (!restoredTopics.contains(r.topic) &&
+          (tree.find(r.topic)?.hasValue ?? false)) {
+        live.add(r.topic);
+        continue;
+      }
       _decodeSparkplug(r);
       tree.add(r);
-      n++;
+      restoredTopics.add(r.topic);
     }
+    final n = restoredTopics.length;
     if (n > 0) {
       _log(EventLevel.info, 'Restored $n topic value(s) from the last session');
       notifyListeners();
     }
+  }
+
+  /// Saved history of dashboard topics (for snapshots), oldest first.
+  Map<String, List<MqttMessageRecord>> get chartHistoryToSave {
+    if (_chartHistory == Duration.zero) return const {};
+    return {
+      for (final t in dashboardTopics)
+        if (tree.find(t) case final n? when n.history.length > 1)
+          t: n.history.toList(),
+    };
   }
 
   /// Latest message of every topic (used for snapshots).
@@ -878,6 +922,7 @@ class BrokerSession extends ChangeNotifier {
   /// Existing names are kept.
   void addTilesAndNames(List<DashboardTile> tiles, Map<String, String> names) {
     _profile.dashboard.addAll(tiles);
+    _syncLongHistory();
     names.forEach((topic, name) {
       _profile.topicNames.putIfAbsent(topic, () => name);
     });
@@ -902,12 +947,14 @@ class BrokerSession extends ChangeNotifier {
     } else {
       _profile.dashboard.add(tile);
     }
+    _syncLongHistory();
     onProfileChanged?.call(_profile);
     notifyListeners();
   }
 
   void removeTile(String id) {
     _profile.dashboard.removeWhere((t) => t.id == id);
+    _syncLongHistory();
     onProfileChanged?.call(_profile);
     notifyListeners();
   }

@@ -122,6 +122,27 @@ class SettingsScreen extends StatelessWidget {
             ),
           ),
           ListTile(
+            title: const Text('Dashboard history'),
+            subtitle: const Text(
+              'How far back value, gauge and chart tiles remember (up to '
+              '10,000 points per topic), kept across restarts',
+            ),
+            trailing: DropdownButton<int>(
+              value: s.chartHistoryHours,
+              underline: const SizedBox.shrink(),
+              items: [
+                for (final (h, label) in const [
+                  (0, 'Off'),
+                  (6, '6 h'),
+                  (24, '24 h'),
+                  (72, '3 days'),
+                ])
+                  DropdownMenuItem(value: h, child: Text(label)),
+              ],
+              onChanged: (v) => s.chartHistoryHours = v!,
+            ),
+          ),
+          ListTile(
             title: const Text('Stream buffer'),
             subtitle: const Text('Messages kept in the live stream'),
             trailing: DropdownButton<int>(

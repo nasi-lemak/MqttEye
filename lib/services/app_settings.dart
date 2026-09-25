@@ -16,6 +16,7 @@ class AppSettings extends ChangeNotifier {
     _streamLimit = _prefs.getInt('streamLimit') ?? 5000;
     _highlightUpdates = _prefs.getBool('highlightUpdates') ?? true;
     _showDates = _prefs.getBool('showDates') ?? true;
+    _chartHistoryHours = _prefs.getInt('chartHistoryHours') ?? 24;
     _confirmDestructive = _prefs.getBool('confirmDestructive') ?? true;
     _defaultFormat =
         PayloadFormat.values[(_prefs.getInt('defaultFormat') ?? 0).clamp(
@@ -43,6 +44,17 @@ class AppSettings extends ChangeNotifier {
   late int _streamLimit;
   late bool _highlightUpdates;
   late bool _showDates;
+  late int _chartHistoryHours;
+
+  /// Hours of history kept (and saved) for dashboard topics; 0 = off.
+  int get chartHistoryHours => _chartHistoryHours;
+  set chartHistoryHours(int v) {
+    _chartHistoryHours = v;
+    _prefs.setInt('chartHistoryHours', v);
+    notifyListeners();
+  }
+
+  Duration get chartHistory => Duration(hours: _chartHistoryHours);
 
   /// Show the date next to numbers that look like Unix timestamps.
   bool get showDates => _showDates;
