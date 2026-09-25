@@ -135,6 +135,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get compareTopics => 'Compare topics';
 
   @override
+  String get quietTopics => 'Quiet topics';
+
+  @override
   String get payloadDecoders => 'Payload decoders';
 
   @override

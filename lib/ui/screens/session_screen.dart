@@ -16,6 +16,7 @@ import '../../l10n/l10n.dart';
 import '../widgets/common.dart';
 import 'profile_editor_screen.dart';
 import 'publish_tab.dart';
+import 'quiet_topics_screen.dart';
 import 'stats_tab.dart';
 import 'stream_tab.dart';
 import 'subscriptions_screen.dart';
@@ -201,6 +202,10 @@ class _SessionScreenState extends State<SessionScreen> {
                   child: Text(context.l10n.clearAllData),
                 ),
                 PopupMenuItem(
+                  value: 'quiet',
+                  child: Text(context.l10n.quietTopics),
+                ),
+                PopupMenuItem(
                   value: 'compare',
                   child: Text(context.l10n.compareTopics),
                 ),
@@ -350,6 +355,13 @@ class _SessionScreenState extends State<SessionScreen> {
           return;
         }
         session.clearData();
+      case 'quiet':
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => QuietTopicsScreen(session: session),
+          ),
+        );
       case 'compare':
         await Navigator.push(
           context,

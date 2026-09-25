@@ -46,6 +46,7 @@
   "exportCsv": "Export messages (CSV)",
   "clearAllData": "Clear all data",
   "compareTopics": "Compare topics",
+  "quietTopics": "Quiet topics",
   "payloadDecoders": "Payload decoders",
   "editConnection": "Edit connection"
 }

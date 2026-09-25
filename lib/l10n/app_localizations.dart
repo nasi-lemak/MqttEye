@@ -304,6 +304,12 @@ abstract class AppLocalizations {
   /// **'Compare topics'**
   String get compareTopics;
 
+  /// No description provided for @quietTopics.
+  ///
+  /// In en, this message translates to:
+  /// **'Quiet topics'**
+  String get quietTopics;
+
   /// No description provided for @payloadDecoders.
   ///
   /// In en, this message translates to:

@@ -24,6 +24,18 @@ class Fmt {
     return '${d.inDays}d ago';
   }
 
+  /// `45s`, `12m`, `3h 05m`, `2d 4h`
+  static String shortDuration(Duration d) {
+    if (d.inSeconds < 60) return '${d.inSeconds < 0 ? 0 : d.inSeconds}s';
+    if (d.inMinutes < 60) return '${d.inMinutes}m';
+    if (d.inHours < 24) {
+      final m = d.inMinutes % 60;
+      return m == 0 ? '${d.inHours}h' : '${d.inHours}h ${_p2(m)}m';
+    }
+    final h = d.inHours % 24;
+    return h == 0 ? '${d.inDays}d' : '${d.inDays}d ${h}h';
+  }
+
   /// `1h 04m 09s`
   static String duration(Duration d) {
     final h = d.inHours;
