@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../core/formatters.dart';
 import '../../core/payload_codec.dart';
 import '../../core/topic_tree.dart';
+import '../../models/dashboard.dart';
 import '../../models/mqtt_message.dart';
 import '../../services/app_settings.dart';
 import '../../services/broker_session.dart';
@@ -17,6 +18,7 @@ import '../widgets/payload_view.dart';
 import '../widgets/value_chart.dart';
 import 'message_sheet.dart';
 import 'alerts_screen.dart';
+import 'compare_screen.dart';
 import 'decoders_screen.dart';
 import 'publish_tab.dart';
 import 'tile_editor.dart';
@@ -146,7 +148,7 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
                     children: [
                       _ValueTab(session: session, node: node),
                       _historyTab(node),
-                      _ChartTab(node: node),
+                      _ChartTab(session: session, node: node),
                       _diffTab(node),
                     ],
                   ),
@@ -491,7 +493,8 @@ class _TimingTable extends StatelessWidget {
 }
 
 class _ChartTab extends StatefulWidget {
-  const _ChartTab({required this.node});
+  const _ChartTab({required this.session, required this.node});
+  final BrokerSession session;
   final TopicNode node;
 
   @override
@@ -594,6 +597,19 @@ class _ChartTabState extends State<_ChartTab> {
         Row(
           children: [
             Text('${points.length} points', style: theme.textTheme.bodySmall),
+            TextButton.icon(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => CompareScreen(
+                    session: widget.session,
+                    initial: [SeriesRef(topic: widget.node.path, field: field)],
+                  ),
+                ),
+              ),
+              icon: const Icon(Icons.stacked_line_chart, size: 18),
+              label: const Text('Compare'),
+            ),
             const Spacer(),
             const Text('Stepped'),
             Switch(

@@ -14,6 +14,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/gauge.dart';
 import '../widgets/value_chart.dart';
+import 'compare_screen.dart';
 import 'tile_editor.dart';
 import 'topic_detail_screen.dart';
 
@@ -178,7 +179,11 @@ class _TileCard extends StatelessWidget {
       ),
       TileType.slider => _SliderBody(session: session, tile: tile, message: m),
       TileType.text => _TextBody(session: session, tile: tile),
-      TileType.chart => _ChartBody(tile: tile, node: node, accent: accent),
+      TileType.chart => _ChartBody(
+        session: session,
+        tile: tile,
+        accent: accent,
+      ),
     };
 
     return SizedBox(
@@ -680,29 +685,51 @@ class _TextBodyState extends State<_TextBody> {
 
 class _ChartBody extends StatelessWidget {
   const _ChartBody({
+    required this.session,
     required this.tile,
-    required this.node,
     required this.accent,
   });
+  final BrokerSession session;
   final DashboardTile tile;
-  final TopicNode? node;
   final Color accent;
 
   @override
   Widget build(BuildContext context) {
-    final points = <ChartPoint>[
-      if (node != null)
-        for (final h in node!.history)
-          if (tile.numeric(h) case final v?) ChartPoint(h.timestamp, v),
-    ];
-    if (points.length < 2) {
+    final series = buildSeries(
+      session,
+      tile.allSeries,
+      firstColor: accent,
+    ).where((s) => s.points.length >= 2).toList();
+    if (series.isEmpty) {
       return Center(
         child: Text(
-          points.isEmpty ? 'Waiting for numeric data' : 'Waiting for more data',
+          'Waiting for numeric data',
           style: Theme.of(context).textTheme.bodySmall,
         ),
       );
     }
-    return ValueChart(points: points, color: accent);
+    return Column(
+      children: [
+        Expanded(child: MultiChart(series: series)),
+        if (series.length > 1)
+          Wrap(
+            spacing: 10,
+            children: [
+              for (final s in series)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CircleAvatar(radius: 4, backgroundColor: s.color),
+                    const SizedBox(width: 4),
+                    Text(
+                      s.label.split('/').last,
+                      style: Theme.of(context).textTheme.labelSmall,
+                    ),
+                  ],
+                ),
+            ],
+          ),
+      ],
+    );
   }
 }

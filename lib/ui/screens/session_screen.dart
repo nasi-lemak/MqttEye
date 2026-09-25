@@ -17,6 +17,7 @@ import 'stream_tab.dart';
 import 'subscriptions_screen.dart';
 import 'topic_tree_tab.dart';
 import 'alerts_screen.dart';
+import 'compare_screen.dart';
 import 'dashboard_tab.dart';
 import 'decoders_screen.dart';
 
@@ -124,6 +125,7 @@ class _SessionScreenState extends State<SessionScreen> {
                   child: Text('Export messages (CSV)'),
                 ),
                 PopupMenuItem(value: 'clear', child: Text('Clear all data')),
+                PopupMenuItem(value: 'compare', child: Text('Compare topics')),
                 PopupMenuItem(
                   value: 'decoders',
                   child: Text('Payload decoders'),
@@ -214,6 +216,11 @@ class _SessionScreenState extends State<SessionScreen> {
           return;
         }
         session.clearData();
+      case 'compare':
+        await Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => CompareScreen(session: session)),
+        );
       case 'decoders':
         await Navigator.push(
           context,

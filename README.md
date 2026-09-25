@@ -52,6 +52,12 @@
 - You can **publish Sparkplug B** (for example an NCMD `Node Control/Rebirth`) by writing it as JSON.
 - A **Protobuf** view decodes any binary payload without a schema, showing field numbers with nested messages, strings and numbers.
 
+### Compare topics
+- Plot **several topics or JSON fields on one chart**, for example the temperature of every room
+- Choose a time window (5 min, 15 min, 1 h or all) and **normalize** series with different units to 0–100 %
+- Each series shows its last, min and max values
+- Open it from a topic's Chart tab ("Compare") or the session menu, and pin a comparison to the dashboard as a multi-series chart tile
+
 ### Custom decoders
 - Turn proprietary payloads into JSON without writing code:
   - **Binary struct**: integer, float, boolean, hex, ASCII and skip fields, with byte order, scale and offset. The bytes can come from the raw payload, hex or Base64 text, or **a Base64/hex field inside JSON**, as in LoRaWAN/TTN uplinks.

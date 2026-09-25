@@ -22,6 +22,39 @@ enum TileType {
       this == toggle || this == button || this == slider || this == text;
 }
 
+/// A (topic, JSON field) pair plotted as one chart series.
+class SeriesRef {
+  SeriesRef({required this.topic, this.field = ''});
+  String topic;
+  String field;
+
+  String get label => field.isEmpty ? topic : '$topic › $field';
+
+  /// Numeric value of this series in [m], if any.
+  double? valueOf(MqttMessageRecord m) => DashboardTile(
+    type: TileType.chart,
+    topic: topic,
+    field: field,
+  ).numeric(m);
+
+  Map<String, dynamic> toJson() => {
+    'topic': topic,
+    if (field.isNotEmpty) 'field': field,
+  };
+
+  factory SeriesRef.fromJson(Map<String, dynamic> j) => SeriesRef(
+    topic: j['topic'] as String? ?? '',
+    field: j['field'] as String? ?? '',
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is SeriesRef && other.topic == topic && other.field == field;
+
+  @override
+  int get hashCode => Object.hash(topic, field);
+}
+
 /// A dashboard tile bound to a topic (and optionally a JSON field).
 class DashboardTile {
   DashboardTile({
@@ -42,7 +75,9 @@ class DashboardTile {
     this.retain = false,
     this.wide = false,
     this.color,
-  }) : id = id ?? _newId();
+    List<SeriesRef>? series,
+  }) : id = id ?? _newId(),
+       series = series ?? [];
 
   factory DashboardTile.value(String topic) => DashboardTile(
     type: TileType.value,
@@ -77,6 +112,15 @@ class DashboardTile {
   /// Spans the full dashboard width.
   bool wide;
   int? color;
+
+  /// Extra series for chart tiles (compared with [topic]/[field]).
+  List<SeriesRef> series;
+
+  /// All series of a chart tile, the main one first.
+  List<SeriesRef> get allSeries => [
+    if (topic.isNotEmpty) SeriesRef(topic: topic, field: field),
+    ...series,
+  ];
 
   static final _rand = Random();
   static String _newId() =>
@@ -150,6 +194,7 @@ class DashboardTile {
     'retain': retain,
     'wide': wide,
     if (color != null) 'color': color,
+    if (series.isNotEmpty) 'series': series.map((s) => s.toJson()).toList(),
   };
 
   factory DashboardTile.fromJson(Map<String, dynamic> j) => DashboardTile(
@@ -173,5 +218,8 @@ class DashboardTile {
     retain: j['retain'] as bool? ?? false,
     wide: j['wide'] as bool? ?? false,
     color: (j['color'] as num?)?.toInt(),
+    series: (j['series'] as List?)
+        ?.map((e) => SeriesRef.fromJson(e as Map<String, dynamic>))
+        .toList(),
   );
 }

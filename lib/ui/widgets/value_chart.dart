@@ -11,7 +11,31 @@ class ChartPoint {
   final double value;
 }
 
-/// Interactive time series chart for numeric topic values.
+/// One line in a [MultiChart].
+class ChartSeries {
+  const ChartSeries({
+    required this.label,
+    required this.color,
+    required this.points,
+  });
+  final String label;
+  final Color color;
+  final List<ChartPoint> points;
+}
+
+/// Distinct colours for chart series.
+const seriesPalette = <Color>[
+  Color(0xFF3F7CF4),
+  Color(0xFFF5A623),
+  Color(0xFF2BB673),
+  Color(0xFFE5484D),
+  Color(0xFF7B61FF),
+  Color(0xFF00B8D9),
+  Color(0xFFFF6F91),
+  Color(0xFF8D6E63),
+];
+
+/// Interactive time series chart for a single numeric value.
 class ValueChart extends StatelessWidget {
   const ValueChart({
     super.key,
@@ -25,24 +49,96 @@ class ValueChart extends StatelessWidget {
   final bool stepped;
 
   @override
+  Widget build(BuildContext context) => MultiChart(
+    series: [
+      ChartSeries(
+        label: '',
+        color: color ?? Theme.of(context).colorScheme.primary,
+        points: points,
+      ),
+    ],
+    stepped: stepped,
+  );
+}
+
+/// Time series chart with one or more lines sharing a time axis.
+///
+/// With [normalize], each series is scaled to 0–100 % of its own range so
+/// values with different units can be compared; tooltips still show the
+/// real values.
+class MultiChart extends StatelessWidget {
+  const MultiChart({
+    super.key,
+    required this.series,
+    this.stepped = false,
+    this.normalize = false,
+  });
+
+  final List<ChartSeries> series;
+  final bool stepped;
+  final bool normalize;
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final c = color ?? theme.colorScheme.primary;
-    if (points.isEmpty) return const SizedBox.shrink();
+    final active = series.where((s) => s.points.isNotEmpty).toList();
+    if (active.isEmpty) return const SizedBox.shrink();
 
-    final t0 = points.first.time.millisecondsSinceEpoch.toDouble();
-    final spots = [
-      for (final p in points)
-        FlSpot((p.time.millisecondsSinceEpoch - t0) / 1000.0, p.value),
+    final t0 = active
+        .map((s) => s.points.first.time.millisecondsSinceEpoch)
+        .reduce(min)
+        .toDouble();
+    double x(ChartPoint p) => (p.time.millisecondsSinceEpoch - t0) / 1000.0;
+
+    final ranges = [
+      for (final s in active)
+        (
+          s.points.map((p) => p.value).reduce(min),
+          s.points.map((p) => p.value).reduce(max),
+        ),
     ];
-    var minY = points.map((p) => p.value).reduce(min);
-    var maxY = points.map((p) => p.value).reduce(max);
+    double y(int i, double v) {
+      if (!normalize) return v;
+      final (lo, hi) = ranges[i];
+      return hi == lo ? 50 : (v - lo) / (hi - lo) * 100;
+    }
+
+    final bars = <LineChartBarData>[];
+    for (var i = 0; i < active.length; i++) {
+      final s = active[i];
+      final many = s.points.length >= 200;
+      bars.add(
+        LineChartBarData(
+          spots: [for (final p in s.points) FlSpot(x(p), y(i, p.value))],
+          isCurved: !stepped && !many,
+          preventCurveOverShooting: true,
+          isStepLineChart: stepped,
+          color: s.color,
+          barWidth: 2,
+          dotData: FlDotData(show: s.points.length <= 40 && active.length == 1),
+          belowBarData: BarAreaData(
+            show: active.length == 1,
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                s.color.withValues(alpha: 0.3),
+                s.color.withValues(alpha: 0),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    var minY = normalize ? 0.0 : ranges.map((r) => r.$1).reduce(min);
+    var maxY = normalize ? 100.0 : ranges.map((r) => r.$2).reduce(max);
     if (minY == maxY) {
       minY -= 1;
       maxY += 1;
     }
     final pad = (maxY - minY) * 0.08;
-    final maxX = max(spots.last.x, 1.0);
+    final maxX = max(active.map((s) => x(s.points.last)).reduce(max), 1.0);
     final labelStyle = theme.textTheme.labelSmall?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
       fontSize: 10,
@@ -76,7 +172,10 @@ class ValueChart extends StatelessWidget {
                 }
                 return SideTitleWidget(
                   meta: meta,
-                  child: Text(Fmt.number(v), style: labelStyle),
+                  child: Text(
+                    normalize ? '${v.round()}%' : Fmt.number(v),
+                    style: labelStyle,
+                  ),
                 );
               },
             ),
@@ -106,49 +205,30 @@ class ValueChart extends StatelessWidget {
             fitInsideVertically: true,
             getTooltipItems: (spots) => [
               for (final s in spots)
-                LineTooltipItem(
-                  '${Fmt.number(s.y)}\n',
-                  TextStyle(
-                    color: theme.colorScheme.onInverseSurface,
-                    fontWeight: FontWeight.w700,
-                  ),
-                  children: [
-                    TextSpan(
-                      text: Fmt.time(
-                        DateTime.fromMillisecondsSinceEpoch(
-                          (t0 + s.x * 1000).round(),
+                () {
+                  final ser = active[s.barIndex];
+                  final real = ser.points[s.spotIndex].value;
+                  final time = Fmt.time(ser.points[s.spotIndex].time);
+                  return LineTooltipItem(
+                    '${ser.label.isEmpty ? '' : '${ser.label}: '}${Fmt.number(real)}\n',
+                    TextStyle(color: ser.color, fontWeight: FontWeight.w700),
+                    children: [
+                      if (s == spots.last)
+                        TextSpan(
+                          text: time,
+                          style: TextStyle(
+                            color: theme.colorScheme.onInverseSurface,
+                            fontWeight: FontWeight.w400,
+                            fontSize: 11,
+                          ),
                         ),
-                      ),
-                      style: TextStyle(
-                        color: theme.colorScheme.onInverseSurface,
-                        fontWeight: FontWeight.w400,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
-                ),
+                    ],
+                  );
+                }(),
             ],
           ),
         ),
-        lineBarsData: [
-          LineChartBarData(
-            spots: spots,
-            isCurved: !stepped && spots.length < 200,
-            preventCurveOverShooting: true,
-            isStepLineChart: stepped,
-            color: c,
-            barWidth: 2,
-            dotData: FlDotData(show: spots.length <= 40),
-            belowBarData: BarAreaData(
-              show: true,
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [c.withValues(alpha: 0.3), c.withValues(alpha: 0)],
-              ),
-            ),
-          ),
-        ],
+        lineBarsData: bars,
       ),
       duration: Duration.zero,
     );
