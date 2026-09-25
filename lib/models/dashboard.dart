@@ -68,6 +68,8 @@ class DashboardTile {
     this.payload = '',
     this.onPayload = 'ON',
     this.offPayload = 'OFF',
+    this.stateOn = '',
+    this.stateOff = '',
     this.min = 0,
     this.max = 100,
     this.step = 1,
@@ -104,6 +106,11 @@ class DashboardTile {
   String payload;
   String onPayload;
   String offPayload;
+
+  /// Reported state meaning on/off when it differs from the command
+  /// payloads (e.g. command `{"state":"ON"}`, state `ON`). Empty: same.
+  String stateOn;
+  String stateOff;
   double min;
   double max;
   double step;
@@ -167,8 +174,10 @@ class DashboardTile {
     final v = extract(m);
     if (v == null) return null;
     final s = (v is String ? v : '$v').trim().toLowerCase();
-    if (s == onPayload.trim().toLowerCase()) return true;
-    if (s == offPayload.trim().toLowerCase()) return false;
+    final on = (stateOn.isEmpty ? onPayload : stateOn).trim().toLowerCase();
+    final off = (stateOff.isEmpty ? offPayload : stateOff).trim().toLowerCase();
+    if (s == on) return true;
+    if (s == off) return false;
     final n = asNumber(v);
     return n == null ? null : n != 0;
   }
@@ -191,6 +200,8 @@ class DashboardTile {
     if (payload.isNotEmpty) 'payload': payload,
     'onPayload': onPayload,
     'offPayload': offPayload,
+    if (stateOn.isNotEmpty) 'stateOn': stateOn,
+    if (stateOff.isNotEmpty) 'stateOff': stateOff,
     'min': min,
     'max': max,
     'step': step,
@@ -216,6 +227,8 @@ class DashboardTile {
     payload: j['payload'] as String? ?? '',
     onPayload: j['onPayload'] as String? ?? 'ON',
     offPayload: j['offPayload'] as String? ?? 'OFF',
+    stateOn: j['stateOn'] as String? ?? '',
+    stateOff: j['stateOff'] as String? ?? '',
     min: (j['min'] as num?)?.toDouble() ?? 0,
     max: (j['max'] as num?)?.toDouble() ?? 100,
     step: (j['step'] as num?)?.toDouble() ?? 1,

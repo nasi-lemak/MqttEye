@@ -25,6 +25,7 @@ import 'alerts_screen.dart';
 import 'compare_screen.dart';
 import 'dashboard_tab.dart';
 import 'decoders_screen.dart';
+import 'devices_screen.dart';
 import 'diagnostics_screen.dart';
 
 /// The main workspace for one broker connection.
@@ -207,6 +208,10 @@ class _SessionScreenState extends State<SessionScreen> {
                   child: Text(context.l10n.clearAllData),
                 ),
                 PopupMenuItem(
+                  value: 'devices',
+                  child: Text(context.l10n.setUpDevices),
+                ),
+                PopupMenuItem(
                   value: 'quiet',
                   child: Text(context.l10n.quietTopics),
                 ),
@@ -360,6 +365,11 @@ class _SessionScreenState extends State<SessionScreen> {
           return;
         }
         session.clearData();
+      case 'devices':
+        await Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => DevicesScreen(session: session)),
+        );
       case 'quiet':
         await Navigator.push(
           context,

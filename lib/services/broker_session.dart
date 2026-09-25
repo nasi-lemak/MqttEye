@@ -874,6 +874,27 @@ class BrokerSession extends ChangeNotifier {
   }
 
   /// Inserts or replaces (by id) a dashboard tile.
+  /// Adds several tiles and friendly names at once (device auto-setup).
+  /// Existing names are kept.
+  void addTilesAndNames(List<DashboardTile> tiles, Map<String, String> names) {
+    _profile.dashboard.addAll(tiles);
+    names.forEach((topic, name) {
+      _profile.topicNames.putIfAbsent(topic, () => name);
+    });
+    onProfileChanged?.call(_profile);
+    tree.invalidate();
+    notifyListeners();
+  }
+
+  /// True when an equivalent tile is already on the dashboard.
+  bool hasSimilarTile(DashboardTile t) => _profile.dashboard.any(
+    (d) =>
+        d.type == t.type &&
+        d.topic == t.topic &&
+        d.field == t.field &&
+        d.effectiveCommandTopic == t.effectiveCommandTopic,
+  );
+
   void saveTile(DashboardTile tile) {
     final i = _profile.dashboard.indexWhere((t) => t.id == tile.id);
     if (i >= 0) {

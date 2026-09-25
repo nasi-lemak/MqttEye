@@ -239,6 +239,32 @@ class _TileEditorState extends State<_TileEditor> {
                   ),
                 ],
               ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      initialValue: t.stateOn,
+                      decoration: const InputDecoration(
+                        labelText: 'State when on',
+                        hintText: 'Same as on payload',
+                      ),
+                      onSaved: (v) => t.stateOn = v!.trim(),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: TextFormField(
+                      initialValue: t.stateOff,
+                      decoration: const InputDecoration(
+                        labelText: 'State when off',
+                        hintText: 'Same as off payload',
+                      ),
+                      onSaved: (v) => t.stateOff = v!.trim(),
+                    ),
+                  ),
+                ],
+              ),
             ],
             if (t.type.isControl) ...[
               const SectionHeader(

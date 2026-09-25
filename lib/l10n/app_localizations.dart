@@ -310,6 +310,12 @@ abstract class AppLocalizations {
   /// **'Quiet topics'**
   String get quietTopics;
 
+  /// No description provided for @setUpDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up devices'**
+  String get setUpDevices;
+
   /// No description provided for @payloadDecoders.
   ///
   /// In en, this message translates to:
