@@ -310,6 +310,12 @@ abstract class AppLocalizations {
   /// **'Quiet topics'**
   String get quietTopics;
 
+  /// No description provided for @mapView.
+  ///
+  /// In en, this message translates to:
+  /// **'Map'**
+  String get mapView;
+
   /// No description provided for @snapshots.
   ///
   /// In en, this message translates to:

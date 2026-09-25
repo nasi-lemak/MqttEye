@@ -66,6 +66,7 @@
 - `$SYS` topics can be shown or hidden
 - **Table view** (session menu, or long-press a branch → "Show as table"): every topic matching a wildcard such as `sensors/+/temperature` or `zigbee2mqtt/+` in one sortable table, with a column per JSON field (tap the suggested fields to add them). Compare 50 sensors at a glance, or sort by battery to find the one that's about to die.
 - **Snapshots** (session menu): save the value of every topic (or a filter, optionally retained only), then later see what **changed, appeared or disappeared** since, with a line diff for each change. Useful before and after a firmware update or config change.
+- **Map** (session menu): every topic whose payload has coordinates (`lat`/`lon`, `lng`, `latitude`/`longitude` at any depth, or GeoJSON points) as a pin on an OpenStreetMap map, e.g. OwnTracks phones, GPS trackers or a vehicle fleet. Tap a pin to see its recent track and open the topic. Needs internet for the map tiles.
 - **Quiet topics** (session menu): every topic sorted by how long it has been silent. "Overdue" learns each topic's usual rhythm and flags the ones that are more than 3× late (e.g. a sensor that reports every 10 s but has been quiet for 5 minutes), plus values only known from the last session. It's the quickest way to find a device that went offline.
 
 ### Industrial payloads
