@@ -12,6 +12,7 @@ import '../core/topic_matcher.dart';
 import '../core/topic_tree.dart';
 import '../models/connection_profile.dart';
 import '../models/alert_rule.dart';
+import '../models/custom_decoder.dart';
 import '../models/dashboard.dart';
 import '../models/mqtt_message.dart';
 import 'mqtt_transport.dart';
@@ -286,12 +287,79 @@ class BrokerSession extends ChangeNotifier {
   @visibleForTesting
   void ingest(MqttMessageRecord rec) {
     _decodeSparkplug(rec);
+    _applyDecoders(rec);
     _checkAlerts(rec);
     stats.recordIncoming(rec.size, rec.timestamp);
     tree.add(rec);
     _stream.addLast(rec);
     _trimStream();
     _markDirty();
+  }
+
+  // Custom decoders -----------------------------------------------------------
+
+  static const decoderPrefix = 'Decoder: ';
+
+  List<CustomDecoder> get decoders => _profile.decoders;
+
+  void _applyDecoders(MqttMessageRecord rec) {
+    final list = _profile.decoders;
+    final current = rec.decoded.decoder;
+    if (current != null && current.startsWith(decoderPrefix)) {
+      rec.clearDecoded();
+    } else if (current != null) {
+      return; // Sparkplug etc. take precedence.
+    }
+    if (list.isEmpty) return;
+    for (final d in list) {
+      if (!d.matches(rec.topic)) continue;
+      final out = d.decode(rec);
+      if (out == null) continue;
+      final original = rec.decoded;
+      // Keep the surrounding JSON (e.g. LoRaWAN metadata) when the bytes
+      // came from a field inside it.
+      final json =
+          d.kind == DecoderKind.binary &&
+              d.source.fromJson &&
+              original.json is Map
+          ? {...(original.json as Map).cast<String, Object?>(), 'decoded': out}
+          : out;
+      rec.decoded = DecodedPayload.structured(
+        '$decoderPrefix${d.displayName}',
+        json,
+      );
+      return;
+    }
+  }
+
+  /// Re-applies decoders to everything in memory (after editing them).
+  void redecodeAll() {
+    for (final n in tree.allTopics) {
+      for (final m in n.history) {
+        _applyDecoders(m);
+      }
+    }
+    for (final m in _stream) {
+      _applyDecoders(m);
+    }
+    notifyListeners();
+  }
+
+  void saveDecoder(CustomDecoder d) {
+    final i = _profile.decoders.indexWhere((x) => x.id == d.id);
+    if (i >= 0) {
+      _profile.decoders[i] = d;
+    } else {
+      _profile.decoders.add(d);
+    }
+    onProfileChanged?.call(_profile);
+    redecodeAll();
+  }
+
+  void removeDecoder(String id) {
+    _profile.decoders.removeWhere((d) => d.id == id);
+    onProfileChanged?.call(_profile);
+    redecodeAll();
   }
 
   // Alerts --------------------------------------------------------------------

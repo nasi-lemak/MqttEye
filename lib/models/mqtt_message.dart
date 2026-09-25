@@ -56,6 +56,9 @@ class MqttMessageRecord {
   /// needs session context (metric aliases).
   set decoded(DecodedPayload value) => _decoded = value;
 
+  /// Forgets any override so the payload is detected again.
+  void clearDecoded() => _decoded = null;
+
   bool get hasProperties =>
       userProperties.isNotEmpty ||
       contentType != null ||

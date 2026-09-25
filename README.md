@@ -52,6 +52,13 @@
 - You can **publish Sparkplug B** (for example an NCMD `Node Control/Rebirth`) by writing it as JSON.
 - A **Protobuf** view decodes any binary payload without a schema, showing field numbers with nested messages, strings and numbers.
 
+### Custom decoders
+- Turn proprietary payloads into JSON without writing code:
+  - **Binary struct**: integer, float, boolean, hex, ASCII and skip fields, with byte order, scale and offset. The bytes can come from the raw payload, hex or Base64 text, or **a Base64/hex field inside JSON**, as in LoRaWAN/TTN uplinks.
+  - **Delimited text** (CSV-like), **regex with named groups** or **key=value** pairs
+- Decoded values flow into every view: tree, charts, diffs, the dashboard and alerts
+- The editor shows a live preview against the latest matching message, and edits re-decode data already on screen
+
 ### Topic details
 - **Value:** JSON with syntax highlighting, plus Text, **Hex dump**, Base64 and Protobuf views. Also shows metadata (QoS, retain, size, type) and **MQTT 5 properties**: user properties, content type, response topic, correlation data and expiry.
 - **History:** every recent message with size, time since the previous message and a changed/unchanged marker. Long-press any two messages to compare them.

@@ -2,6 +2,7 @@ import 'dart:math';
 
 import '../core/azure_sas.dart';
 import 'alert_rule.dart';
+import 'custom_decoder.dart';
 import 'dashboard.dart';
 
 /// Transport used to reach the broker.
@@ -212,6 +213,7 @@ class ConnectionProfile {
     List<SubscriptionSpec>? subscriptions,
     List<DashboardTile>? dashboard,
     List<AlertRule>? alerts,
+    List<CustomDecoder>? decoders,
 
     /// Legacy "watch list" (pre-dashboard); converted into value tiles.
     List<String>? pinnedTopics,
@@ -223,6 +225,7 @@ class ConnectionProfile {
        will = will ?? LastWill(),
        subscriptions = subscriptions ?? [SubscriptionSpec(filter: '#')],
        alerts = alerts ?? [],
+       decoders = decoders ?? [],
        dashboard =
            dashboard ??
            [
@@ -271,6 +274,9 @@ class ConnectionProfile {
 
   /// "Notify me when..." rules.
   List<AlertRule> alerts;
+
+  /// User-defined payload decoders.
+  List<CustomDecoder> decoders;
 
   /// Dashboard tiles (values, gauges, switches, buttons, sliders...).
   List<DashboardTile> dashboard;
@@ -381,6 +387,7 @@ class ConnectionProfile {
     'subscriptions': subscriptions.map((s) => s.toJson()).toList(),
     'dashboard': dashboard.map((t) => t.toJson()).toList(),
     'alerts': alerts.map((a) => a.toJson()).toList(),
+    'decoders': decoders.map((d) => d.toJson()).toList(),
     'templates': templates.map((t) => t.toJson()).toList(),
     'color': color,
     'lastConnected': lastConnected?.toIso8601String(),
@@ -436,6 +443,9 @@ class ConnectionProfile {
       will: LastWill.fromJson(j['will'] as Map<String, dynamic>?),
       subscriptions: (j['subscriptions'] as List?)
           ?.map((e) => SubscriptionSpec.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      decoders: (j['decoders'] as List?)
+          ?.map((e) => CustomDecoder.fromJson(e as Map<String, dynamic>))
           .toList(),
       alerts: (j['alerts'] as List?)
           ?.map((e) => AlertRule.fromJson(e as Map<String, dynamic>))

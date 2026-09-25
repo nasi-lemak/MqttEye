@@ -17,6 +17,7 @@ import '../widgets/payload_view.dart';
 import '../widgets/value_chart.dart';
 import 'message_sheet.dart';
 import 'alerts_screen.dart';
+import 'decoders_screen.dart';
 import 'publish_tab.dart';
 import 'tile_editor.dart';
 
@@ -107,6 +108,10 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
                       value: 'tile',
                       child: Text('Add dashboard tile…'),
                     ),
+                    const PopupMenuItem(
+                      value: 'decoder',
+                      child: Text('Create decoder…'),
+                    ),
                     if (node != null && node.hasValue)
                       const PopupMenuItem(
                         value: 'export',
@@ -157,6 +162,14 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
         await showAlertRuleEditor(context, session, topic: widget.topic);
       case 'tile':
         await showTileEditor(context, session, topic: widget.topic);
+      case 'decoder':
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) =>
+                DecoderEditorScreen(session: session, topic: widget.topic),
+          ),
+        );
       case 'copy':
         await copyToClipboard(context, widget.topic, what: 'Topic copied');
       case 'export':

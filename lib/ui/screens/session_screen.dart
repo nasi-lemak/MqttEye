@@ -18,6 +18,7 @@ import 'subscriptions_screen.dart';
 import 'topic_tree_tab.dart';
 import 'alerts_screen.dart';
 import 'dashboard_tab.dart';
+import 'decoders_screen.dart';
 
 /// The main workspace for one broker connection.
 class SessionScreen extends StatefulWidget {
@@ -123,6 +124,10 @@ class _SessionScreenState extends State<SessionScreen> {
                   child: Text('Export messages (CSV)'),
                 ),
                 PopupMenuItem(value: 'clear', child: Text('Clear all data')),
+                PopupMenuItem(
+                  value: 'decoders',
+                  child: Text('Payload decoders'),
+                ),
                 PopupMenuItem(value: 'edit', child: Text('Edit connection')),
               ],
             ),
@@ -209,6 +214,11 @@ class _SessionScreenState extends State<SessionScreen> {
           return;
         }
         session.clearData();
+      case 'decoders':
+        await Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => DecodersScreen(session: session)),
+        );
       case 'edit':
         await Navigator.push(
           context,
