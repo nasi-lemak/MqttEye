@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../core/formatters.dart';
 import '../../core/payload_codec.dart';
 import '../../core/topic_table.dart';
+import '../../core/tree_export.dart';
 import '../../core/topic_tree.dart';
 import '../../services/app_settings.dart';
 import '../../services/broker_session.dart';
@@ -312,6 +313,12 @@ class _TopicTreeTabState extends State<TopicTreeTab>
             ),
             if (n.hasChildren)
               ListTile(
+                leading: const Icon(Icons.data_object),
+                title: const Text('Copy branch as JSON'),
+                onTap: () => Navigator.pop(ctx, 'copyJson'),
+              ),
+            if (n.hasChildren)
+              ListTile(
                 leading: const Icon(Icons.table_chart_outlined),
                 title: const Text('Show as table'),
                 onTap: () => Navigator.pop(ctx, 'table'),
@@ -346,6 +353,12 @@ class _TopicTreeTabState extends State<TopicTreeTab>
     );
     if (!mounted || action == null) return;
     switch (action) {
+      case 'copyJson':
+        await copyToClipboard(
+          context,
+          TreeExport.toText(n),
+          what: 'Copied ${n.subtreeTopicCount} topics as JSON',
+        );
       case 'table':
         await Navigator.push(
           context,
