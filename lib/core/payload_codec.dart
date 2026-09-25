@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'binary_formats.dart';
 import 'image_sniffer.dart';
 import 'protobuf.dart';
 import 'sparkplug.dart';
@@ -15,7 +16,9 @@ enum PayloadFormat {
   json('JSON'),
   hex('Hex'),
   base64('Base64'),
-  protobuf('Protobuf');
+  protobuf('Protobuf'),
+  cbor('CBOR'),
+  msgpack('MessagePack');
 
   const PayloadFormat(this.label);
   final String label;
@@ -44,6 +47,15 @@ class DecodedPayload {
     Map<String, Object?> json,
   ) => DecodedPayload._(PayloadKind.json, jsonEncode(json), json, decoder);
 
+  /// A compressed payload shown as its decompressed content.
+  factory DecodedPayload.unpacked(String decoder, DecodedPayload inner) =>
+      DecodedPayload._(
+        inner.kind,
+        inner.text,
+        inner.json,
+        inner.decoder == null ? decoder : '$decoder · ${inner.decoder}',
+      );
+
   final PayloadKind kind;
 
   /// Name of the structured decoder that produced this, or null for payloads
@@ -69,18 +81,16 @@ class PayloadCodec {
 
   static const _jsonStartChars = '{["-0123456789tfn';
 
-  static DecodedPayload decode(Uint8List bytes) {
+  static DecodedPayload decode(Uint8List bytes, {bool unpack = true}) {
     if (bytes.isEmpty) return DecodedPayload._(PayloadKind.empty, '', null);
 
     String text;
     try {
       text = utf8.decode(bytes);
     } on FormatException {
-      return DecodedPayload._(PayloadKind.binary, null, null);
+      return _binary(bytes, unpack);
     }
-    if (_looksBinary(text)) {
-      return DecodedPayload._(PayloadKind.binary, null, null);
-    }
+    if (_looksBinary(text)) return _binary(bytes, unpack);
 
     final trimmed = text.trimLeft();
     if (trimmed.isNotEmpty && _jsonStartChars.contains(trimmed[0])) {
@@ -92,6 +102,36 @@ class PayloadCodec {
       }
     }
     return DecodedPayload._(PayloadKind.text, text, null);
+  }
+
+  /// Binary payloads: try gzip/zlib, then MessagePack and CBOR maps.
+  static DecodedPayload _binary(Uint8List bytes, bool unpack) {
+    if (unpack) {
+      final kind = Compression.kind(bytes);
+      if (kind != null) {
+        final inner = Compression.tryDecompress(bytes);
+        if (inner != null) {
+          final d = decode(inner, unpack: false);
+          if (!d.isBinary) return DecodedPayload.unpacked(kind, d);
+        }
+      }
+    }
+    final first = bytes[0];
+    // MessagePack maps: fixmap, map16, map32.
+    if ((first >= 0x80 && first <= 0x8f) || first == 0xde || first == 0xdf) {
+      if (MsgPack.tryDecode(bytes) case final Map<String, Object?> m) {
+        return DecodedPayload.structured('MessagePack', m);
+      }
+    }
+    // CBOR maps (definite, indefinite) or the self-describe tag.
+    if ((first >= 0xa0 && first <= 0xbb) ||
+        first == 0xbf ||
+        (first == 0xd9 && bytes.length > 2 && bytes[1] == 0xd9)) {
+      if (Cbor.tryDecode(bytes) case final Map<String, Object?> m) {
+        return DecodedPayload.structured('CBOR', m);
+      }
+    }
+    return DecodedPayload._(PayloadKind.binary, null, null);
   }
 
   static bool _looksBinary(String s) {
@@ -166,6 +206,12 @@ class PayloadCodec {
       case PayloadFormat.protobuf:
         final p = RawProtobuf.tryDecode(bytes);
         return p == null ? '(not a valid protobuf message)' : prettyJson(p);
+      case PayloadFormat.cbor:
+        final c = Cbor.tryDecode(bytes);
+        return c == null ? '(not valid CBOR)' : prettyJson(c);
+      case PayloadFormat.msgpack:
+        final m = MsgPack.tryDecode(bytes);
+        return m == null ? '(not valid MessagePack)' : prettyJson(m);
     }
   }
 

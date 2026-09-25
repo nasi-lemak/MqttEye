@@ -148,7 +148,10 @@ class _PayloadViewState extends State<PayloadView> {
     final highlightJson =
         (d.isJson &&
             (format == PayloadFormat.auto || format == PayloadFormat.json)) ||
-        (format == PayloadFormat.protobuf && text.startsWith('{'));
+        ((format == PayloadFormat.protobuf ||
+                format == PayloadFormat.cbor ||
+                format == PayloadFormat.msgpack) &&
+            (text.startsWith('{') || text.startsWith('[')));
     final image = format == PayloadFormat.auto
         ? ImageSniffer.detect(msg.payload)
         : null;
