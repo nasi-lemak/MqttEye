@@ -315,6 +315,16 @@ class _TileEditorState extends State<_TileEditor> {
                   ),
                 ],
               ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Ask before sending'),
+                subtitle: const Text(
+                  'For things like doors, locks or pumps, where a mistaken tap '
+                  'matters',
+                ),
+                value: t.confirm,
+                onChanged: (v) => setState(() => t.confirm = v),
+              ),
             ],
             const SectionHeader(
               'Look',

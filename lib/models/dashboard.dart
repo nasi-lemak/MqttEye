@@ -74,6 +74,7 @@ class DashboardTile {
     this.qos = 0,
     this.retain = false,
     this.wide = false,
+    this.confirm = false,
     this.color,
     List<SeriesRef>? series,
   }) : id = id ?? _newId(),
@@ -111,6 +112,9 @@ class DashboardTile {
 
   /// Spans the full dashboard width.
   bool wide;
+
+  /// Control tiles ask "Are you sure?" before publishing.
+  bool confirm;
   int? color;
 
   /// Extra series for chart tiles (compared with [topic]/[field]).
@@ -193,6 +197,7 @@ class DashboardTile {
     'qos': qos,
     'retain': retain,
     'wide': wide,
+    if (confirm) 'confirm': true,
     if (color != null) 'color': color,
     if (series.isNotEmpty) 'series': series.map((s) => s.toJson()).toList(),
   };
@@ -217,6 +222,7 @@ class DashboardTile {
     qos: (j['qos'] as num?)?.toInt() ?? 0,
     retain: j['retain'] as bool? ?? false,
     wide: j['wide'] as bool? ?? false,
+    confirm: j['confirm'] as bool? ?? false,
     color: (j['color'] as num?)?.toInt(),
     series: (j['series'] as List?)
         ?.map((e) => SeriesRef.fromJson(e as Map<String, dynamic>))

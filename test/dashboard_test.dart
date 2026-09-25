@@ -182,4 +182,56 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
     s.dispose();
   });
+
+  testWidgets('tiles with confirmation ask before sending', (tester) async {
+    final s = BrokerSession(
+      profile: ConnectionProfile(
+        host: 'h',
+        dashboard: [
+          DashboardTile(
+            type: TileType.button,
+            title: 'Garage door',
+            commandTopic: 'garage/set',
+            payload: 'OPEN',
+            confirm: true,
+          ),
+        ],
+      ),
+      transportFactory: FakeTransport.factory,
+    );
+    await tester.runAsync(s.connect);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: DashboardTab(session: s)),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 200));
+    final t = FakeTransport.created.single;
+
+    await tester.tap(find.text('OPEN'));
+    await tester.pumpAndSettle();
+    expect(find.text('Garage door?'), findsOneWidget);
+    expect(find.textContaining('"OPEN" to garage/set'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(t.publishedRequests, isEmpty);
+
+    await tester.tap(find.text('OPEN'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Send'));
+    await tester.pumpAndSettle();
+    expect(t.publishedRequests.single.topic, 'garage/set');
+    await tester.pump(const Duration(seconds: 5));
+    s.dispose();
+  });
+
+  test('confirm flag survives JSON', () {
+    final tile = DashboardTile(type: TileType.button, confirm: true);
+    expect(DashboardTile.fromJson(tile.toJson()).confirm, isTrue);
+    expect(
+      DashboardTile.fromJson(DashboardTile(type: TileType.button).toJson())
+          .confirm,
+      isFalse,
+    );
+  });
 }

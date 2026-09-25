@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/formatters.dart';
 import '../../core/payload_codec.dart';
@@ -420,19 +421,33 @@ class _GaugeBody extends StatelessWidget {
   }
 }
 
-/// Shows a snackbar for publish errors from control tiles.
-bool _send(
+/// Publishes [value] for a control tile: asks first when the tile wants
+/// confirmation, gives haptic feedback, and shows errors in a snackbar.
+Future<bool> _send(
   BuildContext context,
   BrokerSession session,
   DashboardTile tile,
   String value,
-) {
+) async {
   if (!session.isConnected) {
     showSnack(context, 'Not connected', error: true);
     return false;
   }
+  if (tile.confirm) {
+    final shown = value.length > 60 ? '${value.substring(0, 60)}…' : value;
+    final ok = await confirm(
+      context,
+      title: '${tile.displayTitle}?',
+      message:
+          'Send ${shown.isEmpty ? 'an empty message' : '"$shown"'} to '
+          '${tile.effectiveCommandTopic}?',
+      confirmLabel: 'Send',
+    );
+    if (!ok || !context.mounted) return false;
+  }
   try {
     session.publishFromTile(tile, value);
+    HapticFeedback.lightImpact();
     return true;
   } catch (e) {
     showSnack(context, 'Publish failed: $e', error: true);
@@ -476,9 +491,15 @@ class _ToggleBodyState extends State<_ToggleBody> {
     super.dispose();
   }
 
-  void _set(bool on) {
+  Future<void> _set(bool on) async {
     final t = widget.tile;
-    if (!_send(context, widget.session, t, on ? t.onPayload : t.offPayload)) {
+    if (!await _send(
+          context,
+          widget.session,
+          t,
+          on ? t.onPayload : t.offPayload,
+        ) ||
+        !mounted) {
       return;
     }
     setState(() {
@@ -556,8 +577,9 @@ class _ButtonBody extends StatelessWidget {
             textStyle: const TextStyle(fontWeight: FontWeight.w700),
           ),
           onPressed: session.isConnected
-              ? () {
-                  if (_send(context, session, tile, tile.payload)) {
+              ? () async {
+                  if (await _send(context, session, tile, tile.payload) &&
+                      context.mounted) {
                     showSnack(context, 'Sent to ${tile.effectiveCommandTopic}');
                   }
                 }
@@ -619,9 +641,9 @@ class _SliderBodyState extends State<_SliderBody> {
             onChanged: widget.session.isConnected
                 ? (x) => setState(() => _drag = x)
                 : null,
-            onChangeEnd: (x) {
-              _send(context, widget.session, t, t.render(Fmt.number(x)));
-              setState(() => _drag = null);
+            onChangeEnd: (x) async {
+              await _send(context, widget.session, t, t.render(Fmt.number(x)));
+              if (mounted) setState(() => _drag = null);
             },
           ),
         ),
@@ -649,14 +671,15 @@ class _TextBodyState extends State<_TextBody> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     if (_c.text.isEmpty) return;
-    if (_send(
-      context,
-      widget.session,
-      widget.tile,
-      widget.tile.render(_c.text),
-    )) {
+    if (await _send(
+          context,
+          widget.session,
+          widget.tile,
+          widget.tile.render(_c.text),
+        ) &&
+        mounted) {
       showSnack(context, 'Sent');
       _c.clear();
     }

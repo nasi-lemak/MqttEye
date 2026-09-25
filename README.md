@@ -120,6 +120,7 @@
   - **Slider**: publishes a number
   - **Text input**: type and send
 - Tiles can read a **JSON field** (for example `state` or `sensor.temperature`) and publish to a separate command topic, using a template such as `{"brightness": {{value}}}`
+- Control tiles give a small vibration when they send, and can **ask before sending** (for doors, locks or pumps, where a mistaken tap matters)
 - Tiles warn when their topic isn't covered by a subscription. Topics pinned from the tree become value tiles.
 
 ### Alerts
