@@ -16,7 +16,9 @@ import '../widgets/diff_view.dart';
 import '../widgets/payload_view.dart';
 import '../widgets/value_chart.dart';
 import 'message_sheet.dart';
+import 'alerts_screen.dart';
 import 'publish_tab.dart';
+import 'tile_editor.dart';
 
 /// Everything about one topic: latest value, history, chart and diff.
 class TopicDetailScreen extends StatefulWidget {
@@ -97,6 +99,14 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
                       value: 'copy',
                       child: Text('Copy topic'),
                     ),
+                    const PopupMenuItem(
+                      value: 'alert',
+                      child: Text('Create alert…'),
+                    ),
+                    const PopupMenuItem(
+                      value: 'tile',
+                      child: Text('Add dashboard tile…'),
+                    ),
                     if (node != null && node.hasValue)
                       const PopupMenuItem(
                         value: 'export',
@@ -143,6 +153,10 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
 
   Future<void> _menu(String v, TopicNode? node) async {
     switch (v) {
+      case 'alert':
+        await showAlertRuleEditor(context, session, topic: widget.topic);
+      case 'tile':
+        await showTileEditor(context, session, topic: widget.topic);
       case 'copy':
         await copyToClipboard(context, widget.topic, what: 'Topic copied');
       case 'export':

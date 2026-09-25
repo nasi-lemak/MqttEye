@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'alert_rule.dart';
 import 'dashboard.dart';
 
 /// Transport used to reach the broker.
@@ -195,6 +196,7 @@ class ConnectionProfile {
     LastWill? will,
     List<SubscriptionSpec>? subscriptions,
     List<DashboardTile>? dashboard,
+    List<AlertRule>? alerts,
 
     /// Legacy "watch list" (pre-dashboard); converted into value tiles.
     List<String>? pinnedTopics,
@@ -205,6 +207,7 @@ class ConnectionProfile {
        clientId = clientId ?? generateClientId(),
        will = will ?? LastWill(),
        subscriptions = subscriptions ?? [SubscriptionSpec(filter: '#')],
+       alerts = alerts ?? [],
        dashboard =
            dashboard ??
            [
@@ -236,6 +239,9 @@ class ConnectionProfile {
   String clientKeyPassword;
   LastWill will;
   List<SubscriptionSpec> subscriptions;
+
+  /// "Notify me when..." rules.
+  List<AlertRule> alerts;
 
   /// Dashboard tiles (values, gauges, switches, buttons, sliders...).
   List<DashboardTile> dashboard;
@@ -306,6 +312,7 @@ class ConnectionProfile {
     'will': will.toJson(),
     'subscriptions': subscriptions.map((s) => s.toJson()).toList(),
     'dashboard': dashboard.map((t) => t.toJson()).toList(),
+    'alerts': alerts.map((a) => a.toJson()).toList(),
     'templates': templates.map((t) => t.toJson()).toList(),
     'color': color,
     'lastConnected': lastConnected?.toIso8601String(),
@@ -354,6 +361,9 @@ class ConnectionProfile {
       will: LastWill.fromJson(j['will'] as Map<String, dynamic>?),
       subscriptions: (j['subscriptions'] as List?)
           ?.map((e) => SubscriptionSpec.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      alerts: (j['alerts'] as List?)
+          ?.map((e) => AlertRule.fromJson(e as Map<String, dynamic>))
           .toList(),
       dashboard: (j['dashboard'] as List?)
           ?.map((e) => DashboardTile.fromJson(e as Map<String, dynamic>))

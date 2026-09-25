@@ -11,6 +11,7 @@ import '../core/sparkplug.dart';
 import '../core/topic_matcher.dart';
 import '../core/topic_tree.dart';
 import '../models/connection_profile.dart';
+import '../models/alert_rule.dart';
 import '../models/dashboard.dart';
 import '../models/mqtt_message.dart';
 import 'mqtt_transport.dart';
@@ -285,11 +286,92 @@ class BrokerSession extends ChangeNotifier {
   @visibleForTesting
   void ingest(MqttMessageRecord rec) {
     _decodeSparkplug(rec);
+    _checkAlerts(rec);
     stats.recordIncoming(rec.size, rec.timestamp);
     tree.add(rec);
     _stream.addLast(rec);
     _trimStream();
     _markDirty();
+  }
+
+  // Alerts --------------------------------------------------------------------
+
+  /// Called for every fired alert (the app shows notifications).
+  void Function(AlertEvent event)? onAlert;
+  final ListQueue<AlertEvent> _alertLog = ListQueue();
+  final Map<String, DateTime> _lastAlert = {};
+
+  List<AlertRule> get alertRules => _profile.alerts;
+
+  /// Fired alerts, newest first.
+  Iterable<AlertEvent> get alertLog => _alertLog;
+  int get unseenAlerts => _alertLog.where((e) => !e.seen).length;
+
+  void markAlertsSeen() {
+    for (final e in _alertLog) {
+      e.seen = true;
+    }
+    notifyListeners();
+  }
+
+  void clearAlertLog() {
+    _alertLog.clear();
+    notifyListeners();
+  }
+
+  void saveAlertRule(AlertRule rule) {
+    final i = _profile.alerts.indexWhere((r) => r.id == rule.id);
+    if (i >= 0) {
+      _profile.alerts[i] = rule;
+    } else {
+      _profile.alerts.add(rule);
+    }
+    onProfileChanged?.call(_profile);
+    notifyListeners();
+  }
+
+  void removeAlertRule(String id) {
+    _profile.alerts.removeWhere((r) => r.id == id);
+    onProfileChanged?.call(_profile);
+    notifyListeners();
+  }
+
+  void _checkAlerts(MqttMessageRecord rec) {
+    final rules = _profile.alerts;
+    if (rules.isEmpty) return;
+    MqttMessageRecord? previous;
+    var previousLoaded = false;
+    for (final rule in rules) {
+      if (!rule.enabled) continue;
+      if (rule.condition == AlertCondition.changed && !previousLoaded) {
+        previous = tree.find(rec.topic)?.last;
+        previousLoaded = true;
+      }
+      final v = rule.evaluate(rec, previous);
+      if (v == null) continue;
+      final key = '${rule.id}|${rec.topic}';
+      final last = _lastAlert[key];
+      if (last != null &&
+          rec.timestamp.difference(last).inSeconds < rule.cooldownSeconds) {
+        continue;
+      }
+      _lastAlert[key] = rec.timestamp;
+      final text = v is String ? v : jsonEncode(v);
+      final event = AlertEvent(
+        rule: rule,
+        topic: rec.topic,
+        value: text.length > 200 ? '${text.substring(0, 200)}…' : text,
+        time: rec.timestamp,
+        connection: _profile.name,
+        profileId: _profile.id,
+      );
+      _alertLog.addFirst(event);
+      while (_alertLog.length > 200) {
+        _alertLog.removeLast();
+      }
+      _log(EventLevel.warning, 'Alert: ${rule.displayName} (${event.value})');
+      onAlert?.call(event);
+    }
   }
 
   final _sparkplugAliases = SparkplugAliasRegistry();

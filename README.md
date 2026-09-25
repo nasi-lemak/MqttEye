@@ -82,6 +82,11 @@
 - Tiles can read a **JSON field** (for example `state` or `sensor.temperature`) and publish to a separate command topic, using a template such as `{"brightness": {{value}}}`
 - Tiles warn when their topic isn't covered by a subscription. Topics pinned from the tree become value tiles.
 
+### Alerts
+- Rules such as *"notify me when `sensors/+/temperature` > 30"*, *"when `status` equals `offline`"*, *"when the value changes"* or *"on any message"*. Rules can match wildcard topics and JSON fields.
+- A snackbar appears while you're in the app, and a system notification when it's in the background. On Android, combine this with *Stay connected in background* to be alerted while you use other apps.
+- Each rule has a cooldown per topic and can ignore retained messages, so reconnecting doesn't flood you. Each connection keeps an alert history, and a bell badge shows unread alerts.
+
 ### Stats
 - Uptime, ping latency and reconnect count
 - Messages and bytes in and out, message rate with a 60-second graph, and the busiest topics

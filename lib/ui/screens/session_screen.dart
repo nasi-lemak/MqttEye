@@ -16,6 +16,7 @@ import 'stats_tab.dart';
 import 'stream_tab.dart';
 import 'subscriptions_screen.dart';
 import 'topic_tree_tab.dart';
+import 'alerts_screen.dart';
 import 'dashboard_tab.dart';
 
 /// The main workspace for one broker connection.
@@ -52,6 +53,33 @@ class _SessionScreenState extends State<SessionScreen> {
             builder: (context, _) => _Title(session: session),
           ),
           actions: [
+            ListenableBuilder(
+              listenable: session,
+              builder: (context, _) {
+                final unseen = session.unseenAlerts;
+                return IconButton(
+                  tooltip: 'Alerts',
+                  icon: Badge(
+                    isLabelVisible: unseen > 0,
+                    label: Text('$unseen'),
+                    child: Icon(
+                      session.alertRules.any((r) => r.enabled)
+                          ? Icons.notifications_active_outlined
+                          : Icons.notifications_none,
+                    ),
+                  ),
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => AlertsScreen(
+                        session: session,
+                        initialTab: unseen > 0 ? 1 : 0,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
             IconButton(
               tooltip: 'Subscriptions',
               icon: const Icon(Icons.filter_alt_outlined),

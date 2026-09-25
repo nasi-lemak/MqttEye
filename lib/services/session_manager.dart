@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../models/alert_rule.dart';
 import '../models/connection_profile.dart';
 import 'app_settings.dart';
 import 'broker_session.dart';
@@ -36,6 +37,11 @@ class SessionManager extends ChangeNotifier {
 
   Iterable<BrokerSession> get sessions => _sessions.values;
 
+  final _alerts = StreamController<AlertEvent>.broadcast();
+
+  /// Alerts fired by any session.
+  Stream<AlertEvent> get alerts => _alerts.stream;
+
   int get connectedCount => _sessions.values.where((s) => s.isConnected).length;
 
   BrokerSession? existing(String profileId) => _sessions[profileId];
@@ -51,6 +57,7 @@ class SessionManager extends ChangeNotifier {
         transportFactory: transportFactory,
       );
       s.addListener(_onSessionChanged);
+      s.onAlert = _alerts.add;
       final snap = snapshots;
       if (snap != null && _settings.rememberValues) {
         snap.load(profile.id).then((records) {
@@ -139,6 +146,7 @@ class SessionManager extends ChangeNotifier {
   @override
   void dispose() {
     _autosave?.cancel();
+    _alerts.close();
     _store.removeListener(_syncProfiles);
     _settings.removeListener(_syncSettings);
     for (final s in _sessions.values) {
