@@ -88,6 +88,7 @@
 
 ### Topic details
 - **Value:** JSON with syntax highlighting, plus Text, **Hex dump**, Base64 and Protobuf views. Also shows metadata (QoS, retain, size, type) and **MQTT 5 properties**: user properties, content type, response topic, correlation data and expiry.
+- **Readable timestamps:** numbers that look like Unix timestamps (seconds, ms, µs or ns) get the local date written next to them, e.g. `"ts": 1727262000,  // 2024-09-25 11:00:00`. A payload that is just a timestamp shows the date and how long ago it was. Can be turned off in Settings.
 - **History:** every recent message with size, time since the previous message and a changed/unchanged marker. Long-press any two messages to compare them.
 - **Chart:** plots numbers, booleans (`true`/`ON` = 1) and **any numeric field inside JSON** (for example `sensor.temperature` or `values[0]`). Shows min, max and average, with a stepped mode.
 - **Diff:** a line diff of the last two payloads, or any two you pick, with JSON pretty-printed so changed fields line up

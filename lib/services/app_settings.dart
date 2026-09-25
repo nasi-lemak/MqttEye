@@ -15,6 +15,7 @@ class AppSettings extends ChangeNotifier {
     _historyPerTopic = _prefs.getInt('historyPerTopic') ?? 200;
     _streamLimit = _prefs.getInt('streamLimit') ?? 5000;
     _highlightUpdates = _prefs.getBool('highlightUpdates') ?? true;
+    _showDates = _prefs.getBool('showDates') ?? true;
     _confirmDestructive = _prefs.getBool('confirmDestructive') ?? true;
     _defaultFormat =
         PayloadFormat.values[(_prefs.getInt('defaultFormat') ?? 0).clamp(
@@ -41,6 +42,16 @@ class AppSettings extends ChangeNotifier {
   late int _historyPerTopic;
   late int _streamLimit;
   late bool _highlightUpdates;
+  late bool _showDates;
+
+  /// Show the date next to numbers that look like Unix timestamps.
+  bool get showDates => _showDates;
+  set showDates(bool v) {
+    _showDates = v;
+    _prefs.setBool('showDates', v);
+    notifyListeners();
+  }
+
   late bool _confirmDestructive;
   late PayloadFormat _defaultFormat;
   late bool _showSysTopics;

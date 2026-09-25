@@ -49,6 +49,14 @@ class SettingsScreen extends StatelessWidget {
             onChanged: (v) => s.highlightUpdates = v,
           ),
           SwitchListTile(
+            title: const Text('Readable timestamps'),
+            subtitle: const Text(
+              'Show the date next to numbers that look like Unix timestamps',
+            ),
+            value: s.showDates,
+            onChanged: (v) => s.showDates = v,
+          ),
+          SwitchListTile(
             title: const Text(r'Show $SYS topics'),
             subtitle: const Text('Broker statistics topics in the tree'),
             value: s.showSysTopics,

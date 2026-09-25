@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/epoch.dart';
 import '../../core/payload_codec.dart';
 import '../../models/mqtt_message.dart';
 import '../../services/app_settings.dart';
@@ -15,10 +16,18 @@ class JsonHighlighter {
     r'("(?:\\.|[^"\\])*")(\s*:)?|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|\b(true|false|null)\b|([{}\[\],:])',
   );
 
-  static TextSpan highlight(String text, JsonColors c, TextStyle base) {
+  /// With [dates], numbers that look like Unix timestamps get a
+  /// `// 2026-09-25 11:40:00` note after them.
+  static TextSpan highlight(
+    String text,
+    JsonColors c,
+    TextStyle base, {
+    bool dates = false,
+  }) {
     final spans = <TextSpan>[];
     var last = 0;
     for (final m in _token.allMatches(text)) {
+      if (m.start < last) continue; // already consumed (comma after a note)
       if (m.start > last) {
         spans.add(TextSpan(text: text.substring(last, m.start)));
       }
@@ -48,6 +57,30 @@ class JsonHighlighter {
             style: TextStyle(color: c.number),
           ),
         );
+        final date = dates ? Epoch.tryParse(num.parse(m.group(3)!)) : null;
+        if (date != null) {
+          // Keep a trailing comma before the note.
+          final comma = text.startsWith(',', m.end);
+          if (comma) {
+            spans.add(
+              TextSpan(
+                text: ',',
+                style: TextStyle(color: c.punctuation),
+              ),
+            );
+          }
+          spans.add(
+            TextSpan(
+              text: '  // ${Epoch.format(date)}',
+              style: TextStyle(
+                color: c.punctuation,
+                fontStyle: FontStyle.italic,
+              ),
+            ),
+          );
+          last = m.end + (comma ? 1 : 0);
+          continue;
+        }
       } else if (m.group(4) != null) {
         spans.add(
           TextSpan(
@@ -107,6 +140,10 @@ class _PayloadViewState extends State<PayloadView> {
     if (truncated) text = text.substring(0, _renderLimit);
 
     final base = AppTheme.mono(context, color: theme.colorScheme.onSurface);
+    final dates = context.select<AppSettings, bool>((s) => s.showDates);
+    final plainDate = dates && !d.isJson && d.text != null
+        ? Epoch.tryParseText(d.text!)
+        : null;
     final highlightJson =
         (d.isJson &&
             (format == PayloadFormat.auto || format == PayloadFormat.json)) ||
@@ -125,6 +162,7 @@ class _PayloadViewState extends State<PayloadView> {
                     text,
                     AppTheme.jsonColors(context),
                     base,
+                    dates: dates,
                   )
                 : TextSpan(text: text, style: base),
           );
@@ -205,6 +243,27 @@ class _PayloadViewState extends State<PayloadView> {
             ),
           ),
         body,
+        if (plainDate != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.event_outlined,
+                  size: 14,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'As a timestamp: ${Epoch.format(plainDate)} '
+                    '(${Epoch.relative(plainDate, DateTime.now())})',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
+              ],
+            ),
+          ),
         if (truncated)
           Padding(
             padding: const EdgeInsets.only(top: 6),
