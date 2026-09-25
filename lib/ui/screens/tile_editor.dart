@@ -192,14 +192,17 @@ class _TileEditorState extends State<_TileEditor> {
                 t.type != TileType.toggle) ...[
               const SizedBox(height: 12),
               TextFormField(
+                key: ValueKey('unit$_convVersion'),
                 initialValue: t.unit,
                 decoration: const InputDecoration(
                   labelText: 'Unit',
                   hintText: '°C, %, W…',
                 ),
+                onChanged: (v) => t.unit = v.trim(),
                 onSaved: (v) => t.unit = v!.trim(),
               ),
             ],
+            if (t.convertsValues) ..._conversion(context),
             if (t.type == TileType.gauge || t.type == TileType.slider) ...[
               const SizedBox(height: 12),
               Row(
@@ -421,6 +424,79 @@ class _TileEditorState extends State<_TileEditor> {
         ),
       ),
     );
+  }
+
+  /// Bumped when a preset changes the conversion fields, to reset them.
+  int _convVersion = 0;
+
+  List<Widget> _conversion(BuildContext context) {
+    final t = this.t;
+    void preset(double scale, double offset, [String? unit]) => setState(() {
+      t.scale = scale;
+      t.offset = offset;
+      if (unit != null) t.unit = unit;
+      _convVersion++;
+    });
+    return [
+      const SectionHeader(
+        'Conversion',
+        padding: EdgeInsets.fromLTRB(0, 20, 0, 4),
+      ),
+      Text(
+        'Shown value = reported × multiply + add. For raw readings, other '
+        'units or percentages.',
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
+      const SizedBox(height: 8),
+      Row(
+        key: ValueKey('conv$_convVersion'),
+        children: [
+          Expanded(child: _num('Multiply', t.scale, (v) => t.scale = v)),
+          const SizedBox(width: 8),
+          Expanded(child: _num('Add', t.offset, (v) => t.offset = v)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: DropdownButtonFormField<int?>(
+              initialValue: t.decimals,
+              decoration: const InputDecoration(labelText: 'Decimals'),
+              items: [
+                const DropdownMenuItem(value: null, child: Text('Auto')),
+                for (var i = 0; i <= 4; i++)
+                  DropdownMenuItem(value: i, child: Text('$i')),
+              ],
+              onChanged: (v) => setState(() => t.decimals = v),
+            ),
+          ),
+        ],
+      ),
+      const SizedBox(height: 8),
+      Wrap(
+        spacing: 6,
+        runSpacing: 4,
+        children: [
+          ActionChip(
+            label: const Text('°C → °F'),
+            onPressed: () => preset(1.8, 32, '°F'),
+          ),
+          ActionChip(
+            label: const Text('°F → °C'),
+            onPressed: () => preset(5 / 9, -160 / 9, '°C'),
+          ),
+          ActionChip(
+            label: const Text('÷ 1000'),
+            onPressed: () => preset(0.001, 0),
+          ),
+          ActionChip(
+            label: const Text('0–1 → %'),
+            onPressed: () => preset(100, 0, '%'),
+          ),
+          ActionChip(
+            label: const Text('No conversion'),
+            onPressed: () => preset(1, 0),
+          ),
+        ],
+      ),
+    ];
   }
 
   Widget _num(String label, double value, void Function(double) set) =>

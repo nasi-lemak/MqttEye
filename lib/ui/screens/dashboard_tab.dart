@@ -383,7 +383,15 @@ class _ValueBody extends StatelessWidget {
                     child: Text.rich(
                       TextSpan(
                         children: [
-                          TextSpan(text: _format(value)),
+                          TextSpan(
+                            text: switch (m == null ? null : tile.numeric(m)) {
+                              final n?
+                                  when tile.isConverted ||
+                                      tile.decimals != null =>
+                                tile.formatNumber(n),
+                              _ => _format(value),
+                            },
+                          ),
                           if (tile.unit.isNotEmpty && value != null)
                             TextSpan(
                               text: ' ${tile.unit}',
@@ -442,7 +450,7 @@ class _GaugeBody extends StatelessWidget {
       color: accent,
       label: v == null
           ? '—'
-          : '${Fmt.number(v)}${tile.unit.isEmpty ? '' : ' ${tile.unit}'}',
+          : '${tile.formatNumber(v)}${tile.unit.isEmpty ? '' : ' ${tile.unit}'}',
     );
   }
 }

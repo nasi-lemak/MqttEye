@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../core/formatters.dart';
 import '../core/json_path.dart';
 import '../core/payload_codec.dart';
 import 'mqtt_message.dart';
@@ -24,9 +25,18 @@ enum TileType {
 
 /// A (topic, JSON field) pair plotted as one chart series.
 class SeriesRef {
-  SeriesRef({required this.topic, this.field = ''});
+  SeriesRef({
+    required this.topic,
+    this.field = '',
+    this.scale = 1,
+    this.offset = 0,
+  });
   String topic;
   String field;
+
+  /// Display conversion: value × scale + offset.
+  double scale;
+  double offset;
 
   String get label => field.isEmpty ? topic : '$topic › $field';
 
@@ -35,16 +45,22 @@ class SeriesRef {
     type: TileType.chart,
     topic: topic,
     field: field,
+    scale: scale,
+    offset: offset,
   ).numeric(m);
 
   Map<String, dynamic> toJson() => {
     'topic': topic,
     if (field.isNotEmpty) 'field': field,
+    if (scale != 1) 'scale': scale,
+    if (offset != 0) 'offset': offset,
   };
 
   factory SeriesRef.fromJson(Map<String, dynamic> j) => SeriesRef(
     topic: j['topic'] as String? ?? '',
     field: j['field'] as String? ?? '',
+    scale: (j['scale'] as num?)?.toDouble() ?? 1,
+    offset: (j['offset'] as num?)?.toDouble() ?? 0,
   );
 
   @override
@@ -70,6 +86,9 @@ class DashboardTile {
     this.offPayload = 'OFF',
     this.stateOn = '',
     this.stateOff = '',
+    this.scale = 1,
+    this.offset = 0,
+    this.decimals,
     this.min = 0,
     this.max = 100,
     this.step = 1,
@@ -111,6 +130,26 @@ class DashboardTile {
   /// payloads (e.g. command `{"state":"ON"}`, state `ON`). Empty: same.
   String stateOn;
   String stateOff;
+
+  /// Display conversion for value, gauge and chart tiles: shown value =
+  /// reported × [scale] + [offset] (e.g. °C → °F, raw ADC → volts).
+  double scale;
+  double offset;
+
+  /// Fixed number of decimals; null picks automatically.
+  int? decimals;
+
+  bool get convertsValues =>
+      type == TileType.value ||
+      type == TileType.gauge ||
+      type == TileType.chart;
+
+  bool get isConverted => convertsValues && (scale != 1 || offset != 0);
+
+  /// Formats a (converted) number for display.
+  String formatNumber(double v) => decimals == null
+      ? Fmt.number(v)
+      : v.toStringAsFixed(decimals!.clamp(0, 10));
   double min;
   double max;
   double step;
@@ -129,7 +168,13 @@ class DashboardTile {
 
   /// All series of a chart tile, the main one first.
   List<SeriesRef> get allSeries => [
-    if (topic.isNotEmpty) SeriesRef(topic: topic, field: field),
+    if (topic.isNotEmpty)
+      SeriesRef(
+        topic: topic,
+        field: field,
+        scale: convertsValues ? scale : 1,
+        offset: convertsValues ? offset : 0,
+      ),
     ...series,
   ];
 
@@ -155,7 +200,11 @@ class DashboardTile {
   }
 
   /// Numeric state, if the extracted value is (or parses as) a number/bool.
-  double? numeric(MqttMessageRecord m) => asNumber(extract(m));
+  double? numeric(MqttMessageRecord m) {
+    final v = asNumber(extract(m));
+    if (v == null || !convertsValues) return v;
+    return v * scale + offset;
+  }
 
   static double? asNumber(Object? v) {
     if (v is num) return v.toDouble();
@@ -202,6 +251,9 @@ class DashboardTile {
     'offPayload': offPayload,
     if (stateOn.isNotEmpty) 'stateOn': stateOn,
     if (stateOff.isNotEmpty) 'stateOff': stateOff,
+    if (scale != 1) 'scale': scale,
+    if (offset != 0) 'offset': offset,
+    if (decimals != null) 'decimals': decimals,
     'min': min,
     'max': max,
     'step': step,
@@ -229,6 +281,9 @@ class DashboardTile {
     offPayload: j['offPayload'] as String? ?? 'OFF',
     stateOn: j['stateOn'] as String? ?? '',
     stateOff: j['stateOff'] as String? ?? '',
+    scale: (j['scale'] as num?)?.toDouble() ?? 1,
+    offset: (j['offset'] as num?)?.toDouble() ?? 0,
+    decimals: (j['decimals'] as num?)?.toInt(),
     min: (j['min'] as num?)?.toDouble() ?? 0,
     max: (j['max'] as num?)?.toDouble() ?? 100,
     step: (j['step'] as num?)?.toDouble() ?? 1,
