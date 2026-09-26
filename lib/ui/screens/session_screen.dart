@@ -310,36 +310,39 @@ class _SessionScreenState extends State<SessionScreen> {
     final filter = TextEditingController(text: '#');
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Record to file'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Every message received or published is written to a file on '
-              'this device until you stop (max 200 MB). Open recordings from '
-              'the connections screen.',
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: filter,
-              decoration: const InputDecoration(
-                labelText: 'Only topics matching',
+      builder: (ctx) => DisposeWith(
+        controllers: [filter],
+        child: AlertDialog(
+          title: const Text('Record to file'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Every message received or published is written to a file on '
+                'this device until you stop (max 200 MB). Open recordings from '
+                'the connections screen.',
               ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: filter,
+                decoration: const InputDecoration(
+                  labelText: 'Only topics matching',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Start'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Start'),
-          ),
-        ],
       ),
     );
     final f = filter.text.trim().isEmpty ? '#' : filter.text.trim();

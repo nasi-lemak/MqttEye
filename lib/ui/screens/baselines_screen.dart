@@ -40,44 +40,47 @@ class _BaselinesScreenState extends State<BaselinesScreen> {
     var retainedOnly = false;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: const Text('Take snapshot'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: name,
-                decoration: const InputDecoration(labelText: 'Name'),
-              ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: filter,
-                autocorrect: false,
-                decoration: const InputDecoration(
-                  labelText: 'Topics',
-                  helperText: 'A filter such as # or devices/#',
+      builder: (ctx) => DisposeWith(
+        controllers: [name, filter],
+        child: StatefulBuilder(
+          builder: (ctx, setLocal) => AlertDialog(
+            title: const Text('Take snapshot'),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: name,
+                  decoration: const InputDecoration(labelText: 'Name'),
                 ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: filter,
+                  autocorrect: false,
+                  decoration: const InputDecoration(
+                    labelText: 'Topics',
+                    helperText: 'A filter such as # or devices/#',
+                  ),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Retained topics only'),
+                  subtitle: const Text('The broker\'s stored state'),
+                  value: retainedOnly,
+                  onChanged: (v) => setLocal(() => retainedOnly = v),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Cancel'),
               ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Retained topics only'),
-                subtitle: const Text('The broker\'s stored state'),
-                value: retainedOnly,
-                onChanged: (v) => setLocal(() => retainedOnly = v),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Save'),
               ),
             ],
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Save'),
-            ),
-          ],
         ),
       ),
     );

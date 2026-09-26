@@ -275,6 +275,34 @@ Future<bool> confirm(
   return r ?? false;
 }
 
+/// Disposes [controllers] when this leaves the tree, e.g. once a dialog
+/// built with it has fully closed (not while its exit animation runs).
+class DisposeWith extends StatefulWidget {
+  const DisposeWith({
+    super.key,
+    required this.controllers,
+    required this.child,
+  });
+  final List<ChangeNotifier> controllers;
+  final Widget child;
+
+  @override
+  State<DisposeWith> createState() => _DisposeWithState();
+}
+
+class _DisposeWithState extends State<DisposeWith> {
+  @override
+  void dispose() {
+    for (final c in widget.controllers) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
 /// Asks for a single line of text. Returns null when cancelled.
 Future<String?> promptText(
   BuildContext context, {
@@ -288,29 +316,32 @@ Future<String?> promptText(
   final controller = TextEditingController(text: initial);
   return showDialog<String>(
     context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text(title),
-      content: TextField(
-        controller: controller,
-        autofocus: true,
-        decoration: InputDecoration(
-          labelText: label,
-          hintText: hint,
-          helperText: helper,
-          helperMaxLines: 3,
+    builder: (ctx) => DisposeWith(
+      controllers: [controller],
+      child: AlertDialog(
+        title: Text(title),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: InputDecoration(
+            labelText: label,
+            hintText: hint,
+            helperText: helper,
+            helperMaxLines: 3,
+          ),
+          onSubmitted: (v) => Navigator.pop(ctx, v),
         ),
-        onSubmitted: (v) => Navigator.pop(ctx, v),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, controller.text),
+            child: Text(confirmLabel),
+          ),
+        ],
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(ctx),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(ctx, controller.text),
-          child: Text(confirmLabel),
-        ),
-      ],
     ),
   );
 }

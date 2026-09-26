@@ -251,7 +251,14 @@ class PublishFormState extends State<PublishForm> {
       _retain = t.retain;
       _contentType.text = t.contentType ?? '';
       _responseTopic.text = t.responseTopic ?? '';
+      final old = List.of(_props);
       _props.clear();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        for (final p in old) {
+          p.$1.dispose();
+          p.$2.dispose();
+        }
+      });
       for (final e in t.userProperties.entries) {
         _props.add((
           TextEditingController(text: e.key),
@@ -499,23 +506,26 @@ class PublishFormState extends State<PublishForm> {
     final name = TextEditingController(text: _topic.text.split('/').last);
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Save message'),
-        content: TextField(
-          controller: name,
-          autofocus: true,
-          decoration: const InputDecoration(labelText: 'Name'),
+      builder: (ctx) => DisposeWith(
+        controllers: [name],
+        child: AlertDialog(
+          title: const Text('Save message'),
+          content: TextField(
+            controller: name,
+            autofocus: true,
+            decoration: const InputDecoration(labelText: 'Name'),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Save'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Save'),
-          ),
-        ],
       ),
     );
     if (ok != true || name.text.trim().isEmpty) return;
@@ -835,7 +845,14 @@ class PublishFormState extends State<PublishForm> {
                   ),
                   IconButton(
                     icon: const Icon(Icons.close),
-                    onPressed: () => setState(() => _props.remove(p)),
+                    onPressed: () {
+                      setState(() => _props.remove(p));
+                      // Dispose once the row has left the tree.
+                      WidgetsBinding.instance.addPostFrameCallback((_) {
+                        p.$1.dispose();
+                        p.$2.dispose();
+                      });
+                    },
                   ),
                 ],
               ),

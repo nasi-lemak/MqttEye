@@ -78,10 +78,51 @@ class MultiChart extends StatelessWidget {
   final bool stepped;
   final bool normalize;
 
+  /// Most points drawn per line; longer series are reduced (keeping each
+  /// bucket's minimum and maximum, so spikes stay visible).
+  static const maxDrawnPoints = 600;
+
+  /// [points] reduced to at most about [max] points by min/max bucketing.
+  static List<ChartPoint> downsample(
+    List<ChartPoint> points, [
+    int max = maxDrawnPoints,
+  ]) {
+    if (points.length <= max) return points;
+    final buckets = max ~/ 2;
+    final size = (points.length / buckets).ceil();
+    final out = <ChartPoint>[];
+    for (var start = 0; start < points.length; start += size) {
+      final end = (start + size).clamp(0, points.length);
+      var lo = start, hi = start;
+      for (var i = start + 1; i < end; i++) {
+        if (points[i].value < points[lo].value) lo = i;
+        if (points[i].value > points[hi].value) hi = i;
+      }
+      if (lo == hi) {
+        out.add(points[lo]);
+      } else {
+        out
+          ..add(points[lo < hi ? lo : hi])
+          ..add(points[lo < hi ? hi : lo]);
+      }
+    }
+    // Always end on the latest value.
+    if (!identical(out.last, points.last)) out.add(points.last);
+    return out;
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final active = series.where((s) => s.points.isNotEmpty).toList();
+    final active = [
+      for (final s in series)
+        if (s.points.isNotEmpty)
+          ChartSeries(
+            label: s.label,
+            color: s.color,
+            points: downsample(s.points),
+          ),
+    ];
     if (active.isEmpty) return const SizedBox.shrink();
 
     final t0 = active

@@ -136,29 +136,35 @@ class ConnectionsScreen extends StatelessWidget {
     if (clip.startsWith('{') || clip.startsWith('[')) {
       controller.text = data!.text!;
     }
-    if (!context.mounted) return;
+    if (!context.mounted) {
+      controller.dispose();
+      return;
+    }
     final json = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(ctx.l10n.importConnections),
-        content: SizedBox(
-          width: 480,
-          child: TextField(
-            controller: controller,
-            maxLines: 10,
-            decoration: InputDecoration(hintText: ctx.l10n.importHint),
+      builder: (ctx) => DisposeWith(
+        controllers: [controller],
+        child: AlertDialog(
+          title: Text(ctx.l10n.importConnections),
+          content: SizedBox(
+            width: 480,
+            child: TextField(
+              controller: controller,
+              maxLines: 10,
+              decoration: InputDecoration(hintText: ctx.l10n.importHint),
+            ),
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(ctx.l10n.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, controller.text),
+              child: Text(ctx.l10n.import),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(ctx.l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, controller.text),
-            child: Text(ctx.l10n.import),
-          ),
-        ],
       ),
     );
     if (json == null || json.trim().isEmpty || !context.mounted) return;

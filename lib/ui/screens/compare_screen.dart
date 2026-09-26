@@ -3,12 +3,39 @@ import 'package:flutter/material.dart';
 import '../../core/formatters.dart';
 import '../../core/payload_codec.dart';
 import '../../models/dashboard.dart';
-import '../../models/mqtt_message.dart';
 import '../../services/broker_session.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/topic_field.dart';
 import '../widgets/value_chart.dart';
+
+/// Points of one series, reused until its topic's history changes (charts
+/// rebuild several times a second on busy brokers).
+class _CachedPoints {
+  _CachedPoints(this.stamp, this.points);
+  final String stamp;
+  final List<ChartPoint> points;
+}
+
+final _seriesCache = Expando<Map<String, _CachedPoints>>();
+
+List<ChartPoint> _points(BrokerSession session, SeriesRef ref) {
+  final h = session.tree.find(ref.topic)?.history;
+  if (h == null || h.isEmpty) return const [];
+  final cache = _seriesCache[session] ??= {};
+  final key = '${ref.topic}|${ref.field}|${ref.scale}|${ref.offset}';
+  final stamp =
+      '${h.length}|${h.first.id}|${h.last.id}|${session.tree.structureVersion}';
+  final hit = cache[key];
+  if (hit != null && hit.stamp == stamp) return hit.points;
+  final points = [
+    for (final m in h)
+      if (ref.valueOf(m) case final v?) ChartPoint(m.timestamp, v),
+  ];
+  if (cache.length > 64) cache.clear();
+  cache[key] = _CachedPoints(stamp, points);
+  return points;
+}
 
 /// Builds chart series from the session's history for [refs].
 List<ChartSeries> buildSeries(
@@ -27,13 +54,12 @@ List<ChartSeries> buildSeries(
         color: i == 0 && firstColor != null
             ? firstColor
             : seriesPalette[i % seriesPalette.length],
-        points: [
-          for (final m
-              in session.tree.find(refs[i].topic)?.history ??
-                  const <MqttMessageRecord>[])
-            if (since == null || m.timestamp.isAfter(since))
-              if (refs[i].valueOf(m) case final v?) ChartPoint(m.timestamp, v),
-        ],
+        points: since == null
+            ? _points(session, refs[i])
+            : [
+                for (final p in _points(session, refs[i]))
+                  if (p.time.isAfter(since)) p,
+              ],
       ),
   ];
 }

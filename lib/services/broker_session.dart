@@ -545,6 +545,7 @@ class BrokerSession extends ChangeNotifier {
     for (final m in _stream) {
       _applyDecoders(m);
     }
+    tree.invalidate(); // values changed: drop cached views and series
     notifyListeners();
   }
 
