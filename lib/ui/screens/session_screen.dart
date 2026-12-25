@@ -638,7 +638,19 @@ class _RecordingStrip extends StatelessWidget {
     listenable: session,
     builder: (context, _) {
       final r = session.recording;
-      if (r == null) return const SizedBox.shrink();
+      if (r == null) {
+        final ended = session.recordingEnded;
+        if (ended == null) return const SizedBox.shrink();
+        return StatusStrip(
+          icon: Icons.error_outline,
+          color: context.colors.warning,
+          text: ended,
+          action: TextButton(
+            onPressed: session.dismissRecordingEnded,
+            child: const Text('OK'),
+          ),
+        );
+      }
       return StatusStrip(
         icon: Icons.fiber_manual_record,
         color: context.colors.danger,

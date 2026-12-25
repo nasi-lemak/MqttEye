@@ -781,6 +781,12 @@ class BrokerSession extends ChangeNotifier {
         return;
       }
       _recorder = rec;
+      recordingEnded = null;
+      rec.onFailure = () => _recordingEndedEarly(
+        'Recording stopped: the device could not store more '
+        '(${rec.failure?.osError?.message ?? 'write error'}). '
+        '${rec.info.messages} messages are saved.',
+      );
     } finally {
       _startingRecording = false;
     }
@@ -800,11 +806,29 @@ class BrokerSession extends ChangeNotifier {
     return info;
   }
 
+  /// Why the last recording ended without the user stopping it.
+  String? recordingEnded;
+
+  void dismissRecordingEnded() {
+    recordingEnded = null;
+    notifyListeners();
+  }
+
+  void _recordingEndedEarly(String why) {
+    if (_disposed) return;
+    recordingEnded = why;
+    _log(EventLevel.warning, why);
+    notifyListeners();
+  }
+
   void _record(MqttMessageRecord rec) {
     final r = _recorder;
     if (r == null || !r.isActive) return;
     if (!r.write(rec)) {
-      _log(EventLevel.warning, 'Recording reached its size limit and stopped');
+      _recordingEndedEarly(
+        'Recording stopped at its size limit. '
+        '${r.info.messages} messages are saved.',
+      );
       stopRecording();
     }
   }

@@ -151,6 +151,31 @@ void main() {
     });
   });
 
+  test('many reconnects leave one connection and one of each answer', () {
+    fakeAsync((async) {
+      final s = newSession();
+      s.connect();
+      async.flushMicrotasks();
+      for (var i = 0; i < 50; i++) {
+        FakeTransport.created.last.drop();
+        async.elapse(const Duration(minutes: 2));
+        expect(s.state, SessionState.connected, reason: 'round $i');
+      }
+      expect(s.stats.reconnects, 50);
+      expect(FakeTransport.created, hasLength(51));
+      expect(FakeTransport.created.where((t) => t.connected), hasLength(1));
+
+      // A late message from an old connection must not count.
+      FakeTransport.created.first.deliver('late', 'x');
+      FakeTransport.created.last.deliver('now', 'x');
+      async.flushMicrotasks();
+      expect(s.tree.find('late'), isNull);
+      expect(s.tree.find('now')?.messageCount, 1);
+      s.dispose();
+      expect(async.pendingTimers, isEmpty);
+    });
+  });
+
   test('no reconnect when disabled', () async {
     final s = newSession(autoReconnect: false);
     await s.connect();

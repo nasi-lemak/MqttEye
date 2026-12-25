@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 
@@ -39,7 +40,7 @@ class RecordingInfo {
 ///     {"format":"mqtteye.recording","version":1,...}   (header)
 ///     {"t":1700000000000,"topic":"a/b","q":0,"r":false,"d":"in","p":"base64"}
 class SessionRecorder {
-  SessionRecorder._(this.info, this._sink, this.maxBytes);
+  SessionRecorder._(this.info, this._file, this.maxBytes);
 
   /// Starts a recording in [dir] for connection [connection].
   static Future<SessionRecorder> start(
@@ -56,7 +57,7 @@ class SessionRecorder {
     final file = File(
       '${dir.path}/$safe-${Fmt.fileStamp(now)}-${now.millisecond.toString().padLeft(3, '0')}.jsonl',
     );
-    final sink = file.openWrite();
+    final out = await file.open(mode: FileMode.write);
     final info = RecordingInfo(
       file: file,
       connection: connection,
@@ -64,7 +65,8 @@ class SessionRecorder {
       started: now,
       filter: filter,
     );
-    sink.writeln(
+    final recorder = SessionRecorder._(info, out, maxBytes);
+    recorder._append(
       jsonEncode({
         'format': 'mqtteye.recording',
         'version': 1,
@@ -74,13 +76,67 @@ class SessionRecorder {
         'filter': filter,
       }),
     );
-    return SessionRecorder._(info, sink, maxBytes);
+    await recorder._writing;
+    if (recorder.failure case final e?) {
+      try {
+        await file.delete();
+      } catch (_) {}
+      throw e;
+    }
+    return recorder;
   }
 
   final RecordingInfo info;
-  final IOSink _sink;
+  final RandomAccessFile _file;
   final int maxBytes;
   bool _closed = false;
+
+  /// Set when the device could not store the recording (usually a full disk).
+  /// Everything counted in [info] up to then is in the file.
+  FileSystemException? failure;
+
+  /// Called once when [failure] is set.
+  void Function()? onFailure;
+
+  final _pending = BytesBuilder(copy: false);
+  var _pendingMessages = 0;
+  Future<void>? _writing;
+
+  void _append(String line) {
+    _pending.add(utf8.encode('$line\n'));
+    _writing ??= _drain();
+  }
+
+  Future<void> _drain() async {
+    try {
+      while (_pending.isNotEmpty) {
+        final bytes = _pending.takeBytes();
+        final messages = _pendingMessages;
+        _pendingMessages = 0;
+        await _file.writeFrom(bytes);
+        _storedBytes += bytes.length;
+        _storedMessages += messages;
+      }
+    } on FileSystemException catch (e) {
+      failure = e;
+      _closed = true;
+      info
+        ..ended = DateTime.now()
+        ..messages = _storedMessages
+        ..bytes = _storedBytes;
+      try {
+        // Leave no half-written message behind.
+        await _file.truncate(_storedBytes);
+        await _file.close();
+      } catch (_) {}
+      onFailure?.call();
+    } finally {
+      _writing = null;
+    }
+  }
+
+  var _storedBytes = 0;
+  var _storedMessages = 0;
 
   bool get isActive => !_closed;
 
@@ -101,7 +157,8 @@ class SessionRecorder {
       if (m.userProperties.isNotEmpty) 'up': m.userProperties,
       if (m.contentType != null) 'ct': m.contentType,
     });
-    _sink.writeln(line);
+    _pendingMessages++;
+    _append(line);
     info.messages++;
     info.bytes += line.length + 1;
     return !isFull;
@@ -111,8 +168,8 @@ class SessionRecorder {
     if (!_closed) {
       _closed = true;
       info.ended = DateTime.now();
-      await _sink.flush();
-      await _sink.close();
+      await _writing;
+      if (failure == null) await _file.close();
     }
     return info;
   }
@@ -125,7 +182,7 @@ class RecordingReader {
   static Future<RecordingInfo> readInfo(File file) async {
     final lines = file
         .openRead()
-        .transform(utf8.decoder)
+        .transform(const Utf8Decoder(allowMalformed: true))
         .transform(const LineSplitter());
     Map<String, dynamic>? header;
     var count = 0;
@@ -138,7 +195,8 @@ class RecordingReader {
         }
         continue;
       }
-      if (line.isEmpty) continue;
+      // The last line is incomplete when the app was ended while recording.
+      if (!line.endsWith('}')) continue;
       count++;
       final t = RegExp(r'"t":(\d+)').firstMatch(line)?.group(1);
       if (t != null) last = DateTime.fromMillisecondsSinceEpoch(int.parse(t));
@@ -161,7 +219,7 @@ class RecordingReader {
   static Stream<MqttMessageRecord> messages(File file) async* {
     final lines = file
         .openRead()
-        .transform(utf8.decoder)
+        .transform(const Utf8Decoder(allowMalformed: true))
         .transform(const LineSplitter());
     var first = true;
     var id = 0;
