@@ -50,7 +50,7 @@ Future<void> showProfileQr(BuildContext context, ConnectionProfile profile) {
               ),
               const SizedBox(height: 12),
               Text(
-                'Scan with MqttEye (Import → Scan QR code). '
+                'Scan with MqttEye (More, then Scan QR code). '
                 'Passwords and private keys are not included.',
                 style: theme.textTheme.bodySmall,
                 textAlign: TextAlign.center,

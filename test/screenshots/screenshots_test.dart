@@ -4,276 +4,28 @@
 @Tags(['screenshots'])
 library;
 
-import 'dart:convert';
 import 'dart:io';
-import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mqtteye/app.dart';
-import 'package:mqtteye/core/sparkplug.dart';
-import 'package:mqtteye/ui/screens/topic_detail_screen.dart';
 import 'package:mqtteye/models/connection_profile.dart';
 import 'package:mqtteye/models/dashboard.dart';
-import 'package:mqtteye/models/mqtt_message.dart';
 import 'package:mqtteye/services/app_settings.dart';
 import 'package:mqtteye/services/broker_session.dart';
 import 'package:mqtteye/services/profile_store.dart';
 import 'package:mqtteye/services/session_manager.dart';
+import 'package:mqtteye/ui/screens/session_screen.dart';
+import 'package:mqtteye/ui/screens/profile_editor_screen.dart';
+import 'package:mqtteye/ui/screens/settings_screen.dart';
+import 'package:mqtteye/ui/screens/topic_detail_screen.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../fake_transport.dart';
+import '../support/sample_data.dart';
 
 final enabled = Platform.environment['MQTTEYE_SCREENSHOTS'] == '1';
-
-Future<void> loadFont(String family, List<String> paths) async {
-  final loader = FontLoader(family);
-  for (final p in paths) {
-    final bytes = File(p).readAsBytesSync();
-    loader.addFont(Future.value(ByteData.view(bytes.buffer)));
-  }
-  await loader.load();
-}
-
-Future<void> loadFonts() async {
-  final flutterRoot =
-      Platform.environment['FLUTTER_ROOT'] ??
-      File(Platform.resolvedExecutable).parent.parent.parent.parent.parent.path;
-  final fonts = '$flutterRoot/bin/cache/artifacts/material_fonts';
-  await loadFont('Roboto', [
-    '$fonts/Roboto-Regular.ttf',
-    '$fonts/Roboto-Medium.ttf',
-    '$fonts/Roboto-Bold.ttf',
-  ]);
-  await loadFont('MaterialIcons', ['$fonts/MaterialIcons-Regular.otf']);
-  final mono =
-      Platform.environment['MQTTEYE_MONO_FONT'] ??
-      '/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf';
-  await loadFont('monospace', [mono]);
-}
-
-int _id = 0;
-MqttMessageRecord rec(
-  String topic,
-  Object payload,
-  DateTime at, {
-  bool retain = false,
-  int qos = 0,
-}) {
-  final bytes = payload is Uint8List
-      ? payload
-      : Uint8List.fromList(
-          utf8.encode(payload is String ? payload : jsonEncode(payload)),
-        );
-  return MqttMessageRecord(
-    id: ++_id,
-    topic: topic,
-    payload: bytes,
-    qos: qos,
-    retain: retain,
-    timestamp: at,
-  );
-}
-
-/// Fills [s] with a realistic smart-home / industrial data set.
-void seed(BrokerSession s) {
-  final now = DateTime.now();
-  final r = Random(7);
-  for (var i = 60; i >= 0; i--) {
-    final t = now.subtract(Duration(seconds: i * 20));
-    final phase = i / 8.0;
-    s.ingest(
-      rec(
-        'home/livingroom/temperature',
-        (21.5 + sin(phase) * 1.4 + r.nextDouble() * 0.2).toStringAsFixed(2),
-        t,
-        retain: true,
-      ),
-    );
-    s.ingest(
-      rec(
-        'zigbee2mqtt/kitchen_sensor',
-        {
-          'temperature': double.parse(
-            (23 + cos(phase) * 1.2 + r.nextDouble() * 0.3).toStringAsFixed(1),
-          ),
-          'humidity': 48 + (sin(phase * 0.7) * 6).round(),
-          'battery': 87,
-          'linkquality': 120 + r.nextInt(40),
-          'voltage': 2995,
-        },
-        t.add(const Duration(seconds: 3)),
-        retain: true,
-      ),
-    );
-    if (i % 3 == 0) {
-      s.ingest(
-        rec(
-          'factory/line1/press/pressure',
-          (4.2 + sin(phase * 2) * 0.4).toStringAsFixed(3),
-          t,
-          qos: 1,
-        ),
-      );
-      s.ingest(
-        rec(
-          'factory/line1/press/state',
-          i % 12 == 0 ? 'IDLE' : 'RUNNING',
-          t,
-          retain: true,
-        ),
-      );
-    }
-  }
-  final base = now.subtract(const Duration(minutes: 3));
-  // Sparkplug B edge node with a birth certificate and alias-only data.
-  s.ingest(
-    rec(
-      'spBv1.0/plant/NBIRTH/edge-press-01',
-      SparkplugCodec.encode(
-        timestamp: now.millisecondsSinceEpoch,
-        seq: 0,
-        metrics: [
-          SparkplugMetric(
-            name: 'Hydraulics/Pressure',
-            alias: 1,
-            datatype: 10,
-            value: 182.4,
-          ),
-          SparkplugMetric(
-            name: 'Hydraulics/OilTemp',
-            alias: 2,
-            datatype: 9,
-            value: 47.5,
-          ),
-          SparkplugMetric(
-            name: 'Cycle/Count',
-            alias: 3,
-            datatype: 7,
-            value: 18231,
-          ),
-          SparkplugMetric(
-            name: 'State/Running',
-            alias: 4,
-            datatype: 11,
-            value: true,
-          ),
-          SparkplugMetric(
-            name: 'Node Control/Rebirth',
-            alias: 5,
-            datatype: 11,
-            value: false,
-          ),
-        ],
-      ),
-      base,
-    ),
-  );
-  for (var i = 0; i < 12; i++) {
-    s.ingest(
-      rec(
-        'spBv1.0/plant/NDATA/edge-press-01',
-        SparkplugCodec.encode(
-          timestamp: now.millisecondsSinceEpoch,
-          seq: i + 1,
-          metrics: [
-            SparkplugMetric(
-              alias: 1,
-              datatype: 10,
-              value: 180 + sin(i / 2) * 6,
-            ),
-            SparkplugMetric(alias: 3, datatype: 7, value: 18231 + i * 3),
-          ],
-        ),
-        base.add(Duration(seconds: 15 * i)),
-      ),
-    );
-  }
-  s.ingest(
-    rec(
-      'home/livingroom/lamp/state',
-      {'state': 'ON', 'brightness': 180},
-      base,
-      retain: true,
-    ),
-  );
-  s.ingest(
-    rec(
-      'home/livingroom/lamp/state',
-      {'state': 'ON', 'brightness': 254, 'color_temp': 370},
-      now,
-      retain: true,
-    ),
-  );
-  s.ingest(rec('home/hallway/motion', 'false', base, retain: true));
-  s.ingest(
-    rec(
-      'home/garage/door',
-      {'open': false, 'since': '07:42'},
-      base,
-      retain: true,
-    ),
-  );
-  s.ingest(
-    rec(
-      'home/energy/meter',
-      {
-        'power_w': 412.6,
-        'total_kwh': 18231.4,
-        'phase': [230.1, 229.8, 231.0],
-      },
-      now,
-      retain: true,
-    ),
-  );
-  s.ingest(rec('factory/line1/press/alarm', '', base));
-  s.ingest(
-    rec(
-      'factory/line2/robot/position',
-      {'x': 120.5, 'y': -33.2, 'z': 410.0, 'tool': 'gripper'},
-      now,
-      qos: 1,
-    ),
-  );
-  s.ingest(
-    rec(r'$SYS/broker/version', 'mosquitto version 2.0.18', base, retain: true),
-  );
-  s.ingest(rec(r'$SYS/broker/uptime', '384211 seconds', now, retain: true));
-  s.ingest(rec(r'$SYS/broker/clients/connected', '42', now, retain: true));
-  s.ingest(
-    rec(r'$SYS/broker/messages/received', '18234410', now, retain: true),
-  );
-  s.ingest(rec(r'$SYS/broker/subscriptions/count', '317', now, retain: true));
-  s.ingest(
-    rec('devices/tracker-07/gps', {
-      'lat': 52.52008,
-      'lon': 13.40495,
-      'speed': 0,
-    }, now),
-  );
-  s.ingest(
-    rec(
-      'devices/cam-2/snapshot',
-      Uint8List.fromList([
-        0x89,
-        0x50,
-        0x4e,
-        0x47,
-        0x0d,
-        0x0a,
-        0x1a,
-        0x0a,
-        0,
-        0,
-        0,
-        0x0d,
-      ]),
-      now,
-    ),
-  );
-}
 
 void main() {
   const size = Size(390, 844);
@@ -446,13 +198,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Collapse everything but zigbee2mqtt so the sensor row is on screen.
-    s.tree.setExpandedAll(false);
-    s.tree.setExpanded(s.tree.find('zigbee2mqtt')!, true);
-    s.ingest(rec('home/hallway/motion', 'true', DateTime.now(), retain: true));
-    await tester.pump(const Duration(milliseconds: 200));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('kitchen_sensor'));
+    Navigator.of(tester.element(find.byType(NavigationBar))).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            TopicDetailScreen(session: s, topic: 'zigbee2mqtt/kitchen_sensor'),
+      ),
+    );
     await tester.pumpAndSettle();
     await shot(tester, '03_topic_value');
     await tester.tap(find.text('Chart'));
@@ -474,16 +225,19 @@ void main() {
       find.widgetWithText(TextField, 'Payload'),
       '{\n  "state": "ON",\n  "brightness": 200,\n  "sent_at": {{timestamp}}\n}',
     );
-    await tester.tap(find.text('JSON').first);
+    await tester.tap(find.text('Write as Text'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Write as JSON').last);
+    await tester.pumpAndSettle();
     FocusManager.instance.primaryFocus?.unfocus();
     await shot(tester, '07_publish');
     await tester.tap(find.text('Dashboard'));
     await shot(tester, '08_dashboard');
-    await tester.tap(find.text('Stats'));
+    await tester.tap(find.text('Tools'));
     await tester.pump(const Duration(milliseconds: 300));
     await expectLater(
       find.byType(MaterialApp),
-      matchesGoldenFile('../../docs/screenshots/09_stats.png'),
+      matchesGoldenFile('../../docs/screenshots/09_tools.png'),
     );
 
     // Sparkplug B: decoded protobuf with alias names resolved from NBIRTH.
@@ -504,6 +258,39 @@ void main() {
     await tester.pumpAndSettle();
   }, skip: !enabled);
 
+  testWidgets('first run, editor and settings', (tester) async {
+    await loadFonts();
+    tester.view.physicalSize = size * 3;
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final settings = AppSettings(prefs)..themeMode = ThemeMode.light;
+    final store = ProfileStore(prefs, MemorySecretStore());
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: settings),
+          ChangeNotifierProvider.value(value: store),
+          ChangeNotifierProvider(
+            create: (_) => SessionManager(store, settings),
+          ),
+        ],
+        child: const MqttEyeApp(enableShortcuts: false),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await shot(tester, '14_welcome');
+    final nav = Navigator.of(tester.element(find.byType(Scaffold).first));
+    nav.push(
+      MaterialPageRoute<void>(builder: (_) => const ProfileEditorScreen()),
+    );
+    await shot(tester, '15_editor');
+    nav.pop();
+    nav.push(MaterialPageRoute<void>(builder: (_) => const SettingsScreen()));
+    await shot(tester, '16_settings');
+  }, skip: !enabled);
+
   testWidgets('tablet screenshots', (tester) async {
     final (s, sessions) = await boot(
       tester,
@@ -512,9 +299,8 @@ void main() {
     );
     await tester.tap(find.text('Home Assistant'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(Icons.chevron_right).last);
+    s.view.showInTree('zigbee2mqtt/kitchen_sensor', WorkspaceTab.topics);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('kitchen_sensor'));
     await tester.pumpAndSettle();
     await shot(tester, '12_tablet_topics');
     await tester.tap(find.text('Stream').first);
@@ -524,60 +310,4 @@ void main() {
     await sessions.close(s.profile.id);
     await tester.pumpAndSettle();
   }, skip: !enabled);
-
-  // Small phone, large system font, landscape and light theme.
-  for (final (tag, logical, scale, theme) in [
-    ('small_light', const Size(320, 640), 1.0, ThemeMode.light),
-    ('largetext_dark', const Size(390, 844), 2.0, ThemeMode.dark),
-    ('landscape_light', const Size(844, 390), 1.0, ThemeMode.light),
-  ]) {
-    testWidgets('layout matrix $tag', (tester) async {
-      final errors = <String>[];
-      final old = FlutterError.onError;
-      FlutterError.onError = (d) => errors.add(d.exceptionAsString());
-      final (s, sessions) = await boot(
-        tester,
-        logical: logical,
-        dpr: 2,
-        textScale: scale,
-        theme: theme,
-      );
-      Future<void> snap(String n) async {
-        await tester.pump(const Duration(milliseconds: 1200));
-        await expectLater(
-          find.byType(MaterialApp),
-          matchesGoldenFile(
-            '../../${Platform.environment['MQTTEYE_SHOT_DIR'] ?? 'docs/screenshots'}/${tag}_$n.png',
-          ),
-        );
-        for (final e in errors) {
-          // ignore: avoid_print
-          print('LAYOUT $tag $n: ${e.split('\n').first}');
-        }
-        errors.clear();
-      }
-
-      await snap('connections');
-      await tester.tap(find.text('Home Assistant'));
-      await tester.pumpAndSettle();
-      s.tree.setExpandedAll(true);
-      await snap('topics');
-      for (final (i, n) in [
-        'stream',
-        'publish',
-        'dashboard',
-        'stats',
-      ].indexed) {
-        final x = logical.width >= 840
-            ? null
-            : find.byType(NavigationDestination).at(i + 1);
-        if (x == null) break;
-        await tester.tap(x);
-        await snap(n);
-      }
-      FlutterError.onError = old;
-      await sessions.close(s.profile.id);
-      await tester.pumpAndSettle();
-    }, skip: !enabled);
-  }
 }

@@ -77,16 +77,20 @@ class _AlertsScreenState extends State<AlertsScreen> {
       itemBuilder: (context, i) {
         final r = rules[i];
         return ListTile(
-          leading: Switch(
-            value: r.enabled,
-            onChanged: (v) {
-              r.enabled = v;
-              session.saveAlertRule(r);
-            },
+          leading: Semantics(
+            label: 'Alert ${r.displayName}',
+            child: Switch(
+              value: r.enabled,
+              onChanged: (v) {
+                r.enabled = v;
+                session.saveAlertRule(r);
+              },
+            ),
           ),
           title: Text(r.displayName),
           subtitle: Text(
-            '${r.describe()} · cooldown ${r.cooldownSeconds}s'
+            '${r.describe()} · at most every '
+            '${Fmt.interval(Duration(seconds: r.cooldownSeconds))}'
             '${r.notify ? '' : ' · in-app only'}',
             style: AppTheme.mono(context, size: 11.5),
           ),

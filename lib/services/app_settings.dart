@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/payload_codec.dart';
 import '../core/topic_tree.dart';
+import 'screen_privacy.dart';
 
 /// User preferences, persisted with shared_preferences.
 class AppSettings extends ChangeNotifier {
@@ -26,6 +27,7 @@ class AppSettings extends ChangeNotifier {
     'keepScreenOn',
     'backgroundConnection',
     'treeSort',
+    'mapImages',
   };
 
   Map<String, Object> toBackup() => {
@@ -67,6 +69,8 @@ class AppSettings extends ChangeNotifier {
           PayloadFormat.values.length - 1,
         )];
     _showSysTopics = _prefs.getBool('showSysTopics') ?? true;
+    _mapImages = _prefs.getBool('mapImages') ?? false;
+    _hideContent = _prefs.getBool('hideContent') ?? false;
     _rememberValues = _prefs.getBool('rememberValues') ?? true;
     _keepScreenOn = _prefs.getBool('keepScreenOn') ?? false;
     _backgroundConnection = _prefs.getBool('backgroundConnection') ?? false;
@@ -128,6 +132,8 @@ class AppSettings extends ChangeNotifier {
   late bool _confirmDestructive;
   late PayloadFormat _defaultFormat;
   late bool _showSysTopics;
+  late bool _mapImages;
+  late bool _hideContent;
   late bool _rememberValues;
   late bool _keepScreenOn;
   late bool _backgroundConnection;
@@ -217,6 +223,25 @@ class AppSettings extends ChangeNotifier {
   set showSysTopics(bool v) {
     _showSysTopics = v;
     _prefs.setBool('showSysTopics', v);
+    notifyListeners();
+  }
+
+  /// Load street images from openstreetmap.org in the map. Off until the user
+  /// agrees, because the server sees which area is looked at.
+  bool get mapImages => _mapImages;
+  set mapImages(bool v) {
+    _mapImages = v;
+    _prefs.setBool('mapImages', v);
+    notifyListeners();
+  }
+
+  /// Hide the app's content in the app switcher (and, on Android, in
+  /// screenshots). The native side reads this key as well.
+  bool get hideContent => _hideContent;
+  set hideContent(bool v) {
+    _hideContent = v;
+    _prefs.setBool('hideContent', v);
+    ScreenPrivacy.apply(v);
     notifyListeners();
   }
 }

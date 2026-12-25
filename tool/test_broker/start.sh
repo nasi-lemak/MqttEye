@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Starts a local Mosquitto broker for the integration tests with TCP, TLS,
-# WebSocket, secure WebSocket and password protected listeners.
+# WebSocket, secure WebSocket, password protected and restricted listeners.
 #
 #   eval "$(tool/test_broker/start.sh)"
 #   flutter test test/integration
@@ -60,7 +60,13 @@ certfile $DIR/server.crt
 keyfile $DIR/server.key
 require_certificate true
 allow_anonymous true
+listener 18836 127.0.0.1
+allow_anonymous true
+acl_file $DIR/acl
 CONF
+# Anonymous clients may use it/ only: for refused publishes and subscriptions.
+echo "topic readwrite it/#" > acl
+chmod 0700 acl
 
 # As root Mosquitto drops to the `mosquitto` user, which can't read the
 # private temp dir; keep running as root instead.

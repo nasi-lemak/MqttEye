@@ -95,7 +95,23 @@ void main() {
         child: const MaterialApp(home: ProfileEditorScreen()),
       ),
     );
+    await tester.tap(find.text('Any MQTT broker'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Azure IoT Hub'),
+      100,
+      scrollable: find.byType(Scrollable).last,
+    );
     await tester.tap(find.text('Azure IoT Hub'));
+    await tester.pumpAndSettle();
+    expect(find.text('Device primary key'), findsOneWidget);
+    expect(find.text('Username (optional)'), findsNothing);
+    await tester.scrollUntilVisible(
+      find.text('Protocol and session'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Protocol and session'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
       find.text('Device ID'),
@@ -103,8 +119,6 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('Device ID'), findsOneWidget);
-    expect(find.text('Device primary key'), findsOneWidget);
     expect(find.textContaining('SAS token is created'), findsWidgets);
-    expect(find.text('Username'), findsNothing);
   });
 }

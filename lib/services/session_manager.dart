@@ -145,6 +145,47 @@ class SessionManager extends ChangeNotifier {
     await baselines?.deleteExcept(ids);
   }
 
+  /// What is stored on this device, in bytes.
+  Future<({int values, int snapshots, int recordings})> storageUse() async => (
+    values: await _size(snapshots?.dir),
+    snapshots: await _size(baselines?.dir),
+    recordings: await _size(recordingsDir),
+  );
+
+  static Future<int> _size(Directory? dir) async {
+    if (dir == null || !await dir.exists()) return 0;
+    var n = 0;
+    await for (final e in dir.list(recursive: true)) {
+      if (e is! File) continue;
+      try {
+        n += await e.length();
+      } on FileSystemException {
+        // Deleted or replaced while counting.
+      }
+    }
+    return n;
+  }
+
+  Future<void> deleteSavedValues() async {
+    _savedVersion.clear();
+    await snapshots?.deleteExcept(const {});
+  }
+
+  Future<void> deleteAllSnapshots() async => baselines?.deleteExcept(const {});
+
+  /// Deletes all recordings except those still being written.
+  Future<void> deleteAllRecordings() async {
+    final dir = recordingsDir;
+    if (dir == null || !await dir.exists()) return;
+    final open = {
+      for (final s in _sessions.values)
+        if (s.recording case final r?) r.file.path,
+    };
+    await for (final e in dir.list()) {
+      if (e is File && !open.contains(e.path)) await e.delete();
+    }
+  }
+
   /// Recordings made on [profile].
   Future<List<RecordingInfo>> recordingsOf(ConnectionProfile profile) async {
     final dir = recordingsDir;

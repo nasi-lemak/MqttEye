@@ -83,7 +83,7 @@ void main() {
     await tester.pumpAndSettle();
     final chart = tester.widget<MultiChart>(find.byType(MultiChart));
     expect(chart.series.length, 2);
-    await tester.tap(find.text('Normalize'));
+    await tester.tap(find.text('Own scale each'));
     await tester.pumpAndSettle();
     expect(
       tester.widget<MultiChart>(find.byType(MultiChart)).normalize,

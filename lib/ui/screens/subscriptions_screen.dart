@@ -199,10 +199,13 @@ class SubscriptionsScreen extends StatelessWidget {
                         .where((n) => TopicMatcher.matches(s.filter, n.path))
                         .length;
                     return ListTile(
-                      leading: Switch(
-                        value: s.enabled,
-                        onChanged: (v) =>
-                            session.setSubscriptionEnabled(s.filter, v),
+                      leading: Semantics(
+                        label: 'Receive ${s.filter}',
+                        child: Switch(
+                          value: s.enabled,
+                          onChanged: (v) =>
+                              session.setSubscriptionEnabled(s.filter, v),
+                        ),
                       ),
                       title: Text(
                         s.filter,
@@ -214,10 +217,10 @@ class SubscriptionsScreen extends StatelessWidget {
                           spacing: 6,
                           runSpacing: 4,
                           children: [
-                            _StatusTag(status),
+                            _StatusTag(status, connected: session.isConnected),
                             QosTag(s.qos),
                             Tag('$matched topics'),
-                            if (isV5 && s.noLocal) const Tag('no local'),
+                            if (isV5 && s.noLocal) const Tag('No local'),
                           ],
                         ),
                       ),
@@ -236,7 +239,20 @@ class SubscriptionsScreen extends StatelessWidget {
                       trailing: IconButton(
                         tooltip: 'Unsubscribe',
                         icon: const Icon(Icons.delete_outline),
-                        onPressed: () => session.removeSubscription(s.filter),
+                        onPressed: () {
+                          session.removeSubscription(s.filter);
+                          ScaffoldMessenger.of(context)
+                            ..hideCurrentSnackBar()
+                            ..showSnackBar(
+                              SnackBar(
+                                content: Text('Unsubscribed from ${s.filter}'),
+                                action: SnackBarAction(
+                                  label: 'Undo',
+                                  onPressed: () => session.addSubscription(s),
+                                ),
+                              ),
+                            );
+                        },
                       ),
                     );
                   },
@@ -248,20 +264,23 @@ class SubscriptionsScreen extends StatelessWidget {
 }
 
 class _StatusTag extends StatelessWidget {
-  const _StatusTag(this.status);
+  const _StatusTag(this.status, {required this.connected});
   final SubscriptionStatus status;
+  final bool connected;
 
   @override
   Widget build(BuildContext context) {
     switch (status) {
       case SubscriptionStatus.active:
-        return Tag('active', color: context.colors.success);
+        return Tag('Receiving', color: context.colors.success);
       case SubscriptionStatus.pending:
-        return Tag('pending', color: context.colors.warning);
+        return connected
+            ? Tag('Waiting for broker', color: context.colors.warning)
+            : const Tag('Not connected');
       case SubscriptionStatus.failed:
-        return Tag('rejected', color: context.colors.danger);
+        return Tag('Refused by broker', color: context.colors.danger);
       case SubscriptionStatus.inactive:
-        return const Tag('inactive');
+        return const Tag('Off');
     }
   }
 }

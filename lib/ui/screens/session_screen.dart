@@ -115,7 +115,9 @@ class _SessionScreenState extends State<SessionScreen> {
       DashboardTab(session: session),
       ToolsTab(session: session),
     ];
-    final wide = isWide(context);
+    final size = MediaQuery.sizeOf(context);
+    // Phones on their side have no height to spare for a bar at the bottom.
+    final wide = isWide(context) || size.height < 480 && size.width > 560;
     final canPause =
         !session.isReplay &&
         (view.tab == WorkspaceTab.topics || view.tab == WorkspaceTab.stream);

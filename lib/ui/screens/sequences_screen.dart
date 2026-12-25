@@ -139,7 +139,8 @@ class SequenceEditorScreen extends StatefulWidget {
   State<SequenceEditorScreen> createState() => _SequenceEditorScreenState();
 }
 
-class _SequenceEditorScreenState extends State<SequenceEditorScreen> {
+class _SequenceEditorScreenState extends State<SequenceEditorScreen>
+    with UnsavedEdits {
   late final PublishSequence _seq =
       widget.initial?.copy() ?? PublishSequence(steps: [SequenceStep()]);
   final _form = GlobalKey<FormState>();
@@ -157,115 +158,120 @@ class _SequenceEditorScreenState extends State<SequenceEditorScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.initial == null ? 'New sequence' : 'Edit sequence'),
-        actions: [
-          if (widget.initial != null)
-            IconButton(
-              tooltip: 'Delete',
-              icon: const Icon(Icons.delete_outline),
-              onPressed: () async {
-                if (!await confirm(
-                  context,
-                  title: 'Delete "${_seq.name}"?',
-                  confirmLabel: 'Delete',
-                  destructive: true,
-                )) {
-                  return;
-                }
-                widget.session.removeSequence(_seq.id);
-                if (context.mounted) Navigator.pop(context);
-              },
-            ),
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: FilledButton(
-              onPressed: () {
-                if (_save()) Navigator.pop(context);
-              },
-              child: const Text('Save'),
-            ),
+    return guardEdits(
+      Scaffold(
+        appBar: AppBar(
+          title: Text(
+            widget.initial == null ? 'New sequence' : 'Edit sequence',
           ),
-        ],
-      ),
-      body: Form(
-        key: _form,
-        child: CenteredList(
-          lazy: false,
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-          children: [
-            TextFormField(
-              initialValue: _seq.name,
-              decoration: const InputDecoration(labelText: 'Name'),
-              onSaved: (v) =>
-                  _seq.name = v!.trim().isEmpty ? 'Sequence' : v.trim(),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                const Text('Run'),
-                const SizedBox(width: 12),
-                DropdownButton<int>(
-                  value: _seq.repeat,
-                  items: [
-                    for (final (n, label) in [
-                      (1, 'once'),
-                      (2, '2×'),
-                      (5, '5×'),
-                      (10, '10×'),
-                      (100, '100×'),
-                      (0, 'until stopped'),
-                      // Imported sequences may use another count.
-                      if (!const {0, 1, 2, 5, 10, 100}.contains(_seq.repeat))
-                        (_seq.repeat, '${_seq.repeat}×'),
-                    ])
-                      DropdownMenuItem(value: n, child: Text(label)),
-                  ],
-                  onChanged: (v) => setState(() => _seq.repeat = v!),
-                ),
-              ],
-            ),
-            const SizedBox(height: 4),
-            Text(Placeholders.help, style: theme.textTheme.bodySmall),
-            for (final (i, step) in _seq.steps.indexed)
-              _StepCard(
-                key: _keys.putIfAbsent(step, GlobalKey.new),
-                index: i,
-                step: step,
-                session: widget.session,
-                canMoveUp: i > 0,
-                canMoveDown: i < _seq.steps.length - 1,
-                onMove: (d) => setState(() {
-                  _form.currentState!.save();
-                  _seq.steps
-                    ..removeAt(i)
-                    ..insert(i + d, step);
-                }),
-                onDuplicate: () => setState(() {
-                  _form.currentState!.save();
-                  _seq.steps.insert(i + 1, step.copy());
-                }),
-                onRemove: _seq.steps.length == 1
-                    ? null
-                    : () => setState(() {
-                        _form.currentState!.save();
-                        _seq.steps.removeAt(i);
-                      }),
+          actions: [
+            if (widget.initial != null)
+              IconButton(
+                tooltip: 'Delete',
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () async {
+                  if (!await confirm(
+                    context,
+                    title: 'Delete "${_seq.name}"?',
+                    confirmLabel: 'Delete',
+                    destructive: true,
+                  )) {
+                    return;
+                  }
+                  widget.session.removeSequence(_seq.id);
+                  if (context.mounted) Navigator.pop(context);
+                },
               ),
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: () => setState(() {
-                _form.currentState!.save();
-                final last = _seq.steps.lastOrNull;
-                _seq.steps.add(
-                  SequenceStep(topic: last?.topic ?? '', qos: last?.qos ?? 0),
-                );
-              }),
-              icon: const Icon(Icons.add),
-              label: const Text('Add step'),
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: FilledButton(
+                onPressed: () {
+                  if (_save()) Navigator.pop(context);
+                },
+                child: const Text('Save'),
+              ),
             ),
           ],
+        ),
+        body: Form(
+          key: _form,
+          onChanged: markEdited,
+          child: CenteredList(
+            lazy: false,
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+            children: [
+              TextFormField(
+                initialValue: _seq.name,
+                decoration: const InputDecoration(labelText: 'Name'),
+                onSaved: (v) =>
+                    _seq.name = v!.trim().isEmpty ? 'Sequence' : v.trim(),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  const Text('Run'),
+                  const SizedBox(width: 12),
+                  DropdownButton<int>(
+                    value: _seq.repeat,
+                    items: [
+                      for (final (n, label) in [
+                        (1, 'once'),
+                        (2, '2×'),
+                        (5, '5×'),
+                        (10, '10×'),
+                        (100, '100×'),
+                        (0, 'until stopped'),
+                        // Imported sequences may use another count.
+                        if (!const {0, 1, 2, 5, 10, 100}.contains(_seq.repeat))
+                          (_seq.repeat, '${_seq.repeat}×'),
+                      ])
+                        DropdownMenuItem(value: n, child: Text(label)),
+                    ],
+                    onChanged: (v) => setState(() => _seq.repeat = v!),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(Placeholders.help, style: theme.textTheme.bodySmall),
+              for (final (i, step) in _seq.steps.indexed)
+                _StepCard(
+                  key: _keys.putIfAbsent(step, GlobalKey.new),
+                  index: i,
+                  step: step,
+                  session: widget.session,
+                  canMoveUp: i > 0,
+                  canMoveDown: i < _seq.steps.length - 1,
+                  onMove: (d) => setState(() {
+                    _form.currentState!.save();
+                    _seq.steps
+                      ..removeAt(i)
+                      ..insert(i + d, step);
+                  }),
+                  onDuplicate: () => setState(() {
+                    _form.currentState!.save();
+                    _seq.steps.insert(i + 1, step.copy());
+                  }),
+                  onRemove: _seq.steps.length == 1
+                      ? null
+                      : () => setState(() {
+                          _form.currentState!.save();
+                          _seq.steps.removeAt(i);
+                        }),
+                ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () => setState(() {
+                  _form.currentState!.save();
+                  final last = _seq.steps.lastOrNull;
+                  _seq.steps.add(
+                    SequenceStep(topic: last?.topic ?? '', qos: last?.qos ?? 0),
+                  );
+                }),
+                icon: const Icon(Icons.add),
+                label: const Text('Add step'),
+              ),
+            ],
+          ),
         ),
       ),
     );

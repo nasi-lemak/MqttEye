@@ -678,8 +678,21 @@ class PublishFormState extends State<PublishForm> {
       ),
     );
     if (ok != true || name.text.trim().isEmpty) return;
-    session.saveTemplate(_snapshot(name.text.trim()));
-    if (mounted) showSnack(context, 'Saved "${name.text.trim()}"');
+    final label = name.text.trim();
+    final snapshot = _snapshot(label);
+    if (session.profile.templates.any((t) => t.name == label)) {
+      if (!mounted) return;
+      if (!await confirm(
+        context,
+        title: 'Replace "$label"?',
+        message: 'Another saved message has this name.',
+        confirmLabel: 'Replace',
+      )) {
+        return;
+      }
+    }
+    session.saveTemplate(snapshot);
+    if (mounted) showSnack(context, 'Saved "$label"');
   }
 
   void _formatJson({required bool pretty}) {

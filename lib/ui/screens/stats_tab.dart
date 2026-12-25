@@ -67,11 +67,12 @@ class _StatsTabState extends State<StatsTab> {
                   children: [
                     StatusDot(state: session.state),
                     const SizedBox(width: 8),
-                    Text(
-                      stateLabel(session.state),
-                      style: theme.textTheme.titleMedium,
+                    Expanded(
+                      child: Text(
+                        stateLabel(session.state),
+                        style: theme.textTheme.titleMedium,
+                      ),
                     ),
-                    const Spacer(),
                     if (uptime != null)
                       Text(
                         Fmt.duration(uptime),
@@ -98,13 +99,7 @@ class _StatsTabState extends State<StatsTab> {
           ),
         ),
         const SizedBox(height: 12),
-        GridView.count(
-          crossAxisCount: 3,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 10,
-          crossAxisSpacing: 10,
-          childAspectRatio: 1.35,
+        _TileGrid(
           children: [
             _tile(
               context,
@@ -159,15 +154,16 @@ class _StatsTabState extends State<StatsTab> {
               children: [
                 Row(
                   children: [
-                    Text(
-                      'Messages / second',
-                      style: theme.textTheme.titleSmall,
+                    Expanded(
+                      child: Text(
+                        'Messages per second',
+                        style: theme.textTheme.titleSmall,
+                      ),
                     ),
-                    const Spacer(),
                     Text(
                       s.incomingRate(now).toStringAsFixed(1),
                       style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
@@ -203,7 +199,7 @@ class _StatsTabState extends State<StatsTab> {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 16,
-                        vertical: 8,
+                        vertical: 12,
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -379,34 +375,7 @@ class _StatsTabState extends State<StatsTab> {
     EventLevel.info => theme.colorScheme.outline,
   };
 
-  Widget _kv(BuildContext context, String k, String v) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 120,
-            child: Text(
-              k,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          Expanded(
-            child: SelectableText(
-              v,
-              style: theme.textTheme.bodySmall?.copyWith(
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _kv(BuildContext context, String k, String v) => FactRow(k, v);
 
   Widget _tile(
     BuildContext context,
@@ -418,31 +387,74 @@ class _StatsTabState extends State<StatsTab> {
     final theme = Theme.of(context);
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(10),
+        padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Icon(icon, size: 18, color: color),
+            const SizedBox(height: 6),
             FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
               child: Text(
                 value,
                 style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),
             Text(
               label,
-              style: theme.textTheme.labelSmall?.copyWith(
+              style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Equal columns whose rows are as tall as their tallest tile.
+class _TileGrid extends StatelessWidget {
+  const _TileGrid({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final scale = MediaQuery.textScalerOf(context).scale(10) / 10;
+    return LayoutBuilder(
+      builder: (context, box) {
+        final columns = box.maxWidth / scale < 280
+            ? 2
+            : box.maxWidth / scale > 700
+            ? 6
+            : 3;
+        return Column(
+          children: [
+            for (var i = 0; i < children.length; i += columns)
+              Padding(
+                padding: EdgeInsets.only(top: i == 0 ? 0 : 10),
+                child: IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var c = i; c < i + columns; c++) ...[
+                        if (c > i) const SizedBox(width: 10),
+                        Expanded(
+                          child: c < children.length
+                              ? children[c]
+                              : const SizedBox.shrink(),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }

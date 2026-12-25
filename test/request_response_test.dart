@@ -4,11 +4,11 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mqtteye/models/mqtt_message.dart';
-import 'package:mqtteye/ui/screens/publish_tab.dart';
 import 'package:mqtteye/models/connection_profile.dart';
+import 'package:mqtteye/models/mqtt_message.dart';
 import 'package:mqtteye/services/broker_session.dart';
 import 'package:mqtteye/services/mqtt_transport.dart';
+import 'package:mqtteye/ui/screens/publish_tab.dart';
 
 import 'fake_transport.dart';
 

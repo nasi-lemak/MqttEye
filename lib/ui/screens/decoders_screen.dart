@@ -88,7 +88,8 @@ class DecoderEditorScreen extends StatefulWidget {
   State<DecoderEditorScreen> createState() => _DecoderEditorScreenState();
 }
 
-class _DecoderEditorScreenState extends State<DecoderEditorScreen> {
+class _DecoderEditorScreenState extends State<DecoderEditorScreen>
+    with UnsavedEdits {
   late final CustomDecoder d =
       widget.decoder?.copy() ?? CustomDecoder(topicFilter: widget.topic ?? '#');
   late final _topic = TextEditingController(text: d.topicFilter);
@@ -142,104 +143,113 @@ class _DecoderEditorScreenState extends State<DecoderEditorScreen> {
       preview = d.decode(fresh);
     }
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.decoder == null ? 'New decoder' : 'Edit decoder'),
-        actions: [
-          if (widget.decoder != null)
-            IconButton(
-              tooltip: 'Delete',
-              icon: const Icon(Icons.delete_outline),
-              onPressed: () {
-                widget.session.removeDecoder(d.id);
-                Navigator.pop(context);
-              },
-            ),
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: FilledButton(onPressed: _save, child: const Text('Save')),
-          ),
-        ],
-      ),
-      // Not a lazy list: fields scrolled away keep their edits.
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 48),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            TextFormField(
-              initialValue: d.name,
-              decoration: const InputDecoration(labelText: 'Name'),
-              onChanged: (v) => d.name = v,
-            ),
-            const SizedBox(height: 12),
-            TopicField(
-              controller: _topic,
-              topics: () => widget.session.tree.allTopicNames,
-              label: 'Topic filter',
-              hint: 'sensors/+/raw',
-              onChanged: (_) => setState(() {}),
-            ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<DecoderKind>(
-              initialValue: d.kind,
-              decoration: const InputDecoration(labelText: 'Type'),
-              items: [
-                for (final k in DecoderKind.values)
-                  DropdownMenuItem(value: k, child: Text(k.label)),
-              ],
-              onChanged: (v) => setState(() => d.kind = v!),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text(d.kind.description, style: theme.textTheme.bodySmall),
-            ),
-            const SizedBox(height: 12),
-            ...switch (d.kind) {
-              DecoderKind.binary => _binaryEditor(context),
-              DecoderKind.delimited => _delimitedEditor(),
-              DecoderKind.regex => _regexEditor(),
-              DecoderKind.keyValue => _kvEditor(),
-            },
-            const SectionHeader(
-              'Preview',
-              padding: EdgeInsets.fromLTRB(0, 24, 0, 8),
-            ),
-            if (sample == null)
-              Text(
-                'No message received on a matching topic yet.',
-                style: theme.textTheme.bodySmall,
-              )
-            else ...[
-              Text(
-                '${sample.topic} · ${PayloadCodec.preview(sample.decoded, sample.payload, maxLength: 60)}',
-                style: AppTheme.mono(context, size: 11.5),
+    return guardEdits(
+      Scaffold(
+        appBar: AppBar(
+          title: Text(widget.decoder == null ? 'New decoder' : 'Edit decoder'),
+          actions: [
+            if (widget.decoder != null)
+              IconButton(
+                tooltip: 'Delete',
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () {
+                  widget.session.removeDecoder(d.id);
+                  Navigator.pop(context);
+                },
               ),
-              const SizedBox(height: 8),
-              preview == null
-                  ? Text(
-                      'The latest payload does not fit this decoder.',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: context.colors.danger,
-                      ),
-                    )
-                  : PayloadView(
-                      message:
-                          MqttMessageRecord(
-                              id: 0,
-                              topic: sample.topic,
-                              payload: sample.payload,
-                              qos: 0,
-                              retain: false,
-                              timestamp: sample.timestamp,
-                            )
-                            ..decoded = DecodedPayload.structured(
-                              'Preview',
-                              preview,
-                            ),
-                    ),
-            ],
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: FilledButton(onPressed: _save, child: const Text('Save')),
+            ),
           ],
+        ),
+        // Not a lazy list: fields scrolled away keep their edits.
+        body: Form(
+          onChanged: markEdited,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 48),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextFormField(
+                  initialValue: d.name,
+                  decoration: const InputDecoration(labelText: 'Name'),
+                  onChanged: (v) => d.name = v,
+                ),
+                const SizedBox(height: 12),
+                TopicField(
+                  controller: _topic,
+                  topics: () => widget.session.tree.allTopicNames,
+                  label: 'Topic filter',
+                  hint: 'sensors/+/raw',
+                  onChanged: (_) => setState(() {}),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<DecoderKind>(
+                  isExpanded: true,
+                  initialValue: d.kind,
+                  decoration: const InputDecoration(labelText: 'Type'),
+                  items: [
+                    for (final k in DecoderKind.values)
+                      DropdownMenuItem(value: k, child: Text(k.label)),
+                  ],
+                  onChanged: (v) => setState(() => d.kind = v!),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    d.kind.description,
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                ...switch (d.kind) {
+                  DecoderKind.binary => _binaryEditor(context),
+                  DecoderKind.delimited => _delimitedEditor(),
+                  DecoderKind.regex => _regexEditor(),
+                  DecoderKind.keyValue => _kvEditor(),
+                },
+                const SectionHeader(
+                  'Preview',
+                  padding: EdgeInsets.fromLTRB(0, 24, 0, 8),
+                ),
+                if (sample == null)
+                  Text(
+                    'No message received on a matching topic yet.',
+                    style: theme.textTheme.bodySmall,
+                  )
+                else ...[
+                  Text(
+                    '${sample.topic} · ${PayloadCodec.preview(sample.decoded, sample.payload, maxLength: 60)}',
+                    style: AppTheme.mono(context, size: 11.5),
+                  ),
+                  const SizedBox(height: 8),
+                  preview == null
+                      ? Text(
+                          'The latest payload does not fit this decoder.',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: context.colors.danger,
+                          ),
+                        )
+                      : PayloadView(
+                          message:
+                              MqttMessageRecord(
+                                  id: 0,
+                                  topic: sample.topic,
+                                  payload: sample.payload,
+                                  qos: 0,
+                                  retain: false,
+                                  timestamp: sample.timestamp,
+                                )
+                                ..decoded = DecodedPayload.structured(
+                                  'Preview',
+                                  preview,
+                                ),
+                        ),
+                ],
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -247,6 +257,7 @@ class _DecoderEditorScreenState extends State<DecoderEditorScreen> {
 
   List<Widget> _binaryEditor(BuildContext context) => [
     DropdownButtonFormField<BinarySource>(
+      isExpanded: true,
       initialValue: d.source,
       decoration: const InputDecoration(labelText: 'Bytes come from'),
       items: [

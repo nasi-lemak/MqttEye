@@ -11,6 +11,7 @@ class SnapshotStore {
   SnapshotStore(this._dir);
 
   final Directory _dir;
+  Directory get dir => _dir;
 
   /// Limits that keep snapshots small and quick to load.
   static const maxTopics = 20000;

@@ -67,8 +67,12 @@ class ChecksScreen extends StatelessWidget {
                   leading: Icon(
                     (session.checkStats[c.id]?.$2 ?? 0) > 0
                         ? Icons.error_outline
+                        // Nothing looked at yet is not a pass.
+                        : (session.checkStats[c.id]?.$1 ?? 0) == 0
+                        ? Icons.hourglass_empty
                         : Icons.check_circle_outline,
-                    color: !c.enabled
+                    color:
+                        !c.enabled || (session.checkStats[c.id]?.$1 ?? 0) == 0
                         ? theme.colorScheme.outline
                         : (session.checkStats[c.id]?.$2 ?? 0) > 0
                         ? context.colors.danger
@@ -80,7 +84,9 @@ class ChecksScreen extends StatelessWidget {
                       c.topicFilter,
                       '${c.fields.length} field${c.fields.length == 1 ? '' : 's'}',
                       if (session.checkStats[c.id] case (final n, final bad))
-                        '${Fmt.compact(n)} checked, ${Fmt.compact(bad)} failed',
+                        '${Fmt.compact(n)} checked, ${Fmt.compact(bad)} failed'
+                      else if (c.enabled)
+                        'no message yet',
                       if (!c.enabled) 'off',
                     ].join(' · '),
                     style: theme.textTheme.bodySmall,
@@ -131,7 +137,8 @@ class CheckEditorScreen extends StatefulWidget {
   State<CheckEditorScreen> createState() => _CheckEditorScreenState();
 }
 
-class _CheckEditorScreenState extends State<CheckEditorScreen> {
+class _CheckEditorScreenState extends State<CheckEditorScreen>
+    with UnsavedEdits {
   late final PayloadCheck _c = widget.initial?.copy() ?? PayloadCheck();
   final _form = GlobalKey<FormState>();
   late final _filter = TextEditingController(text: _c.topicFilter);
@@ -187,118 +194,123 @@ class _CheckEditorScreenState extends State<CheckEditorScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.initial == null ? 'New check' : 'Edit check'),
-        actions: [
-          if (widget.initial != null)
-            IconButton(
-              tooltip: 'Delete',
-              icon: const Icon(Icons.delete_outline),
-              onPressed: () {
-                widget.session.removeCheck(_c.id);
-                Navigator.pop(context);
-              },
-            ),
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: FilledButton(onPressed: _save, child: const Text('Save')),
-          ),
-        ],
-      ),
-      body: Form(
-        key: _form,
-        child: CenteredList(
-          lazy: false,
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-          children: [
-            TextFormField(
-              initialValue: _c.name,
-              decoration: const InputDecoration(
-                labelText: 'Name (optional)',
-                hintText: 'e.g. Thermostat telemetry',
+    return guardEdits(
+      Scaffold(
+        appBar: AppBar(
+          title: Text(widget.initial == null ? 'New check' : 'Edit check'),
+          actions: [
+            if (widget.initial != null)
+              IconButton(
+                tooltip: 'Delete',
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () {
+                  widget.session.removeCheck(_c.id);
+                  Navigator.pop(context);
+                },
               ),
-              onSaved: (v) => _c.name = v!.trim(),
-            ),
-            const SizedBox(height: 8),
-            TopicField(
-              controller: _filter,
-              topics: () => widget.session.tree.allTopicNames,
-              label: 'Topic filter',
-              hint: 'sensors/+/state',
-              validator: (v) {
-                final s = v?.trim() ?? '';
-                if (s.isEmpty) return 'Required';
-                return TopicMatcher.validateFilter(s);
-              },
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('On'),
-              value: _c.enabled,
-              onChanged: (v) => setState(() => _c.enabled = v),
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Must be valid JSON'),
-              value: _c.mustBeJson,
-              onChanged: (v) => setState(() => _c.mustBeJson = v),
-            ),
-            TextFormField(
-              initialValue: _c.maxBytes == 0 ? '' : '${_c.maxBytes ~/ 1024}',
-              keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
-                labelText: 'Maximum size (KB, optional)',
-              ),
-              validator: (v) {
-                final s = v?.trim() ?? '';
-                return s.isEmpty || (int.tryParse(s) ?? -1) >= 0 ? null : 'KB';
-              },
-              onSaved: (v) =>
-                  _c.maxBytes = (int.tryParse(v!.trim()) ?? 0) * 1024,
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Alert me about problems'),
-              subtitle: const Text(
-                'System notification, at most once a minute per topic',
-              ),
-              value: _c.notify,
-              onChanged: (v) => setState(() => _c.notify = v),
-            ),
-            SectionHeader(
-              'Fields',
-              padding: const EdgeInsets.fromLTRB(0, 16, 0, 4),
-              trailing: TextButton.icon(
-                onPressed: _learn,
-                icon: const Icon(Icons.auto_fix_high, size: 18),
-                label: const Text('Learn from data'),
-              ),
-            ),
-            if (_c.fields.isEmpty)
-              Text(
-                'No field rules: only JSON validity and size are checked.',
-                style: theme.textTheme.bodySmall,
-              ),
-            for (final (i, f) in _c.fields.indexed)
-              _FieldRow(
-                key: ValueKey((_version, f)),
-                field: f,
-                onRemove: () => setState(() {
-                  _form.currentState?.save();
-                  _c.fields.removeAt(i);
-                }),
-              ),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: () => setState(() {
-                _form.currentState?.save();
-                _c.fields.add(FieldExpectation());
-              }),
-              icon: const Icon(Icons.add),
-              label: const Text('Add field'),
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: FilledButton(onPressed: _save, child: const Text('Save')),
             ),
           ],
+        ),
+        body: Form(
+          key: _form,
+          onChanged: markEdited,
+          child: CenteredList(
+            lazy: false,
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+            children: [
+              TextFormField(
+                initialValue: _c.name,
+                decoration: const InputDecoration(
+                  labelText: 'Name (optional)',
+                  hintText: 'e.g. Thermostat telemetry',
+                ),
+                onSaved: (v) => _c.name = v!.trim(),
+              ),
+              const SizedBox(height: 8),
+              TopicField(
+                controller: _filter,
+                topics: () => widget.session.tree.allTopicNames,
+                label: 'Topic filter',
+                hint: 'sensors/+/state',
+                validator: (v) {
+                  final s = v?.trim() ?? '';
+                  if (s.isEmpty) return 'Required';
+                  return TopicMatcher.validateFilter(s);
+                },
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('On'),
+                value: _c.enabled,
+                onChanged: (v) => setState(() => _c.enabled = v),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Must be valid JSON'),
+                value: _c.mustBeJson,
+                onChanged: (v) => setState(() => _c.mustBeJson = v),
+              ),
+              TextFormField(
+                initialValue: _c.maxBytes == 0 ? '' : '${_c.maxBytes ~/ 1024}',
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'Maximum size (KB, optional)',
+                ),
+                validator: (v) {
+                  final s = v?.trim() ?? '';
+                  return s.isEmpty || (int.tryParse(s) ?? -1) >= 0
+                      ? null
+                      : 'KB';
+                },
+                onSaved: (v) =>
+                    _c.maxBytes = (int.tryParse(v!.trim()) ?? 0) * 1024,
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Alert me about problems'),
+                subtitle: const Text(
+                  'System notification, at most once a minute per topic',
+                ),
+                value: _c.notify,
+                onChanged: (v) => setState(() => _c.notify = v),
+              ),
+              SectionHeader(
+                'Fields',
+                padding: const EdgeInsets.fromLTRB(0, 16, 0, 4),
+                trailing: TextButton.icon(
+                  onPressed: _learn,
+                  icon: const Icon(Icons.auto_fix_high, size: 18),
+                  label: const Text('Learn from data'),
+                ),
+              ),
+              if (_c.fields.isEmpty)
+                Text(
+                  'No field rules: only JSON validity and size are checked.',
+                  style: theme.textTheme.bodySmall,
+                ),
+              for (final (i, f) in _c.fields.indexed)
+                _FieldRow(
+                  key: ValueKey((_version, f)),
+                  field: f,
+                  onRemove: () => setState(() {
+                    _form.currentState?.save();
+                    _c.fields.removeAt(i);
+                  }),
+                ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () => setState(() {
+                  _form.currentState?.save();
+                  _c.fields.add(FieldExpectation());
+                }),
+                icon: const Icon(Icons.add),
+                label: const Text('Add field'),
+              ),
+            ],
+          ),
         ),
       ),
     );

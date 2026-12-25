@@ -228,22 +228,25 @@ class _PayloadViewState extends State<PayloadView> {
             Expanded(
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: DropdownButton<PayloadFormat>(
-                  value: format,
-                  underline: const SizedBox.shrink(),
-                  style: theme.textTheme.bodyMedium,
-                  items: [
-                    for (final f in PayloadFormat.values)
-                      DropdownMenuItem(
-                        value: f,
-                        child: Text(
-                          f == PayloadFormat.auto
-                              ? 'Decoded${_kind(d)}'
-                              : 'As ${f.label}',
+                child: IntrinsicWidth(
+                  child: DropdownButton<PayloadFormat>(
+                    isExpanded: true,
+                    value: format,
+                    underline: const SizedBox.shrink(),
+                    style: theme.textTheme.bodyMedium,
+                    items: [
+                      for (final f in PayloadFormat.values)
+                        DropdownMenuItem(
+                          value: f,
+                          child: Text(
+                            f == PayloadFormat.auto
+                                ? 'Decoded${_kind(d)}'
+                                : 'As ${f.label}',
+                          ),
                         ),
-                      ),
-                  ],
-                  onChanged: (f) => setState(() => _format = f),
+                    ],
+                    onChanged: (f) => setState(() => _format = f),
+                  ),
                 ),
               ),
             ),
@@ -352,9 +355,12 @@ class ImagePayload extends StatelessWidget {
       image.bytes,
       fit: BoxFit.contain,
       gaplessPlayback: true,
-      errorBuilder: (_, _, _) => Text(
-        'Could not decode this ${image.format} image',
-        style: theme.textTheme.bodySmall,
+      errorBuilder: (_, _, _) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Text(
+          'Could not decode this ${image.format} image',
+          style: theme.textTheme.bodySmall,
+        ),
       ),
     );
     return Column(

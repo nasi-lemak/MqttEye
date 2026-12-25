@@ -88,13 +88,6 @@ class _DashboardTabState extends State<DashboardTab> {
         final showPages = pages.length > 1 || (_editing && !widget.kiosk);
         return Scaffold(
           backgroundColor: Colors.transparent,
-          floatingActionButton: widget.kiosk
-              ? null
-              : FloatingActionButton(
-                  tooltip: 'Add tile',
-                  onPressed: _edit,
-                  child: const Icon(Icons.add),
-                ),
           body: session.tiles.isEmpty && pages.length == 1
               ? EmptyState(
                   icon: Icons.dashboard_customize_outlined,
@@ -124,12 +117,7 @@ class _DashboardTabState extends State<DashboardTab> {
                     final w =
                         (box.maxWidth - pad * 2 - gap * (cols - 1)) / cols;
                     return ListView(
-                      padding: EdgeInsets.fromLTRB(
-                        pad,
-                        8,
-                        pad,
-                        widget.kiosk ? 16 : 96,
-                      ),
+                      padding: EdgeInsets.fromLTRB(pad, 8, pad, 16),
                       children: [
                         if (!widget.kiosk)
                           Row(
@@ -146,6 +134,11 @@ class _DashboardTabState extends State<DashboardTab> {
                                   icon: const Icon(Icons.post_add),
                                   onPressed: () => _addPage(context),
                                 ),
+                              IconButton(
+                                tooltip: 'Add tile',
+                                icon: const Icon(Icons.add),
+                                onPressed: _edit,
+                              ),
                               IconButton(
                                 tooltip: 'Full screen (kiosk)',
                                 icon: const Icon(Icons.fullscreen),
@@ -179,7 +172,7 @@ class _DashboardTabState extends State<DashboardTab> {
                             padding: const EdgeInsets.symmetric(vertical: 48),
                             child: Center(
                               child: Text(
-                                widget.kiosk ? 'No tiles on this page' : 'No tiles on this page yet. Tap + to add one.',
+                                widget.kiosk ? 'No tiles on this page' : 'No tiles on this page yet. Tap + above to add one.',
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
                             ),
@@ -339,7 +332,7 @@ class _TileCard extends StatelessWidget {
 
     final body = switch (tile.type) {
       TileType.value => _ValueBody(tile: tile, node: node, accent: accent),
-      TileType.gauge => _GaugeBody(tile: tile, message: m, accent: accent),
+      TileType.gauge => _GaugeBody(tile: tile, node: node, accent: accent),
       TileType.toggle => _ToggleBody(session: session, tile: tile, message: m),
       TileType.button => _ButtonBody(
         session: session,
@@ -562,24 +555,33 @@ class _ValueBody extends StatelessWidget {
 class _GaugeBody extends StatelessWidget {
   const _GaugeBody({
     required this.tile,
-    required this.message,
+    required this.node,
     required this.accent,
   });
   final DashboardTile tile;
-  final MqttMessageRecord? message;
+  final TopicNode? node;
   final Color accent;
 
   @override
   Widget build(BuildContext context) {
-    final v = message == null ? null : tile.numeric(message!);
-    return Gauge(
-      value: v,
-      min: tile.min,
-      max: tile.max,
-      color: accent,
-      label: v == null
-          ? '—'
-          : '${tile.formatNumber(v)}${tile.unit.isEmpty ? '' : ' ${tile.unit}'}',
+    final message = node?.last;
+    final v = message == null ? null : tile.numeric(message);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: Gauge(
+            value: v,
+            min: tile.min,
+            max: tile.max,
+            color: accent,
+            label: v == null
+                ? '—'
+                : '${tile.formatNumber(v)}${tile.unit.isEmpty ? '' : ' ${tile.unit}'}',
+          ),
+        ),
+        _Footer(node: node),
+      ],
     );
   }
 }

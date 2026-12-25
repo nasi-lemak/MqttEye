@@ -6,8 +6,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mqtteye/core/geo.dart';
 import 'package:mqtteye/models/connection_profile.dart';
 import 'package:mqtteye/models/mqtt_message.dart';
+import 'package:mqtteye/services/app_settings.dart';
 import 'package:mqtteye/services/broker_session.dart';
 import 'package:mqtteye/ui/screens/map_screen.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 var _id = 0;
 MqttMessageRecord rec(String topic, Object json) => MqttMessageRecord(
@@ -72,8 +75,13 @@ void main() {
     );
     s.ingest(rec('sensors/temp', {'t': 21}));
     s.setTopicName('fleet/van7', 'Van 7');
+    SharedPreferences.setMockInitialValues({});
+    final settings = AppSettings(await SharedPreferences.getInstance());
     await tester.pumpWidget(
-      MaterialApp(home: MapScreen(session: s, showTiles: false)),
+      ChangeNotifierProvider.value(
+        value: settings,
+        child: MaterialApp(home: MapScreen(session: s, showTiles: false)),
+      ),
     );
     await tester.pump();
     expect(find.textContaining('2 with a position'), findsOneWidget);

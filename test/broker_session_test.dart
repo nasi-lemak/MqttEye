@@ -104,6 +104,10 @@ void main() {
     final n = s.deleteRetainedSubtree(s.tree.find('dev')!);
     expect(n, 2);
     final cleared = t.publishedRequests.where((r) => r.retain);
+    // Asked with QoS 1, and nothing disappears before the broker agreed.
+    expect(cleared.every((r) => r.qos == 1), isTrue);
+    expect(s.tree.find('dev/1/state'), isNotNull);
+    await settle();
     expect(cleared.map((r) => r.topic), ['dev/1/state', 'dev/2/state']);
     expect(cleared.every((r) => r.payload.isEmpty), isTrue);
     expect(s.tree.find('dev/1'), isNull);

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -6,6 +7,7 @@ import '../../services/app_lock.dart';
 import '../../services/app_settings.dart';
 import '../../services/keep_alive.dart';
 import '../../services/profile_store.dart';
+import '../../services/session_manager.dart';
 import '../widgets/common.dart';
 import 'backup_ui.dart';
 
@@ -87,14 +89,6 @@ class SettingsScreen extends StatelessWidget {
           ),
           const SectionHeader('Connection'),
           SwitchListTile(
-            title: const Text('Remember last values'),
-            subtitle: const Text(
-              'Show the latest value of every topic right after reopening the app',
-            ),
-            value: s.rememberValues,
-            onChanged: (v) => s.rememberValues = v,
-          ),
-          SwitchListTile(
             title: const Text('Keep screen on'),
             subtitle: const Text('While a broker session is open'),
             value: s.keepScreenOn,
@@ -118,8 +112,8 @@ class SettingsScreen extends StatelessWidget {
                 'and reconnect automatically when you return.',
               ),
             ),
+          const SectionHeader('Privacy'),
           if (_lock(context) case final lock?) ...[
-            const SectionHeader('Security'),
             ListenableBuilder(
               listenable: lock,
               builder: (context, _) => SwitchListTile(
@@ -161,6 +155,34 @@ class SettingsScreen extends StatelessWidget {
                 ),
               ),
           ],
+          SwitchListTile(
+            title: const Text('Hide content in the app switcher'),
+            subtitle: Text(
+              defaultTargetPlatform == TargetPlatform.iOS
+                  ? 'Shows a blank page there. Screenshots stay possible.'
+                  : 'Also blocks screenshots and screen sharing.',
+            ),
+            value: s.hideContent,
+            onChanged: (v) => s.hideContent = v,
+          ),
+          SwitchListTile(
+            title: const Text('Street images in the map'),
+            subtitle: const Text(
+              'From openstreetmap.org, which sees the area you look at',
+            ),
+            value: s.mapImages,
+            onChanged: (v) => s.mapImages = v,
+          ),
+          SwitchListTile(
+            title: const Text('Remember last values'),
+            subtitle: const Text(
+              'Keeps the latest value of every topic on this device, to show '
+              'it right after opening the app. Turning this off deletes them.',
+            ),
+            value: s.rememberValues,
+            onChanged: (v) => s.rememberValues = v,
+          ),
+          const _SavedData(),
           const SectionHeader('Memory'),
           ListTile(
             title: const Text('History per topic'),
@@ -226,7 +248,7 @@ class SettingsScreen extends StatelessWidget {
             value: s.confirmDestructive,
             onChanged: (v) => s.confirmDestructive = v,
           ),
-          const SectionHeader('Data'),
+          const SectionHeader('Backup and export'),
           ListTile(
             leading: const Icon(Icons.backup_outlined),
             title: const Text('Back up everything'),
@@ -257,14 +279,79 @@ class SettingsScreen extends StatelessWidget {
           ),
           const SectionHeader('About'),
           const ListTile(
-            leading: Icon(Icons.remove_red_eye_outlined),
+            leading: Icon(Icons.info_outline),
             title: Text('MqttEye'),
             subtitle: Text(
-              'MQTT explorer & debugger · MQTT 3.1.1 and 5.0 over TCP, TLS and WebSockets',
+              'MQTT 3.1.1 and 5.0 over TCP, TLS and WebSockets. No account, no '
+              'analytics: the app talks only to the brokers you add, and to '
+              'openstreetmap.org if you allow map images.',
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Sizes of what the app keeps in files, with a way to delete each.
+class _SavedData extends StatefulWidget {
+  const _SavedData();
+
+  @override
+  State<_SavedData> createState() => _SavedDataState();
+}
+
+class _SavedDataState extends State<_SavedData> {
+  late Future<({int values, int snapshots, int recordings})> _use = _load();
+
+  Future<({int values, int snapshots, int recordings})> _load() =>
+      context.read<SessionManager>().storageUse();
+
+  @override
+  Widget build(BuildContext context) {
+    final manager = context.read<SessionManager>();
+    return FutureBuilder(
+      future: _use,
+      builder: (context, snap) {
+        final u = snap.data;
+        Widget row(String title, int? bytes, Future<void> Function() delete) =>
+            ListTile(
+              title: Text(title),
+              subtitle: Text(
+                bytes == null
+                    ? '…'
+                    : bytes == 0
+                    ? 'Nothing stored'
+                    : '${PayloadCodec.formatBytes(bytes)} on this device',
+              ),
+              trailing: TextButton(
+                onPressed: (bytes ?? 0) == 0
+                    ? null
+                    : () async {
+                        if (!await confirm(
+                          context,
+                          title: 'Delete ${title.toLowerCase()}?',
+                          message:
+                              'For all connections. This cannot be undone.',
+                          confirmLabel: 'Delete',
+                          destructive: true,
+                        )) {
+                          return;
+                        }
+                        await delete();
+                        if (mounted) setState(() => _use = _load());
+                      },
+                child: const Text('Delete'),
+              ),
+            );
+        return Column(
+          children: [
+            row('Last values', u?.values, manager.deleteSavedValues),
+            row('Snapshots', u?.snapshots, manager.deleteAllSnapshots),
+            row('Recordings', u?.recordings, manager.deleteAllRecordings),
+          ],
+        );
+      },
     );
   }
 }

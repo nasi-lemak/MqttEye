@@ -108,7 +108,7 @@ class AppTheme {
     surfaceContainer: Color(0xFFF2F4F7),
     surfaceContainerHigh: Color(0xFFECEFF3),
     surfaceContainerHighest: Color(0xFFE4E8ED),
-    outline: Color(0xFF667180),
+    outline: Color(0xFF616C7B),
     outlineVariant: Color(0xFFD5DBE2),
     inverseSurface: Color(0xFF262D36),
     onInverseSurface: Color(0xFFF2F4F7),

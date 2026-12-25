@@ -421,6 +421,40 @@ void showSnack(BuildContext context, String message, {bool error = false}) {
     );
 }
 
+/// For editors: asks before Back throws away what was entered.
+///
+/// Every setState counts as an edit, because that is what an editor uses it
+/// for; text fields report through [markEdited].
+mixin UnsavedEdits<T extends StatefulWidget> on State<T> {
+  bool _edited = false;
+
+  @override
+  void setState(VoidCallback fn) {
+    _edited = true;
+    super.setState(fn);
+  }
+
+  void markEdited() {
+    if (!_edited) setState(() {});
+  }
+
+  Widget guardEdits(Widget child) => PopScope(
+    canPop: !_edited,
+    onPopInvokedWithResult: (didPop, _) async {
+      if (didPop) return;
+      final leave = await confirm(
+        context,
+        title: 'Discard changes?',
+        message: 'What you entered here has not been saved.',
+        confirmLabel: 'Discard',
+        destructive: true,
+      );
+      if (leave && mounted) Navigator.pop(context);
+    },
+    child: child,
+  );
+}
+
 Future<bool> confirm(
   BuildContext context, {
   required String title,

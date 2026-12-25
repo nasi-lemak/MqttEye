@@ -109,13 +109,13 @@ abstract class AppLocalizations {
   /// No description provided for @pasteJson.
   ///
   /// In en, this message translates to:
-  /// **'Paste JSON'**
+  /// **'Import from clipboard'**
   String get pasteJson;
 
   /// No description provided for @importFile.
   ///
   /// In en, this message translates to:
-  /// **'Import file'**
+  /// **'Import from file'**
   String get importFile;
 
   /// No description provided for @importFileFormats.
@@ -567,6 +567,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Shared with everyone. Not for private data.'**
   String get publicBrokersHint;
+
+  /// No description provided for @more.
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get more;
 }
 
 class _AppLocalizationsDelegate

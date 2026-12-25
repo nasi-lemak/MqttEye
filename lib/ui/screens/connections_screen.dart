@@ -37,47 +37,6 @@ class ConnectionsScreen extends StatelessWidget {
       appBar: AppBar(
         title: const Text('MqttEye'),
         actions: [
-          PopupMenuButton<String>(
-            tooltip: context.l10n.importConnections,
-            icon: const Icon(Icons.download_outlined),
-            onSelected: (v) => switch (v) {
-              'scan' => _scan(context),
-              'file' => _importFile(context),
-              _ => _import(context),
-            },
-            itemBuilder: (_) => [
-              PopupMenuItem(
-                value: 'scan',
-                child: ListTile(
-                  leading: const Icon(Icons.qr_code_scanner),
-                  title: Text(context.l10n.scanQrCode),
-                ),
-              ),
-              PopupMenuItem(
-                value: 'paste',
-                child: ListTile(
-                  leading: const Icon(Icons.content_paste),
-                  title: Text(context.l10n.pasteJson),
-                ),
-              ),
-              PopupMenuItem(
-                value: 'file',
-                child: ListTile(
-                  leading: const Icon(Icons.file_open_outlined),
-                  title: Text(context.l10n.importFile),
-                  subtitle: Text(context.l10n.importFileFormats),
-                ),
-              ),
-            ],
-          ),
-          IconButton(
-            tooltip: context.l10n.recordings,
-            icon: const Icon(Icons.fiber_manual_record_outlined),
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const RecordingsScreen()),
-            ),
-          ),
           IconButton(
             tooltip: context.l10n.settings,
             icon: const Icon(Icons.settings_outlined),
@@ -85,6 +44,36 @@ class ConnectionsScreen extends StatelessWidget {
               context,
               MaterialPageRoute(builder: (_) => const SettingsScreen()),
             ),
+          ),
+          PopupMenuButton<String>(
+            tooltip: context.l10n.more,
+            onSelected: (v) => switch (v) {
+              'scan' => _scan(context),
+              'file' => _importFile(context),
+              'paste' => _import(context),
+              _ => Navigator.push(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => const RecordingsScreen(),
+                ),
+              ),
+            },
+            itemBuilder: (_) => [
+              for (final (value, icon, label) in [
+                ('recordings', Icons.folder_open, context.l10n.recordings),
+                ('scan', Icons.qr_code_scanner, context.l10n.scanQrCode),
+                ('file', Icons.file_open_outlined, context.l10n.importFile),
+                ('paste', Icons.content_paste, context.l10n.pasteJson),
+              ])
+                PopupMenuItem(
+                  value: value,
+                  child: ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(icon),
+                    title: Text(label),
+                  ),
+                ),
+            ],
           ),
         ],
       ),

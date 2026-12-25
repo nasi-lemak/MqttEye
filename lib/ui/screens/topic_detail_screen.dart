@@ -121,8 +121,10 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
                   ),
                 _menuButton(context, node, canPublish),
               ],
-              bottom: const TabBar(
-                tabs: [
+              bottom: TabBar(
+                // With large fonts the names don't fit side by side.
+                isScrollable: MediaQuery.textScalerOf(context).scale(10) > 13,
+                tabs: const [
                   Tab(text: 'Value'),
                   Tab(text: 'History'),
                   Tab(text: 'Chart'),
@@ -456,7 +458,7 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
           spacing: 12,
           children: [
             Text(
-              '${Fmt.time(before.timestamp)} → ${Fmt.time(after.timestamp)}, '
+              '${Fmt.time(before.timestamp)} to ${Fmt.time(after.timestamp)}, '
               '${Fmt.interval(after.timestamp.difference(before.timestamp))} '
               'apart',
               style: theme.textTheme.bodyMedium,
@@ -494,7 +496,7 @@ String describeChange(MqttMessageRecord a, MqttMessageRecord b) {
       if (c.removed) return '${c.path} removed';
       return c.before == null
           ? '${c.path} ${v(c.after)}'
-          : '${c.path} ${v(c.before)} → ${v(c.after)}';
+          : '${c.path} was ${v(c.before)}, now ${v(c.after)}';
     }
 
     final more = changes.length - 3;

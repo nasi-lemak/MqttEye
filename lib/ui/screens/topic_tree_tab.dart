@@ -142,7 +142,7 @@ class _TopicTreeTabState extends State<TopicTreeTab> {
   Widget build(BuildContext context) {
     final settings = context.watch<AppSettings>();
     // Rows grow with the font instead of clipping it.
-    _extent = MediaQuery.textScalerOf(context).scale(20) + 28;
+    _extent = MediaQuery.textScalerOf(context).scale(24) + 24;
     return LiveBuilder(
       listenable: session,
       builder: (context) {
@@ -615,7 +615,7 @@ class _TopicRowState extends State<_TopicRow>
         ? '(empty)'
         : PayloadCodec.preview(last.decoded, last.payload, maxLength: 80);
     // Deep trees keep room for text: indentation stops growing.
-    final indent = 10.0 * widget.row.depth.clamp(0, 8);
+    final indent = 14.0 * widget.row.depth.clamp(0, 8);
 
     return AnimatedBuilder(
       animation: _flash,
@@ -649,7 +649,7 @@ class _TopicRowState extends State<_TopicRow>
                   ),
                 )
               else
-                const SizedBox(width: 14),
+                const SizedBox(width: 40),
               Expanded(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -761,20 +761,21 @@ class TopicAge extends StatelessWidget {
         ? null
         : QuietTopics.usualInterval(node, recent: 20);
     final late = usual != null && QuietTopic(node, age, usual).isOverdue;
-    final when = Fmt.shortDuration(age);
+    final when = age.inSeconds < 1 ? 'now' : Fmt.shortDuration(age);
+    final ago = when == 'now' ? 'just now' : '$when ago';
     final String tooltip;
     if (m.restored) {
-      tooltip = 'Saved $when ago, before this session. Nothing newer received.';
+      tooltip = 'Saved $ago, before this session. Nothing newer received.';
     } else if (m.retain) {
       tooltip =
-          'Retained: stored by the broker and delivered $when ago. The '
+          'Retained: stored by the broker and delivered $ago. The '
           'broker does not say when it was published.';
     } else if (late) {
       tooltip =
-          'Last message $when ago; they usually come every '
+          'Last message $ago; they usually come every '
           '${Fmt.interval(usual)}.';
     } else {
-      tooltip = 'Received $when ago';
+      tooltip = 'Received $ago';
     }
     final color = late
         ? context.colors.warning
@@ -795,7 +796,7 @@ class TopicAge extends StatelessWidget {
               Icon(Icons.timer_off_outlined, size: 13, color: color),
             const SizedBox(width: 3),
             Text(
-              '$when$suffix',
+              when == 'now' ? when : '$when$suffix',
               style: theme.textTheme.bodySmall?.copyWith(color: color),
             ),
           ],

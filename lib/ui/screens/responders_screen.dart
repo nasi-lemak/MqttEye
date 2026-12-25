@@ -83,8 +83,8 @@ class RespondersScreen extends StatelessWidget {
                   onChanged: (v) => session.setResponderEnabled(r.id, v),
                   title: Text(r.displayName),
                   subtitle: Text(
-                    '${r.when.describe()}\n→ '
-                    '${r.replyTopic.isEmpty ? 'MQTT 5 response topic' : r.replyTopic}'
+                    '${r.when.describe()}\nReplies on '
+                    '${r.replyTopic.isEmpty ? 'the MQTT 5 response topic' : r.replyTopic}'
                     '${(session.responderCounts[r.id] ?? 0) > 0 ? ' · ${session.responderCounts[r.id]} sent' : ''}',
                     style: theme.textTheme.bodySmall,
                   ),
@@ -112,7 +112,8 @@ class ResponderEditorScreen extends StatefulWidget {
   State<ResponderEditorScreen> createState() => _ResponderEditorScreenState();
 }
 
-class _ResponderEditorScreenState extends State<ResponderEditorScreen> {
+class _ResponderEditorScreenState extends State<ResponderEditorScreen>
+    with UnsavedEdits {
   late final ResponderRule _r = widget.initial?.copy() ?? ResponderRule();
   final _form = GlobalKey<FormState>();
   late final _filter = TextEditingController(text: _r.when.topicFilter);
@@ -135,144 +136,146 @@ class _ResponderEditorScreenState extends State<ResponderEditorScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final w = _r.when;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          widget.initial == null ? 'New responder' : 'Edit responder',
-        ),
-        actions: [
-          if (widget.initial != null)
-            IconButton(
-              tooltip: 'Delete',
-              icon: const Icon(Icons.delete_outline),
-              onPressed: () {
-                widget.session.removeResponder(_r.id);
-                Navigator.pop(context);
-              },
-            ),
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: FilledButton(onPressed: _save, child: const Text('Save')),
+    return guardEdits(
+      Scaffold(
+        appBar: AppBar(
+          title: Text(
+            widget.initial == null ? 'New responder' : 'Edit responder',
           ),
-        ],
-      ),
-      body: Form(
-        key: _form,
-        child: CenteredList(
-          lazy: false,
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-          children: [
-            TextFormField(
-              initialValue: _r.name,
-              decoration: const InputDecoration(
-                labelText: 'Name (optional)',
-                hintText: 'e.g. Fake thermostat',
+          actions: [
+            if (widget.initial != null)
+              IconButton(
+                tooltip: 'Delete',
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () {
+                  widget.session.removeResponder(_r.id);
+                  Navigator.pop(context);
+                },
               ),
-              onSaved: (v) => _r.name = v!.trim(),
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: FilledButton(onPressed: _save, child: const Text('Save')),
             ),
-            const SectionHeader(
-              'When',
-              padding: EdgeInsets.fromLTRB(0, 20, 0, 4),
-            ),
-            TopicField(
-              controller: _filter,
-              topics: () => widget.session.tree.allTopicNames,
-              label: 'Topic filter',
-              hint: 'devices/+/get',
-              validator: (v) {
-                final s = v?.trim() ?? '';
-                if (s.isEmpty) return 'Required';
-                return TopicMatcher.validateFilter(s);
-              },
-            ),
-            const SizedBox(height: 8),
-            TextFormField(
-              initialValue: w.field,
-              autocorrect: false,
-              decoration: const InputDecoration(
-                labelText: 'JSON field (optional)',
-                hintText: 'e.g. cmd',
-              ),
-              onSaved: (v) => w.field = v!.trim(),
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: DropdownButtonFormField<AlertCondition>(
-                    initialValue: w.condition,
-                    decoration: const InputDecoration(labelText: 'Condition'),
-                    items: [
-                      for (final c in AlertCondition.values)
-                        DropdownMenuItem(value: c, child: Text(c.label)),
-                    ],
-                    onChanged: (c) => setState(() => w.condition = c!),
-                  ),
+          ],
+        ),
+        body: Form(
+          key: _form,
+          onChanged: markEdited,
+          child: CenteredList(
+            lazy: false,
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+            children: [
+              TextFormField(
+                initialValue: _r.name,
+                decoration: const InputDecoration(
+                  labelText: 'Name (optional)',
+                  hintText: 'e.g. Fake thermostat',
                 ),
-                if (w.condition.needsValue) ...[
-                  const SizedBox(width: 8),
+                onSaved: (v) => _r.name = v!.trim(),
+              ),
+              const SectionHeader(
+                'When',
+                padding: EdgeInsets.fromLTRB(0, 20, 0, 4),
+              ),
+              TopicField(
+                controller: _filter,
+                topics: () => widget.session.tree.allTopicNames,
+                label: 'Topic filter',
+                hint: 'devices/+/get',
+                validator: (v) {
+                  final s = v?.trim() ?? '';
+                  if (s.isEmpty) return 'Required';
+                  return TopicMatcher.validateFilter(s);
+                },
+              ),
+              const SizedBox(height: 8),
+              TextFormField(
+                initialValue: w.field,
+                autocorrect: false,
+                decoration: const InputDecoration(
+                  labelText: 'JSON field (optional)',
+                  hintText: 'e.g. cmd',
+                ),
+                onSaved: (v) => w.field = v!.trim(),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
                   Expanded(
-                    child: TextFormField(
-                      initialValue: w.value,
-                      decoration: const InputDecoration(labelText: 'Value'),
-                      onSaved: (v) => w.value = v!.trim(),
+                    child: DropdownButtonFormField<AlertCondition>(
+                      initialValue: w.condition,
+                      decoration: const InputDecoration(labelText: 'Condition'),
+                      items: [
+                        for (final c in AlertCondition.values)
+                          DropdownMenuItem(value: c, child: Text(c.label)),
+                      ],
+                      onChanged: (c) => setState(() => w.condition = c!),
                     ),
                   ),
+                  if (w.condition.needsValue) ...[
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextFormField(
+                        initialValue: w.value,
+                        decoration: const InputDecoration(labelText: 'Value'),
+                        onSaved: (v) => w.value = v!.trim(),
+                      ),
+                    ),
+                  ],
                 ],
-              ],
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Ignore retained messages'),
-              subtitle: const Text('Old state replayed when subscribing'),
-              value: w.ignoreRetained,
-              onChanged: (v) => setState(() => w.ignoreRetained = v),
-            ),
-            const SectionHeader(
-              'Reply',
-              padding: EdgeInsets.fromLTRB(0, 16, 0, 4),
-            ),
-            TextFormField(
-              initialValue: _r.replyTopic,
-              autocorrect: false,
-              style: AppTheme.mono(context, size: 13),
-              decoration: const InputDecoration(
-                labelText: 'Reply topic',
-                hintText: 'devices/{{topic:1}}/state',
-                helperText:
-                    'Empty: the request\'s MQTT 5 response topic. '
-                    '{{topic}} and {{topic:N}} (level N, -1 = last) work here.',
-                helperMaxLines: 3,
               ),
-              validator: (v) {
-                final s = v?.trim() ?? '';
-                if (s.isEmpty || s.contains('{{')) return null;
-                return TopicMatcher.validateTopic(s);
-              },
-              onSaved: (v) => _r.replyTopic = v!.trim(),
-            ),
-            const SizedBox(height: 8),
-            TextFormField(
-              initialValue: _r.replyPayload,
-              minLines: 2,
-              maxLines: 8,
-              autocorrect: false,
-              style: AppTheme.mono(context, size: 13),
-              decoration: const InputDecoration(
-                labelText: 'Reply payload',
-                hintText: '{"ok": true, "echo": {{payload}}}',
-                helperText:
-                    '{{payload}} {{value}} {{field:path}} {{topic}} plus '
-                    '{{counter}} {{timestamp}} {{sine:60:18:25}} {{choice:a|b}}…',
-                helperMaxLines: 3,
-                alignLabelWithHint: true,
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Ignore retained messages'),
+                subtitle: const Text('Old state replayed when subscribing'),
+                value: w.ignoreRetained,
+                onChanged: (v) => setState(() => w.ignoreRetained = v),
               ),
-              onSaved: (v) => _r.replyPayload = v!,
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                SegmentedButton<int>(
+              const SectionHeader(
+                'Reply',
+                padding: EdgeInsets.fromLTRB(0, 16, 0, 4),
+              ),
+              TextFormField(
+                initialValue: _r.replyTopic,
+                autocorrect: false,
+                style: AppTheme.mono(context, size: 13),
+                decoration: const InputDecoration(
+                  labelText: 'Reply topic',
+                  hintText: 'devices/{{topic:1}}/state',
+                  helperText:
+                      'Empty: the request\'s MQTT 5 response topic. '
+                      '{{topic}} and {{topic:N}} (level N, -1 = last) work here.',
+                  helperMaxLines: 3,
+                ),
+                validator: (v) {
+                  final s = v?.trim() ?? '';
+                  if (s.isEmpty || s.contains('{{')) return null;
+                  return TopicMatcher.validateTopic(s);
+                },
+                onSaved: (v) => _r.replyTopic = v!.trim(),
+              ),
+              const SizedBox(height: 8),
+              TextFormField(
+                initialValue: _r.replyPayload,
+                minLines: 2,
+                maxLines: 8,
+                autocorrect: false,
+                style: AppTheme.mono(context, size: 13),
+                decoration: const InputDecoration(
+                  labelText: 'Reply payload',
+                  hintText: '{"ok": true, "echo": {{payload}}}',
+                  helperText:
+                      '{{payload}} {{value}} {{field:path}} {{topic}} plus '
+                      '{{counter}} {{timestamp}} {{sine:60:18:25}} {{choice:a|b}}…',
+                  helperMaxLines: 3,
+                  alignLabelWithHint: true,
+                ),
+                onSaved: (v) => _r.replyPayload = v!,
+              ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: SegmentedButton<int>(
                   segments: const [
                     ButtonSegment(value: 0, label: Text('QoS 0')),
                     ButtonSegment(value: 1, label: Text('1')),
@@ -280,47 +283,45 @@ class _ResponderEditorScreenState extends State<ResponderEditorScreen> {
                   ],
                   selected: {_r.qos},
                   showSelectedIcon: false,
-                  style: const ButtonStyle(
-                    visualDensity: VisualDensity.compact,
-                  ),
                   onSelectionChanged: (v) => setState(() => _r.qos = v.first),
                 ),
-                const Spacer(),
-                const Text('Retain'),
-                Switch(
-                  value: _r.retain,
-                  onChanged: (v) => setState(() => _r.retain = v),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Retain replies'),
+                value: _r.retain,
+                onChanged: (v) => setState(() => _r.retain = v),
+              ),
+              const SizedBox(height: 8),
+              TextFormField(
+                initialValue: '${_r.delayMs / 1000}'.replaceFirst(
+                  RegExp(r'\.0$'),
+                  '',
                 ),
-              ],
-            ),
-            TextFormField(
-              initialValue: '${_r.delayMs / 1000}'.replaceFirst(
-                RegExp(r'\.0$'),
-                '',
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: const InputDecoration(
+                  labelText: 'Delay before replying (seconds)',
+                ),
+                validator: (v) {
+                  final d = double.tryParse(v?.trim() ?? '');
+                  return d == null || d < 0 || d > 3600 ? '0 to 3600' : null;
+                },
+                onSaved: (v) {
+                  final d = double.tryParse(v!.trim());
+                  if (d != null) _r.delayMs = (d * 1000).round();
+                },
               ),
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
+              const SizedBox(height: 16),
+              Text(
+                'Replies to the app\'s own replies are ignored, and a rule that '
+                'fires more than ${BrokerSession.responderBurstLimit} times a '
+                'second is paused to stop loops.',
+                style: theme.textTheme.bodySmall,
               ),
-              decoration: const InputDecoration(
-                labelText: 'Delay before replying (seconds)',
-              ),
-              validator: (v) {
-                final d = double.tryParse(v?.trim() ?? '');
-                return d == null || d < 0 || d > 3600 ? '0 to 3600' : null;
-              },
-              onSaved: (v) {
-                final d = double.tryParse(v!.trim());
-                if (d != null) _r.delayMs = (d * 1000).round();
-              },
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'Replies to the app\'s own replies are ignored, and a rule that '
-              'fires more than ${BrokerSession.responderBurstLimit} times a '
-              'second is paused to stop loops.',
-              style: theme.textTheme.bodySmall,
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

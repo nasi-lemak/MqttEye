@@ -207,6 +207,8 @@ class TopicTree {
     final isNewTopic = !node.hasValue;
     final wasRetained = node.last?.retain ?? false;
     if (wasRetained != msg.retain) _retained += msg.retain ? 1 : -1;
+    // A level that gains a value of its own can't be folded away any more.
+    if (isNewTopic && node.hasChildren) _structureVersion++;
     node.history.addLast(msg);
     _trim(node, msg.timestamp);
     node.messageCount++;

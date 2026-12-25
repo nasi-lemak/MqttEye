@@ -85,14 +85,24 @@ class _KioskScreenState extends State<KioskScreen> {
                         key: const ValueKey('kiosk-exit'),
                         onTap: _hint,
                         onLongPress: () => Navigator.of(context).pop(),
-                        child: Text(
-                          Fmt.time(
-                            DateTime.now(),
-                            millis: false,
-                          ).substring(0, 5),
-                          style: theme.textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.w600,
-                            fontFeatures: const [FontFeature.tabularFigures()],
+                        behavior: HitTestBehavior.opaque,
+                        child: Container(
+                          constraints: const BoxConstraints(
+                            minWidth: 56,
+                            minHeight: 48,
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            Fmt.time(
+                              DateTime.now(),
+                              millis: false,
+                            ).substring(0, 5),
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w600,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
                           ),
                         ),
                       ),

@@ -132,7 +132,7 @@ class _CompareScreenState extends State<CompareScreen> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _add,
         icon: const Icon(Icons.add),
-        label: const Text('Add series'),
+        label: const Text('Add topic'),
       ),
       body: ListenableBuilder(
         listenable: widget.session,
@@ -155,8 +155,10 @@ class _CompareScreenState extends State<CompareScreen> {
                       onSelected: (_) => setState(() => _window = w),
                     ),
                   FilterChip(
-                    label: const Text('Normalize'),
-                    tooltip: 'Scale each series to its own range (0–100 %)',
+                    label: const Text('Own scale each'),
+                    tooltip:
+                        'Stretch every line to the full height, to compare '
+                        'shapes of values with different units',
                     selected: _normalize,
                     onSelected: (v) => setState(() => _normalize = v),
                   ),
@@ -212,6 +214,7 @@ class _CompareScreenState extends State<CompareScreen> {
           style: theme.textTheme.bodySmall,
         ),
         trailing: IconButton(
+          tooltip: 'Remove ${s.label}',
           icon: const Icon(Icons.close),
           onPressed: () => setState(() => _refs.removeAt(i)),
         ),
@@ -255,7 +258,7 @@ class _SeriesPickerState extends State<_SeriesPicker> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Add series', style: theme.textTheme.titleLarge),
+          Text('Add topic', style: theme.textTheme.titleLarge),
           const SizedBox(height: 12),
           TopicField(
             controller: _topic,

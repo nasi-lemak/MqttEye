@@ -365,18 +365,18 @@ class ConnectionDiagnostics extends ChangeNotifier {
     }
     return out
         .replaceAll(RegExp(r'\?\S+'), '?<hidden>')
-        .replaceAll(_ipv4, '<address>')
-        .replaceAll(_ipv6, '<address>')
+        .replaceAllMapped(
+          _maybeAddress,
+          (m) => InternetAddress.tryParse(m[0]!) == null ? m[0]! : '<address>',
+        )
         .replaceAllMapped(
           RegExp(r'^(\s*(?:Subject|Issuer): ).*$', multiLine: true),
           (m) => '${m[1]}<hidden>',
         );
   }
 
-  static final _ipv4 = RegExp(r'\b\d{1,3}(?:\.\d{1,3}){3}\b');
-  static final _ipv6 = RegExp(
-    r'(?<![\w:])(?:[0-9a-fA-F]{1,4}:){2,7}(?::?[0-9a-fA-F]{1,4})+|(?<![\w:])::[0-9a-fA-F:]+',
-  );
+  /// Anything built like an IP address; times look similar.
+  static final _maybeAddress = RegExp(r'(?<!\w)[0-9a-fA-F:.]{3,}(?!\w)');
 
   String _report() {
     final sb = StringBuffer()

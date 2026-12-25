@@ -2,8 +2,8 @@
   "@@locale": "en",
   "importConnections": "Import connections",
   "scanQrCode": "Scan QR code",
-  "pasteJson": "Paste JSON",
-  "importFile": "Import file",
+  "pasteJson": "Import from clipboard",
+  "importFile": "Import from file",
   "importFileFormats": "MqttEye, MQTT Explorer or MQTTX",
   "importHint": "Paste exported MqttEye JSON, MQTT Explorer settings.json or an MQTTX export",
   "recordings": "Recordings",
@@ -102,5 +102,6 @@
   "demoTitle": "Try the demo",
   "demoHint": "Simulated devices inside the app. No network, nothing to set up.",
   "publicBrokers": "Public test brokers",
-  "publicBrokersHint": "Shared with everyone. Not for private data."
+  "publicBrokersHint": "Shared with everyone. Not for private data.",
+  "more": "More"
 }

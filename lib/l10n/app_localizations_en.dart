@@ -16,10 +16,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get scanQrCode => 'Scan QR code';
 
   @override
-  String get pasteJson => 'Paste JSON';
+  String get pasteJson => 'Import from clipboard';
 
   @override
-  String get importFile => 'Import file';
+  String get importFile => 'Import from file';
 
   @override
   String get importFileFormats => 'MqttEye, MQTT Explorer or MQTTX';
@@ -268,4 +268,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get publicBrokersHint => 'Shared with everyone. Not for private data.';
+
+  @override
+  String get more => 'More';
 }

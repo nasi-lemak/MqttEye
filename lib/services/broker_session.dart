@@ -1063,9 +1063,9 @@ class BrokerSession extends ChangeNotifier {
       packetId == null ? DeliveryState.sent : DeliveryState.waiting,
     );
     if (packetId != null) {
-      _waiting.remove(packetId); // reused id: the old one never got an answer
+      _giveUpOn(packetId); // reused id: the old one never got an answer
       _waiting[packetId] = _Waiting(rec, onAnswer);
-      if (_waiting.length > _maxWaiting) _waiting.remove(_waiting.keys.first);
+      if (_waiting.length > _maxWaiting) _giveUpOn(_waiting.keys.first);
       _ackTimer ??= Timer.periodic(
         const Duration(seconds: 1),
         (_) => _expireWaiting(),
@@ -1085,6 +1085,10 @@ class BrokerSession extends ChangeNotifier {
 
   /// How long to wait before calling a missing acknowledgement a timeout.
   static const ackTimeout = Duration(seconds: 15);
+
+  /// Replaced in tests that run on fake time.
+  @visibleForTesting
+  static Stopwatch Function() newStopwatch = Stopwatch.new;
   static const _maxWaiting = 5000;
   final Map<int, _Waiting> _waiting = {};
   Timer? _ackTimer;
@@ -1093,6 +1097,15 @@ class BrokerSession extends ChangeNotifier {
   int get waitingForAck => _waiting.values
       .where((w) => w.record.delivery!.state == DeliveryState.waiting)
       .length;
+
+  /// Stops tracking a message; what happened to it stays open.
+  void _giveUpOn(int packetId) {
+    final w = _waiting.remove(packetId);
+    if (w?.record.delivery case final d?
+        when d.state == DeliveryState.waiting) {
+      d.state = DeliveryState.unknown;
+    }
+  }
 
   void _onPublishResult(int packetId, PublishAck ack) {
     final w = _waiting.remove(packetId);
@@ -1865,7 +1878,7 @@ class _Waiting {
   _Waiting(this.record, this.onAnswer);
   final MqttMessageRecord record;
   final void Function(Delivery d)? onAnswer;
-  final watch = Stopwatch()..start();
+  final watch = BrokerSession.newStopwatch()..start();
 }
 
 class _PendingRequest {

@@ -7,6 +7,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/payload_view.dart';
 import 'publish_tab.dart';
+import 'session_screen.dart';
 import 'topic_detail_screen.dart';
 
 /// Bottom sheet showing a single message in full.
@@ -114,7 +115,7 @@ class MessageDetails extends StatelessWidget {
           children: [
             ActionChip(
               avatar: const Icon(Icons.copy, size: 16),
-              label: const Text('Topic'),
+              label: const Text('Copy topic'),
               onPressed: () =>
                   copyToClipboard(context, m.topic, what: 'Topic copied'),
             ),
@@ -133,7 +134,7 @@ class MessageDetails extends StatelessWidget {
                   );
                 },
               ),
-            if (!session.isReplay &&
+            if (session.canPublish &&
                 !m.outgoing &&
                 (m.responseTopic?.isNotEmpty ?? false))
               ActionChip(
@@ -144,10 +145,20 @@ class MessageDetails extends StatelessWidget {
                   showPublishSheet(nav, session, replyTo: m);
                 },
               ),
-            if (!session.isReplay)
+            if (session.tree.find(m.topic) != null)
               ActionChip(
-                avatar: const Icon(Icons.replay, size: 16),
-                label: const Text('Republish'),
+                avatar: const Icon(Icons.account_tree_outlined, size: 16),
+                label: const Text('Show in Topics'),
+                onPressed: () {
+                  onNavigate?.call();
+                  session.view.showInTree(m.topic, WorkspaceTab.topics);
+                  returnToWorkspace(nav, session);
+                },
+              ),
+            if (session.canPublish)
+              ActionChip(
+                avatar: const Icon(Icons.edit_outlined, size: 16),
+                label: const Text('Edit and publish'),
                 onPressed: () {
                   onNavigate?.call();
                   showPublishSheet(nav, session, fromMessage: m);
