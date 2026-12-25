@@ -7,6 +7,47 @@ import '../core/topic_tree.dart';
 /// User preferences, persisted with shared_preferences.
 class AppSettings extends ChangeNotifier {
   AppSettings(this._prefs) {
+    _load();
+  }
+
+  /// Preferences carried over by a backup. App lock is left out: it has to
+  /// be turned on (and verified) on each phone.
+  static const backupKeys = {
+    'themeMode',
+    'historyPerTopic',
+    'streamLimit',
+    'highlightUpdates',
+    'showDates',
+    'chartHistoryHours',
+    'confirmDestructive',
+    'defaultFormat',
+    'showSysTopics',
+    'rememberValues',
+    'keepScreenOn',
+    'backgroundConnection',
+    'treeSort',
+  };
+
+  Map<String, Object> toBackup() => {
+    for (final k in backupKeys)
+      if (_prefs.get(k) case final Object v) k: v,
+  };
+
+  Future<void> restoreBackup(Map<String, dynamic> values) async {
+    for (final e in values.entries) {
+      if (!backupKeys.contains(e.key)) continue;
+      switch (e.value) {
+        case bool v:
+          await _prefs.setBool(e.key, v);
+        case int v:
+          await _prefs.setInt(e.key, v);
+      }
+    }
+    _load();
+    notifyListeners();
+  }
+
+  void _load() {
     _themeMode =
         ThemeMode.values[(_prefs.getInt('themeMode') ?? 0).clamp(
           0,

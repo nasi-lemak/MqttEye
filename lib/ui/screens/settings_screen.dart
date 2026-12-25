@@ -7,6 +7,7 @@ import '../../services/app_settings.dart';
 import '../../services/keep_alive.dart';
 import '../../services/profile_store.dart';
 import '../widgets/common.dart';
+import 'backup_ui.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -226,6 +227,21 @@ class SettingsScreen extends StatelessWidget {
             onChanged: (v) => s.confirmDestructive = v,
           ),
           const SectionHeader('Data'),
+          ListTile(
+            leading: const Icon(Icons.backup_outlined),
+            title: const Text('Back up everything'),
+            subtitle: const Text(
+              'Connections, dashboards, rules and settings in one file; '
+              'passwords only encrypted with a passphrase',
+            ),
+            onTap: () => createBackup(context),
+          ),
+          ListTile(
+            leading: const Icon(Icons.settings_backup_restore),
+            title: const Text('Restore from backup'),
+            subtitle: const Text('For example on a new phone'),
+            onTap: () => restoreBackup(context),
+          ),
           ListTile(
             leading: const Icon(Icons.upload_outlined),
             title: const Text('Export all connections'),
