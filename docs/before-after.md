@@ -17,7 +17,11 @@ Left: base commit `d69255b`. Right: this version. Both are drawn by
 | Dashboard | <img src="screenshots/before/08_dashboard.png" width="220"> | <img src="screenshots/08_dashboard.png" width="220"> | Age on every tile, no invented values |
 | Statistics → Tools | <img src="screenshots/before/09_stats.png" width="220"> | <img src="screenshots/09_tools.png" width="220"> | 13 menu entries became a tab; statistics are its first entry |
 | Sparkplug B | <img src="screenshots/before/10_sparkplug.png" width="220"> | <img src="screenshots/10_sparkplug.png" width="220"> | Same tree as JSON, changes marked |
+| Sharing messages | Everything as received, no way to hide anything | <img src="screenshots/17_export.png" width="220"> | Sensitive parts hidden by default, before and after side by side |
+| 简体中文 | English only, apart from the connection list | <img src="screenshots/18_chinese.png" width="220"> | Every screen, by the phone's language or in Settings |
+| Bahasa Melayu | English only, apart from the connection list | <img src="screenshots/19_malay.png" width="220"> | The same |
 | Tablet: topics | <img src="screenshots/before/12_tablet_topics.png" width="320"> | <img src="screenshots/12_tablet_topics.png" width="320"> | |
 | Tablet: stream | <img src="screenshots/before/13_tablet_stream.png" width="320"> | <img src="screenshots/13_tablet_stream.png" width="320"> | |
 
-First start and editor on the left are photographs of the running Linux build.
+First start and editor on the left, and the Chinese and Malay pages, are
+photographs of the running Linux build.

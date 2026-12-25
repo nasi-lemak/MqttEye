@@ -106,7 +106,7 @@ check's round trip. All but the last two go through `BrokerSession.publish`.
 | C7 | Wrong credentials are retried forever after a reconnect. | Stop on authentication errors. | Resolved |
 | C8 | Untrusted certificates are allowed with no lasting reminder. | Mark the connection. | Resolved. "Certificate not checked" on the card, in the switcher and at Publish |
 | P3 | Payloads are visible in the app switcher. | Optional screen privacy. | Resolved in code. Native part compiled in CI, not checked on a phone |
-| P4 | Exports have no redaction and no diagnostic report exists. | Redacted report. | Partly. The connection report is redacted. Message exports and recordings contain payloads as received, and the app says so |
+| P4 | Exports have no redaction and no diagnostic report exists. | Redacted report and exports. | Resolved. Exports and recordings hide sensitive information by default, with a preview. It is a search by names and patterns and can miss things; the page says so. `redactor_test`, `export_test` |
 
 ### P3
 
@@ -115,7 +115,7 @@ check's round trip. All but the last two go through `BrokerSession.publish`.
 | V6 | Glow behind the status dot, pastel stat tiles, gradient fills. | Remove. | Resolved |
 | V7 | Section headings in small caps compete with content. | Quieter headings. | Resolved |
 | T1 | "Pinned", "watch list", "dashboard" and "saved", "templates", "library" are used for the same things. | One term each. | Resolved on screen: dashboard, saved messages, recordings, snapshots |
-| L1 | Only the connections screen and navigation are localisable. | Extend as screens change. | Partly. Connections and navigation only; other screens are English |
+| L1 | Only the connections screen and navigation are localisable. | Extend as screens change. | Resolved. Every screen in English, Simplified Chinese and Malay. No native speaker has read them. `l10n_test`, `layout_test` |
 
 ## Navigation decision
 
@@ -171,14 +171,14 @@ listed as reported.
 | R16 | P2 | Long topics lost their end, which tells them apart. | Resolved. The start is shortened |
 | R17 | P2 | Previews began with the timestamp. | Resolved |
 | R18 | P2 | A search without result was a dead end. | Resolved. Leads to the payload search |
-| R19 | P2 | A corrected password still needed Retry. | Resolved. Saving connects |
+| R19 | P2 | A corrected password still needed Retry. | Claimed as resolved, but it was not: see H3 |
 | R20 | P2 | The demo's lamp tile was set up wrong. | Resolved |
 | R21 | P2 | No alert for a sensor that stops. | Resolved. "No message for … minutes" |
 | R22 | P2 | A first connection without signal was not retried. | Resolved for connections that worked before |
 | R23 | P3 | Labels cut at 320 dp; same names for unnamed brokers; "every 0s"; wrong names in Diagnose; bare TLS error; no error on the card; `60.000205993652344`; "1 topics". | Resolved |
-| R24 | P3 | Topic counts and ages share one column without a label. | Open. Screen readers get the difference |
-| R25 | P3 | On MQTT 3.1.1 nothing hints that request/response needs MQTT 5. | Open |
-| R26 | P3 | A topic cleared by someone else can come back as "(empty)" after a restart. | Open |
+| R24 | P3 | Topic counts and ages share one column without a label. | Resolved. Counts carry their unit |
+| R25 | P3 | On MQTT 3.1.1 nothing hints that request/response needs MQTT 5. | Resolved. Publish says so |
+| R26 | P3 | A topic cleared by someone else can come back as "(empty)" after a restart. | Resolved. Cleared values are not saved |
 
 Regression tests are in `test/second_review_test.dart`. Replaying the steps in
 the real app was done for R1 (the confirmation), R2, R3, R4, R6, R12, R17 and

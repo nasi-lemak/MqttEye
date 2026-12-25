@@ -14,7 +14,15 @@ The reasons and evidence are in [docs/ux-review.md](docs/ux-review.md).
 
 - "Don't ask again" on production covers single messages for five minutes, shows the time left and can be ended. Replays, commands, sequences and replies always ask, and the question shows what will be sent.
 
+- Editing a connection stops whatever is publishing, and until the new address applies the protection of the old broker counts too. Permissions given for production end when the connection does. Retained messages always ask.
+- Checking a connection no longer logs in with the ID of the open one, and never sets off its last will.
+- Auto-responders in an imported connection arrive switched off.
+
 ### Reliability
+- A connection that is dead without having been closed is noticed when the app is opened and before publishing.
+- Edited subscriptions apply at once. Corrected settings are tried at once.
+- On Android the app says when the system ends the background connection, and when a broker with alerts can't be reached for two minutes. On iOS it says that alerts only come while it is open.
+- Restoring a backup without passwords keeps the stored ones. Connections that can't be read are kept and reported instead of dropped.
 - Fixed: with a full disk a recording claimed to continue, and Stop hung. Recordings cut off by a crash can be opened.
 - Topics are no longer called late or overdue for time the app was not connected.
 - A connection that worked before is retried when there is no network at the start.
@@ -46,7 +54,14 @@ The reasons and evidence are in [docs/ux-review.md](docs/ux-review.md).
 - A new, quieter theme with checked contrast in light and dark.
 - No overflowing screens at 320 dp, in landscape or at 200 % text size, checked by a test of 33 screens in five sizes.
 
+### Languages
+- Simplified Chinese and Bahasa Melayu next to English, everywhere including notifications and permission questions. No native speaker has checked them yet.
+
 ### Privacy
+- Messages, histories and recordings are shared with sensitive information hidden, after a preview. Sharing the original is a separate choice. The data in the app does not change.
+- Copied connections and QR codes no longer carry passwords inside saved messages.
+- Backups need a longer passphrase and use a stronger key.
+- With app lock or hidden content, notifications don't say what happened.
 - Deleting a connection deletes its saved values, history and snapshots, and offers to delete its recordings.
 - Settings shows what is stored on the device and can delete each kind.
 - Optional: hide the app's content in the app switcher.

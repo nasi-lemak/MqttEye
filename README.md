@@ -19,6 +19,7 @@
 <img src="docs/screenshots/15_editor.png" width="200" alt="Connection editor">
 <img src="docs/screenshots/10_sparkplug.png" width="200" alt="Sparkplug B decoded">
 <img src="docs/screenshots/16_settings.png" width="200" alt="Settings">
+<img src="docs/screenshots/17_export.png" width="200" alt="Sharing messages with sensitive parts hidden">
 </p>
 <p>
 <img src="docs/screenshots/12_tablet_topics.png" width="410" alt="Tablet: topics">
@@ -65,7 +66,7 @@ More: [what changed](CHANGELOG.md) Â· [before and after](docs/before-after.md) Â
 - **Dashboard history survives restarts:** topics shown on value, gauge and chart tiles keep up to 24 hours of history (configurable: off, 6 h, 24 h or 3 days, at most 10,000 points each), saved with the last values, so charts still show the last day after the app was closed. It only includes what arrived while the app was running.
 - **Stay connected in the background** (Android, optional): an ongoing notification keeps connections alive while you use other apps. Android 15 limits this to 6 hours a day unless you return to the app. iOS doesn't allow long-lived background sockets, so the app reconnects when you return.
 - **App icon shortcuts:** long-press the MqttEye icon to jump straight into one of your four most recently used connections. It connects, and opens on the dashboard if the connection has one.
-- **Backup and restore everything** (Settings, Backup and export): one file with all connections and their dashboards, names, alerts, decoders, checks, auto-responders and sequences, plus app settings. Passwords and keys are included only if you give a passphrase, encrypted with AES-256-GCM using a key derived from it (PBKDF2-SHA256, 150,000 rounds). Share the file to Drive, Files or email and restore it on another phone.
+- **Backup and restore everything** (Settings, Backup and export): one file with all connections and their dashboards, names, alerts, decoders, checks, auto-responders and sequences, plus app settings. Passwords and keys are included only if you give a passphrase, encrypted with AES-256-GCM using a key derived from it (PBKDF2-SHA256, 600,000 rounds). Share the file to Drive, Files or email and restore it on another phone.
 - **Optional app lock** (Settings, Privacy, off by default): asks for fingerprint, face or the phone's screen lock when the app opens and after it has been in the background for a chosen time (immediately, 1, 5 or 15 minutes). Connections keep running underneath while it's locked.
 - **Keep screen on** option, for dashboards on a wall or bench
 

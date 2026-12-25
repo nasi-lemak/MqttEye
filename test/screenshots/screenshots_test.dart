@@ -16,6 +16,8 @@ import 'package:mqtteye/services/broker_session.dart';
 import 'package:mqtteye/services/profile_store.dart';
 import 'package:mqtteye/services/session_manager.dart';
 import 'package:mqtteye/ui/screens/session_screen.dart';
+import 'package:mqtteye/services/exporter.dart';
+import 'package:mqtteye/ui/screens/export_screen.dart';
 import 'package:mqtteye/ui/screens/profile_editor_screen.dart';
 import 'package:mqtteye/ui/screens/settings_screen.dart';
 import 'package:mqtteye/ui/screens/topic_detail_screen.dart';
@@ -234,7 +236,8 @@ void main() {
     await tester.tap(find.text('Dashboard'));
     await shot(tester, '08_dashboard');
     await tester.tap(find.text('Tools'));
-    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('../../docs/screenshots/09_tools.png'),
@@ -253,6 +256,45 @@ void main() {
     await shot(tester, '10_sparkplug');
     await tester.tap(find.text('Chart'));
     await shot(tester, '11_sparkplug_chart');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    s
+      ..ingest(
+        rec(
+          'devices/cam-2/config',
+          '{"ssid":"Workshop","password":"hunter2","ip":"192.168.1.44"}',
+          DateTime.now(),
+        ),
+      )
+      ..ingest(
+        rec(
+          'owntracks/siti/phone',
+          '{"lat":3.139,"lon":101.6869,"batt":81}',
+          DateTime.now(),
+        ),
+      );
+    Navigator.of(tester.element(find.byType(NavigationBar))).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ExportScreen(
+          source: ExportSource.messages(
+            s.stream.toList().reversed.take(12).toList(),
+            name: 'Home Assistant',
+          ),
+          formats: const [ExportFormat.json, ExportFormat.csv],
+          directory: Directory.systemTemp.createTempSync('mqtteye'),
+        ),
+      ),
+    );
+    // The preview is prepared in another isolate.
+    for (var i = 0; i < 50; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump(const Duration(milliseconds: 400));
+      if (find.textContaining('Hidden in').evaluate().isNotEmpty) break;
+    }
+    await shot(tester, '17_export');
 
     await sessions.close(s.profile.id);
     await tester.pumpAndSettle();

@@ -73,7 +73,7 @@ happened. A failed line marked **Must** blocks a release.
 | A11 | Walk out of Wi-Fi range (or turn Wi-Fi off) while connected | Shown as not connected within about 1.5 × keep-alive (60 s by default); connects over mobile data if the broker is reachable there | Must |
 | A12 | Turn on flight mode for 2 minutes, then off | Reconnects by itself; topics are not called overdue for the time offline | Must |
 | A13 | Turn on a VPN, then off | Reconnects | |
-| A14 | Stop the broker for a minute | Clear message, reconnects, subscriptions work again | Must |
+| A14 | Stop the broker for a minute (production connection, with auto-responders and *Don't ask* on) | Clear message, reconnects, subscriptions work again; replies are off and publishing asks again | Must |
 | A15 | Two phones with the same fixed client ID | Both explain it and offer a new ID | |
 | A16 | IPv6-only mobile network (many carriers) | Connects by host name | |
 
@@ -107,7 +107,7 @@ happened. A failed line marked **Must** blocks a release.
 | A29 | Turn on *Hide content in the app switcher* and open the switcher | Blank page | |
 | A30 | Export messages with *Hide sensitive information*, send them to yourself, open the file | Matches the preview; the originals in the app are unchanged | Must |
 | A31 | Share with *Original* | Clearly your own choice; the file contains everything | |
-| A32 | Back up with a passphrase, restore on the other system | Connections work, with passwords | Must |
+| A32 | Back up with a passphrase, restore on the other system | Connections work, with passwords. Creating and opening take a few seconds with a progress message; **write down how long**. The figure exists only for a computer (4 s) | Must |
 | A33 | Scan a connection's QR code with the second phone | Added without a password; camera permission is explained; refusing it is handled | |
 
 ### Load and battery
@@ -124,10 +124,10 @@ happened. A failed line marked **Must** blocks a release.
 | B1 | Create an alert | Asks for notification permission at a moment that makes sense | |
 | B2 | Refuse it | The app says that alerts will only be seen inside the app | Must |
 | B3 | Turn on *Stay connected in the background*, leave the app for 1 hour with the screen off, unplugged | Notice stays; the alert arrives within seconds of the message | Must |
-| B4 | The same overnight (8 hours) | **Android 15 and newer allow this kind of service 6 hours a day.** Expected: the app says that it stopped, not silence | Must |
+| B4 | The same overnight (8 hours), once also with the broker stopped for 5 minutes | **Android 15 and newer allow this kind of service 6 hours a day.** Expected: a notification says that it stopped, not silence. The stopped broker is reported after 2 minutes | Must |
 | B5 | The same with the maker's battery saver on (Samsung, Xiaomi, Huawei, Oppo) | Write down after how long it ends, and what must be switched off | |
 | B6 | Swipe the app away from the recent apps | The connection ends and its notice disappears | |
-| B7 | Read an alert on the lock screen, with the system's sensitive content hidden | Topic and value hidden there | |
+| B7 | Read an alert on the lock screen, with the system's sensitive content hidden; then with *App lock* on | Topic and value hidden there; with *App lock* the notification never names them | Must |
 | B8 | Back gesture from every screen, and with unsaved changes | Goes back one step; asks before losing input | |
 | B9 | Long-press the app icon | Shortcuts open the right connection | |
 | B10 | Update over the previous version | All connections, passwords and dashboards still there | Must |

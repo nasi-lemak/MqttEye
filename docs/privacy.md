@@ -22,14 +22,21 @@ iOS may keep Keychain entries when an app is deleted. Delete the connections
 first if the phone changes hands.
 
 If the device refuses to store a password, the app says so; the password then
-lasts until the app is closed.
+lasts until the app is closed. If a stored password can't be read any more,
+the connection says so.
 
 ## What leaves the device
 
-- **Exports and QR codes** never contain passwords or keys. They do contain
-  host names, user names, topics and saved payloads.
-- **Backup** contains passwords and keys only if you set a passphrase
-  (AES-256-GCM, key from PBKDF2-SHA256 with 150,000 rounds).
+- **Copied connections and QR codes** never contain the connection's passwords
+  or keys. They do contain host names, user names, topics and saved messages.
+  Passwords found inside saved messages, sequences, replies and the last will
+  are replaced; like every search, this can miss one. Auto-responders of a
+  connection someone else gives you arrive switched off.
+- **Backup** contains passwords and keys only if you set a passphrase of at
+  least 10 characters (AES-256-GCM, key from PBKDF2-SHA256 with 600,000
+  rounds). Everything else in the file can be read by anyone who has it,
+  including saved messages as they are. Restoring a backup without passwords
+  keeps those on the device.
 - **Connection reports** leave out host, addresses, user, client ID and
   certificate names unless you choose to include them.
 - **Exported messages, histories and recordings** can hide passwords, keys,
@@ -44,7 +51,8 @@ lasts until the app is closed.
 - **Map images** come from openstreetmap.org, which sees the area you look at
   and your IP address, not your topics or values. Off until you allow it.
 - **Android backups and device transfers** leave out the app's data. **iPhone
-  backups** may include the app's files; iOS offers no switch for a whole app.
+  backups** leave out saved values, snapshots and recordings, but may include
+  the list of connections and rules, without passwords.
 
 ## Screen and app lock
 
@@ -53,5 +61,6 @@ lasts until the app is closed.
 - *Hide content in the app switcher*: on Android it also blocks screenshots and
   screen sharing. On iOS a blank page covers the app when you leave it;
   screenshots can't be prevented there.
-- Alert notifications show topic and value on the lock screen, unless you
-  change that in the system settings.
+- Alert notifications are marked as private: with the usual system settings a
+  locked phone hides topic and value. With *App lock* or *Hide content* on,
+  they never contain them.
