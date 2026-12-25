@@ -36,7 +36,6 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
       ConnectionDiagnostics(
         widget.profile,
         clientIdInUse: () => context.read<SessionManager>().usesClientId(
-          widget.profile.host,
           widget.profile.clientId,
         ),
       );

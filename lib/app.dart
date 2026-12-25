@@ -92,6 +92,17 @@ class _MqttEyeAppState extends State<MqttEyeApp> with WidgetsBindingObserver {
   /// Opens a connection from an app icon shortcut, on its dashboard when it
   /// has one.
   void _openFromShortcut(String profileId) {
+    // Whoever holds the phone must unlock the app before it connects.
+    if (widget.appLock case final lock? when lock.locked) {
+      late final VoidCallback opened;
+      opened = () {
+        if (lock.locked) return;
+        lock.removeListener(opened);
+        if (mounted) _openFromShortcut(profileId);
+      };
+      lock.addListener(opened);
+      return;
+    }
     final profile = context.read<ProfileStore>().byId(profileId);
     if (profile == null) return;
     final session = context.read<SessionManager>().sessionFor(profile);

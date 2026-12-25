@@ -901,7 +901,7 @@ abstract class AppLocalizations {
   /// No description provided for @exportContents.
   ///
   /// In en, this message translates to:
-  /// **'Copies JSON to the clipboard: addresses, user names, dashboards and saved messages. No passwords or keys, also where they were found in saved messages.'**
+  /// **'Copies JSON to the clipboard: addresses, user names, dashboards and saved messages. Passwords and keys are left out, also those recognised in saved messages. Check notes and texts yourself.'**
   String get exportContents;
 
   /// No description provided for @backupContents.
@@ -1011,6 +1011,90 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Received'**
   String get receivedAt;
+
+  /// No description provided for @repliesPausedAfterBreak.
+  ///
+  /// In en, this message translates to:
+  /// **'Replies are paused: the connection to this production broker was interrupted. Allow them again in Auto-responders.'**
+  String get repliesPausedAfterBreak;
+
+  /// No description provided for @backgroundEndedNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Android ended the background connection while the app was closed. Messages and alerts since then may be missing.'**
+  String get backgroundEndedNote;
+
+  /// No description provided for @importedPlaceholders.
+  ///
+  /// In en, this message translates to:
+  /// **'Some messages contain {mark} where a password or code was left out. Fill it in before sending them.'**
+  String importedPlaceholders(Object mark);
+
+  /// No description provided for @passwordsNotStored.
+  ///
+  /// In en, this message translates to:
+  /// **'The password or keys of {count, plural, =1{one connection} other{{count} connections}} could not be stored. They last until the app is closed.'**
+  String passwordsNotStored(num count);
+
+  /// No description provided for @resetSecureStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset secure storage'**
+  String get resetSecureStorage;
+
+  /// No description provided for @resetSecureStorageDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'The device can no longer read or write the storage that holds passwords and keys, for example after its screen lock changed. Resetting deletes what is in it. What the app still knows is saved again; enter the rest in each connection.'**
+  String get resetSecureStorageDetail;
+
+  /// No description provided for @reset.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset'**
+  String get reset;
+
+  /// No description provided for @secureStorageStillFails.
+  ///
+  /// In en, this message translates to:
+  /// **'The secure storage still does not work.'**
+  String get secureStorageStillFails;
+
+  /// No description provided for @brokerDoesNotAnswerLogin.
+  ///
+  /// In en, this message translates to:
+  /// **'The broker accepted the connection but did not answer the login. It may be overloaded, or not be an MQTT broker.'**
+  String get brokerDoesNotAnswerLogin;
+
+  /// No description provided for @sendPlaceholderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Send without the password?'**
+  String get sendPlaceholderTitle;
+
+  /// No description provided for @sendPlaceholderDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'The message contains {mark}, which stands for a password or code left out when it was shared. It would be sent like this.'**
+  String sendPlaceholderDetail(Object mark);
+
+  /// No description provided for @publishAnyway.
+  ///
+  /// In en, this message translates to:
+  /// **'Send anyway'**
+  String get publishAnyway;
+
+  /// No description provided for @sameValuesOtherFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'Same values, written differently.'**
+  String get sameValuesOtherFormat;
+
+  /// No description provided for @deleteRetainedLocalToo.
+  ///
+  /// In en, this message translates to:
+  /// **'The history of the topic on this device is deleted as well.'**
+  String get deleteRetainedLocalToo;
 
   /// No description provided for @theDeviceKeyIsNotValid.
   ///
@@ -3488,7 +3572,7 @@ abstract class AppLocalizations {
   /// No description provided for @connectionCopiedToClipboardWithoutSecrets.
   ///
   /// In en, this message translates to:
-  /// **'Connection copied to clipboard (without secrets)'**
+  /// **'Connection copied. Its passwords were left out; check the saved messages in it.'**
   String get connectionCopiedToClipboardWithoutSecrets;
 
   /// No description provided for @itsSettingsPasswordAndKeysDashboard.
@@ -4604,7 +4688,7 @@ abstract class AppLocalizations {
   /// No description provided for @aBrokerAllowsEachClientId.
   ///
   /// In en, this message translates to:
-  /// **'A broker allows each client ID only once. Keep this on unless the broker expects an exact ID.'**
+  /// **'A broker allows each client ID only once. Turn this on if another device may use this ID; leave it off if the broker expects an exact ID.'**
   String get aBrokerAllowsEachClientId;
 
   /// No description provided for @cleanStart.

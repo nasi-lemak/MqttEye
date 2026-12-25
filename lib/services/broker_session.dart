@@ -142,6 +142,13 @@ class BrokerSession extends ChangeNotifier {
     if (_connectionKey(old) != _connectionKey(p) && !isReplay) {
       if (_state == SessionState.reconnecting) {
         scheduleMicrotask(reconnectNow);
+      } else if (_state == SessionState.connecting) {
+        // The attempt under way uses the old settings.
+        scheduleMicrotask(() {
+          if (_state == SessionState.connecting && !_disposed) {
+            _open(isReconnect: false);
+          }
+        });
       } else if (_state == SessionState.disconnected && error != null) {
         scheduleMicrotask(() {
           if (_state == SessionState.disconnected && !_disposed) connect();
@@ -290,7 +297,15 @@ class BrokerSession extends ChangeNotifier {
     if (!isConnected || since == null || !receives(topic)) {
       return Duration.zero;
     }
+    // A filter added later has not listened for as long as the connection.
+    final added = [
+      for (final e in _listeningSince.entries)
+        if (_subStatus[e.key] == SubscriptionStatus.active &&
+            TopicMatcher.matches(e.key, topic))
+          e.value,
+    ]..sort();
     Duration listened(DateTime from, DateTime to) {
+      if (added.isNotEmpty && added.first.isAfter(from)) from = added.first;
       if (last != null && last.isAfter(from)) from = last;
       return to.isAfter(from) ? to.difference(from) : Duration.zero;
     }
@@ -301,6 +316,10 @@ class BrokerSession extends ChangeNotifier {
     }
     return d;
   }
+
+  /// When filters were added that the first connection did not have.
+  final Map<String, DateTime> _listeningSince = {};
+  Set<String> _filters = {};
 
   /// Earlier connections, as long as only [_shortBreak]s lie between them.
   /// A connection that drops often must not hide a silent device, but after a
@@ -322,6 +341,11 @@ class BrokerSession extends ChangeNotifier {
   bool get connectionOutdated =>
       isConnected && !isReplay && _connectedWith != _connectionKey(_profile);
   String? _connectedWith;
+
+  /// The MQTT version in use, which the settings may no longer say.
+  MqttVersion get version =>
+      isConnected ? _connectedVersion ?? _profile.version : _profile.version;
+  MqttVersion? _connectedVersion;
 
   static String _connectionKey(ConnectionProfile p) => jsonEncode([
     p.host,
@@ -377,6 +401,12 @@ class BrokerSession extends ChangeNotifier {
     if (_state != SessionState.reconnecting) return;
     _cancelReconnect();
     await _open(isReconnect: true);
+  }
+
+  /// Tells the user now and keeps it in the connection log.
+  void warn(String text) {
+    _log(EventLevel.warning, text);
+    showNotice(text);
   }
 
   Future<void> _open({required bool isReconnect}) async {
@@ -450,11 +480,16 @@ class BrokerSession extends ChangeNotifier {
     _state = SessionState.connected;
     _connectedClientId = clientId;
     _connectedWith = _connectionKey(p);
+    _connectedVersion = p.version;
+    final moved = _addressOf(p) != _addressOf(_profile);
     _live = (
       address: _addressOf(p),
-      production: _profile.production,
-      readOnly: _profile.readOnly,
+      // Edited while connecting: the new address may be protected less than
+      // the one this leads to.
+      production: moved ? p.production : _profile.production,
+      readOnly: moved ? p.readOnly : _profile.readOnly,
     );
+    t.readOnly = readOnly;
     final now = DateTime.now();
     if (_offlineSince case final o? when now.difference(o) > _shortBreak) {
       _listened.clear();
@@ -467,6 +502,19 @@ class BrokerSession extends ChangeNotifier {
     onProfileChanged?.call(p);
 
     _subStatus.clear();
+    final filters = {
+      for (final s in p.subscriptions)
+        if (s.enabled) s.filter,
+    };
+    _listeningSince.removeWhere((f, _) => !filters.contains(f));
+    if (_listened.isEmpty) {
+      _listeningSince.clear();
+    } else {
+      for (final f in filters.difference(_filters)) {
+        _listeningSince[f] = now;
+      }
+    }
+    _filters = filters;
     for (final s in p.subscriptions.where((s) => s.enabled)) {
       _subscribe(s);
     }
@@ -581,6 +629,11 @@ class BrokerSession extends ChangeNotifier {
     _stopSending();
     // Agreed to for the connection that ends here.
     if (production) {
+      if (_transport != null &&
+          !_respondersPaused &&
+          _profile.responders.any((r) => r.enabled)) {
+        warn(l10n.repliesPausedAfterBreak);
+      }
       _respondersPaused = true;
       _lockTimer?.cancel();
       _productionUnlockedUntil = null;
@@ -1659,6 +1712,7 @@ class BrokerSession extends ChangeNotifier {
         if (d.state != DeliveryState.acknowledged) return;
         _cleared[topic] = DateTime.now();
         _deleted.add(topic);
+        removals++;
         tree.remove(topic);
         _log(EventLevel.info, l10n.clearedRetainedMessageOn(topic));
       },
@@ -1726,12 +1780,16 @@ class BrokerSession extends ChangeNotifier {
   Iterable<MqttMessageRecord> get latestValues =>
       tree.allTopics.map((n) => n.last!);
 
+  /// How often received data was deleted.
+  int removals = 0;
+
   /// Changes whenever the stored data changes; used to skip redundant saves.
   int get dataVersion => tree.totalMessages * 31 + tree.structureVersion;
 
   /// Removes all received data (tree, stream, stats) but stays connected.
   /// Sparkplug metric names stay: devices only send them when they (re)start.
   void clearData() {
+    removals++;
     tree.clear();
     _deleted.clear();
     _stream.clear();
@@ -1760,6 +1818,7 @@ class BrokerSession extends ChangeNotifier {
   void _subscribe(SubscriptionSpec s) {
     final t = _transport;
     if (t == null) return;
+    if (_filters.add(s.filter)) _listeningSince[s.filter] = DateTime.now();
     _subStatus[s.filter] = SubscriptionStatus.pending;
     try {
       t.subscribe(s);
@@ -1832,6 +1891,8 @@ class BrokerSession extends ChangeNotifier {
   }
 
   void _unsubscribe(String filter) {
+    _listeningSince.remove(filter);
+    _filters.remove(filter);
     if (!isConnected) return;
     try {
       _transport?.unsubscribe(filter);

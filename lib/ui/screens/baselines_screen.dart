@@ -206,7 +206,9 @@ class BaselineDiffScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.since(baseline.name))),
+      appBar: AppBar(
+        title: BrokerPageTitle(l10n.since(baseline.name), session: session),
+      ),
       body: ListenableBuilder(
         listenable: session,
         builder: (context, _) {

@@ -480,7 +480,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get exportContents =>
-      'Menyalin JSON ke papan klip: alamat, nama pengguna, papan pemuka dan mesej yang disimpan. Tanpa kata laluan atau kunci, termasuk yang ditemui dalam mesej yang disimpan.';
+      'Menyalin JSON ke papan klip: alamat, nama pengguna, papan pemuka dan mesej yang disimpan. Kata laluan dan kunci ditinggalkan, termasuk yang dikenal pasti dalam mesej yang disimpan. Semak sendiri nota dan teks.';
 
   @override
   String get backupContents =>
@@ -548,6 +548,59 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get receivedAt => 'Masa terima';
+
+  @override
+  String get repliesPausedAfterBreak =>
+      'Balasan dijeda: sambungan ke broker pengeluaran ini terputus. Benarkan semula dalam Pembalas automatik.';
+
+  @override
+  String get backgroundEndedNote =>
+      'Android menamatkan sambungan latar belakang semasa aplikasi ditutup. Mesej dan amaran sejak itu mungkin tiada.';
+
+  @override
+  String importedPlaceholders(Object mark) {
+    return 'Sesetengah mesej mengandungi $mark di tempat kata laluan atau kod yang ditinggalkan. Isikannya sebelum menghantar.';
+  }
+
+  @override
+  String passwordsNotStored(num count) {
+    return 'Kata laluan atau kunci bagi $count sambungan tidak dapat disimpan. Ia kekal sehingga aplikasi ditutup.';
+  }
+
+  @override
+  String get resetSecureStorage => 'Tetapkan semula storan selamat';
+
+  @override
+  String get resetSecureStorageDetail =>
+      'Peranti tidak lagi dapat membaca atau menulis storan yang menyimpan kata laluan dan kunci, contohnya selepas kunci skrin ditukar. Tetapan semula memadamkan kandungannya. Apa yang masih diketahui oleh aplikasi disimpan semula; masukkan selebihnya dalam setiap sambungan.';
+
+  @override
+  String get reset => 'Tetapkan semula';
+
+  @override
+  String get secureStorageStillFails => 'Storan selamat masih tidak berfungsi.';
+
+  @override
+  String get brokerDoesNotAnswerLogin =>
+      'Broker menerima sambungan tetapi tidak menjawab log masuk. Ia mungkin terlalu sibuk, atau bukan broker MQTT.';
+
+  @override
+  String get sendPlaceholderTitle => 'Hantar tanpa kata laluan?';
+
+  @override
+  String sendPlaceholderDetail(Object mark) {
+    return 'Mesej mengandungi $mark, yang menggantikan kata laluan atau kod yang ditinggalkan semasa dikongsi. Ia akan dihantar begini.';
+  }
+
+  @override
+  String get publishAnyway => 'Hantar juga';
+
+  @override
+  String get sameValuesOtherFormat => 'Nilai sama, cuma ditulis berbeza.';
+
+  @override
+  String get deleteRetainedLocalToo =>
+      'Sejarah topik pada peranti ini juga dipadamkan.';
 
   @override
   String get theDeviceKeyIsNotValid => 'Kunci peranti bukan Base64 yang sah';
@@ -2124,7 +2177,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get connectionCopiedToClipboardWithoutSecrets =>
-      'Sambungan disalin ke papan keratan (tanpa rahsia)';
+      'Sambungan disalin. Kata laluannya ditinggalkan; semak mesej yang disimpan.';
 
   @override
   String get itsSettingsPasswordAndKeysDashboard =>
@@ -2763,7 +2816,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get aBrokerAllowsEachClientId =>
-      'Broker membenarkan setiap client ID sekali sahaja. Biarkan hidup melainkan broker memerlukan ID yang tepat.';
+      'Broker membenarkan setiap client ID sekali sahaja. Hidupkan jika peranti lain mungkin menggunakan ID ini; biarkan mati jika broker memerlukan ID yang tepat.';
 
   @override
   String get cleanStart => 'Mula bersih (Clean Start)';

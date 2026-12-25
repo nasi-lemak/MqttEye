@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../../core/formatters.dart';
+import '../../core/json_text.dart';
 import '../../core/payload_codec.dart';
 import '../../core/placeholders.dart';
 import '../../core/topic_matcher.dart';
@@ -309,7 +310,7 @@ class PublishFormState extends State<PublishForm> {
   String? _replyCorrelationText;
 
   BrokerSession get session => widget.session;
-  bool get _isV5 => session.profile.version == MqttVersion.v5;
+  bool get _isV5 => session.version == MqttVersion.v5;
 
   /// What is typed, kept with the session (not for sheets).
   PublishDraft? get _draft => widget.compact ? null : session.view.draft;
@@ -796,11 +797,11 @@ class PublishFormState extends State<PublishForm> {
 
   void _formatJson({required bool pretty}) {
     try {
-      final v = jsonDecode(_payload.text);
+      final text = _payload.text;
+      jsonDecode(text); // Only to see whether it is valid.
       setState(() {
-        _payload.text = pretty
-            ? const JsonEncoder.withIndent('  ').convert(v)
-            : jsonEncode(v);
+        // Without decoding, which would round large numbers.
+        _payload.text = pretty ? JsonText.pretty(text) : JsonText.minify(text);
         _payloadError = null;
       });
     } on FormatException catch (e) {

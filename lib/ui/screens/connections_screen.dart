@@ -96,7 +96,19 @@ class ConnectionsScreen extends StatelessWidget {
           ? _Welcome(onAdd: () => _edit(context, null))
           : ReorderableListView.builder(
               padding: EdgeInsets.fromLTRB(12 + side, 8, 12 + side, 96),
-              header: store.unreadableProfiles == 0
+              header: store.unstoredSecrets.isNotEmpty
+                  ? StatusStrip(
+                      icon: Icons.key_off_outlined,
+                      color: context.colors.danger,
+                      text: context.l10n.passwordsNotStored(
+                        store.unstoredSecrets.length,
+                      ),
+                      action: TextButton(
+                        onPressed: () => _resetSecrets(context, store),
+                        child: Text(context.l10n.reset),
+                      ),
+                    )
+                  : store.unreadableProfiles == 0
                   ? null
                   : StatusStrip(
                       icon: Icons.report_gmailerrorred,
@@ -127,6 +139,23 @@ class ConnectionsScreen extends StatelessWidget {
               ),
             ),
     );
+  }
+
+  static Future<void> _resetSecrets(
+    BuildContext context,
+    ProfileStore store,
+  ) async {
+    final ok = await confirm(
+      context,
+      title: context.l10n.resetSecureStorage,
+      message: context.l10n.resetSecureStorageDetail,
+      confirmLabel: context.l10n.reset,
+    );
+    if (!ok) return;
+    final works = await store.resetSecrets();
+    if (!works && context.mounted) {
+      showSnack(context, context.l10n.secureStorageStillFails, error: true);
+    }
   }
 
   static Future<void> _edit(BuildContext context, ConnectionProfile? p) =>

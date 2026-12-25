@@ -525,7 +525,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get exportContents =>
-      'Copies JSON to the clipboard: addresses, user names, dashboards and saved messages. No passwords or keys, also where they were found in saved messages.';
+      'Copies JSON to the clipboard: addresses, user names, dashboards and saved messages. Passwords and keys are left out, also those recognised in saved messages. Check notes and texts yourself.';
 
   @override
   String get backupContents =>
@@ -592,6 +592,66 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get receivedAt => 'Received';
+
+  @override
+  String get repliesPausedAfterBreak =>
+      'Replies are paused: the connection to this production broker was interrupted. Allow them again in Auto-responders.';
+
+  @override
+  String get backgroundEndedNote =>
+      'Android ended the background connection while the app was closed. Messages and alerts since then may be missing.';
+
+  @override
+  String importedPlaceholders(Object mark) {
+    return 'Some messages contain $mark where a password or code was left out. Fill it in before sending them.';
+  }
+
+  @override
+  String passwordsNotStored(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count connections',
+      one: 'one connection',
+    );
+    return 'The password or keys of $_temp0 could not be stored. They last until the app is closed.';
+  }
+
+  @override
+  String get resetSecureStorage => 'Reset secure storage';
+
+  @override
+  String get resetSecureStorageDetail =>
+      'The device can no longer read or write the storage that holds passwords and keys, for example after its screen lock changed. Resetting deletes what is in it. What the app still knows is saved again; enter the rest in each connection.';
+
+  @override
+  String get reset => 'Reset';
+
+  @override
+  String get secureStorageStillFails =>
+      'The secure storage still does not work.';
+
+  @override
+  String get brokerDoesNotAnswerLogin =>
+      'The broker accepted the connection but did not answer the login. It may be overloaded, or not be an MQTT broker.';
+
+  @override
+  String get sendPlaceholderTitle => 'Send without the password?';
+
+  @override
+  String sendPlaceholderDetail(Object mark) {
+    return 'The message contains $mark, which stands for a password or code left out when it was shared. It would be sent like this.';
+  }
+
+  @override
+  String get publishAnyway => 'Send anyway';
+
+  @override
+  String get sameValuesOtherFormat => 'Same values, written differently.';
+
+  @override
+  String get deleteRetainedLocalToo =>
+      'The history of the topic on this device is deleted as well.';
 
   @override
   String get theDeviceKeyIsNotValid => 'The device key is not valid Base64';
@@ -2264,7 +2324,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get connectionCopiedToClipboardWithoutSecrets =>
-      'Connection copied to clipboard (without secrets)';
+      'Connection copied. Its passwords were left out; check the saved messages in it.';
 
   @override
   String get itsSettingsPasswordAndKeysDashboard =>
@@ -2938,7 +2998,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aBrokerAllowsEachClientId =>
-      'A broker allows each client ID only once. Keep this on unless the broker expects an exact ID.';
+      'A broker allows each client ID only once. Turn this on if another device may use this ID; leave it off if the broker expects an exact ID.';
 
   @override
   String get cleanStart => 'Clean start';

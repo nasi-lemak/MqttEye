@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
 import '../../core/payload_codec.dart';
+import '../../core/redactor.dart';
 import '../../models/mqtt_message.dart';
 import '../../services/broker_session.dart';
 import '../../services/mqtt_transport.dart';
@@ -43,6 +45,16 @@ Future<bool> mayPublish(
   if (!session.isConnected) {
     showSnack(context, l10n.notConnectedNothingWasSent, error: true);
     return false;
+  }
+  final mark = Redactor.placeholder(Sensitive.secrets);
+  final incomplete =
+      request != null &&
+      utf8.decode(request.payload, allowMalformed: true).contains(mark);
+  if (incomplete) {
+    // From a connection someone shared: a device would take it literally.
+    action = l10n.sendPlaceholderTitle;
+    confirmLabel = l10n.publishAnyway;
+    note = l10n.sendPlaceholderDetail(mark);
   }
   final production = session.production;
   final always =

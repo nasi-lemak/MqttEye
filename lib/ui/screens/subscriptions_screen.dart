@@ -171,7 +171,7 @@ class SubscriptionsScreen extends StatelessWidget {
       listenable: session,
       builder: (context, _) {
         final subs = session.profile.subscriptions;
-        final isV5 = session.profile.version == MqttVersion.v5;
+        final isV5 = session.version == MqttVersion.v5;
         return Scaffold(
           appBar: AppBar(
             title: BrokerPageTitle(l10n.subscriptions, session: session),

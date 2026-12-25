@@ -465,7 +465,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get exportContents =>
-      '将 JSON 复制到剪贴板：地址、用户名、仪表板和已保存的消息。不含密码或密钥；在已保存消息中发现的也已去除。';
+      '将 JSON 复制到剪贴板：地址、用户名、仪表板和已保存的消息。密码和密钥会被去除，包括在已保存消息中识别出的。请自行检查备注和文本。';
 
   @override
   String get backupContents =>
@@ -525,6 +525,57 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get receivedAt => '接收时间';
+
+  @override
+  String get repliesPausedAfterBreak =>
+      '已暂停自动回复：与此生产环境 Broker 的连接曾中断。请在自动应答中重新允许。';
+
+  @override
+  String get backgroundEndedNote => '应用在后台时，Android 结束了后台连接。此后的消息和告警可能缺失。';
+
+  @override
+  String importedPlaceholders(Object mark) {
+    return '部分消息中的密码或代码已被 $mark 取代。发送前请先填写。';
+  }
+
+  @override
+  String passwordsNotStored(num count) {
+    return '$count 个连接的密码或密钥无法保存，关闭应用后将丢失。';
+  }
+
+  @override
+  String get resetSecureStorage => '重置安全存储';
+
+  @override
+  String get resetSecureStorageDetail =>
+      '设备已无法读写保存密码和密钥的存储，例如在更改锁屏方式之后。重置会删除其中的内容。应用仍掌握的密码会重新保存，其余的请在各连接中重新输入。';
+
+  @override
+  String get reset => '重置';
+
+  @override
+  String get secureStorageStillFails => '安全存储仍然无法使用。';
+
+  @override
+  String get brokerDoesNotAnswerLogin =>
+      'Broker 接受了连接，但没有响应登录。它可能过载，或者并非 MQTT Broker。';
+
+  @override
+  String get sendPlaceholderTitle => '在缺少密码的情况下发送？';
+
+  @override
+  String sendPlaceholderDetail(Object mark) {
+    return '消息包含 $mark，它代表分享时省略的密码或代码。消息将按此原样发送。';
+  }
+
+  @override
+  String get publishAnyway => '仍然发送';
+
+  @override
+  String get sameValuesOtherFormat => '值相同，仅书写方式不同。';
+
+  @override
+  String get deleteRetainedLocalToo => '此设备上该主题的历史记录也会被删除。';
 
   @override
   String get theDeviceKeyIsNotValid => '设备密钥不是有效的 Base64';
@@ -2051,7 +2102,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get theSavedPasswordCouldNotBe => '无法读取已保存的密码。请编辑连接并重新输入。';
 
   @override
-  String get connectionCopiedToClipboardWithoutSecrets => '连接已复制到剪贴板（不含机密信息）';
+  String get connectionCopiedToClipboardWithoutSecrets =>
+      '连接已复制到剪贴板。已去除密码；请检查已保存的消息。';
 
   @override
   String get itsSettingsPasswordAndKeysDashboard =>
@@ -2667,7 +2719,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get aBrokerAllowsEachClientId =>
-      'Broker 同一时间只允许每个 Client ID 有一个连接。除非 Broker 要求固定的 ID，否则请保持开启。';
+      'Broker 同一时间只允许每个 Client ID 有一个连接。如果其他设备可能使用此 ID，请开启；如果 Broker 要求固定的 ID，请保持关闭。';
 
   @override
   String get cleanStart => '全新开始（Clean Start）';

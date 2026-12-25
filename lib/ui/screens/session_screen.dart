@@ -299,13 +299,18 @@ class BrokerTitle extends StatelessWidget {
       listenable: session,
       builder: (context, _) {
         final p = session.profile;
-        final notes = [
-          // First, so that a narrow screen doesn't cut it off.
-          if (session.production) l10n.production,
-          if (session.readOnly) l10n.readOnly,
+        final state = [
           if (session.isReplay) l10n.recording else stateLabel(session.state),
           if (p.isDemo) l10n.simulated,
-        ];
+        ].join(' · ');
+        final small = MediaQuery.sizeOf(context).width < 420;
+        final color = session.production
+            ? context.colors.danger
+            : theme.colorScheme.onSurfaceVariant;
+        final style = theme.textTheme.bodySmall?.copyWith(
+          color: color,
+          fontWeight: session.production ? FontWeight.w600 : null,
+        );
         final column = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -329,25 +334,32 @@ class BrokerTitle extends StatelessWidget {
                   ),
               ],
             ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                StatusDot(state: session.state, size: 8),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: Text(
-                    notes.join(' · '),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: session.production
-                          ? context.colors.danger
-                          : theme.colorScheme.onSurfaceVariant,
-                      fontWeight: session.production ? FontWeight.w600 : null,
-                    ),
-                  ),
-                ),
-              ],
+            // Protection and state must both be readable, also on a small
+            // screen: smaller rather than cut off.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Row(
+                children: [
+                  StatusDot(state: session.state, size: 8),
+                  const SizedBox(width: 6),
+                  if (session.production)
+                    Text('${l10n.production} · ', style: style),
+                  if (session.readOnly)
+                    small
+                        ? Padding(
+                            padding: const EdgeInsetsDirectional.only(end: 4),
+                            child: Icon(
+                              Icons.lock_outline,
+                              size: 13,
+                              color: color,
+                              semanticLabel: l10n.readOnly,
+                            ),
+                          )
+                        : Text('${l10n.readOnly} · ', style: style),
+                  Text(state, style: style),
+                ],
+              ),
             ),
           ],
         );

@@ -127,11 +127,23 @@ class BackgroundConnection with WidgetsBindingObserver {
     if (_running && !await service.isRunning()) {
       _running = false;
       _lastText = null;
+      _tell();
     } else if (problem.value == null) {
       return;
+    } else if (problem.value == BackgroundProblem.endedBySystem) {
+      _tell();
     }
     problem.value = null;
     await _sync();
+  }
+
+  /// In the app as well: notifications may be switched off.
+  void _tell() {
+    for (final s in _sessions.sessions) {
+      if (s.state != SessionState.disconnected) {
+        s.warn(l10n.backgroundEndedNote);
+      }
+    }
   }
 
   void _onEnded() {

@@ -50,11 +50,7 @@ class AlertNotifier {
         // Given up, for example because the login is refused now.
         if (s.error != null) _tellLost(s);
       } else {
-        _lost[id] ??= Timer(_lostAfter, () {
-          _lost.remove(id);
-          _wasConnected.remove(id); // once
-          _tellLost(s);
-        });
+        _lost[id] ??= Timer(_lostAfter, () => _timeUp(id, s));
       }
     }
     _wasConnected.removeWhere((id) => !present.contains(id));
@@ -65,6 +61,17 @@ class AlertNotifier {
     });
   }
 
+  void _timeUp(String id, BrokerSession s) {
+    if (_inForeground) {
+      // Seen in the app. Still to be told once the app is left.
+      _lost[id] = Timer(_lostAfter, () => _timeUp(id, s));
+      return;
+    }
+    _lost.remove(id);
+    _wasConnected.remove(id); // once
+    _tellLost(s);
+  }
+
   void _tellLost(BrokerSession s) {
     // In front, the app shows it itself.
     if (_inForeground || !s.alertRules.any((r) => r.enabled && r.notify)) {
@@ -72,7 +79,9 @@ class AlertNotifier {
     }
     _system.show(
       title: l10n.connectionLostNoAlerts,
-      body: l10n.connectionLostNoAlertsDetail(s.profile.name),
+      body: l10n.connectionLostNoAlertsDetail(
+        discreet?.call() ?? false ? 'MqttEye' : s.profile.name,
+      ),
     );
   }
 
@@ -89,9 +98,18 @@ class AlertNotifier {
     return s == null || s == AppLifecycleState.resumed;
   }
 
+  /// When each rule and topic was last shown in the app. A value that stays
+  /// over its limit must not cover the screen every minute; the alert list
+  /// has them all.
+  final Map<String, DateTime> _popped = {};
+  static const _popAgain = Duration(minutes: 10);
+
   void _onAlert(AlertEvent e) {
-    final text = '${e.rule.displayName}\n${e.describe()}';
     if (_inForeground) {
+      final key = '${e.rule.id}|${e.topic}';
+      final last = _popped[key];
+      if (last != null && DateTime.now().difference(last) < _popAgain) return;
+      _popped[key] = DateTime.now();
       messengerKey.currentState
         ?..hideCurrentSnackBar()
         ..showSnackBar(
@@ -100,7 +118,26 @@ class AlertNotifier {
               children: [
                 const Icon(Icons.notifications_active, color: Colors.amber),
                 const SizedBox(width: 10),
-                Expanded(child: Text(text, maxLines: 3)),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // The reading first: a long topic must not hide it.
+                      Text(
+                        e.value,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      Text(
+                        e.rule.displayName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
             persist: false,

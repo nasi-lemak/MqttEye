@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'binary_formats.dart';
 import 'image_sniffer.dart';
+import 'json_text.dart';
 import 'protobuf.dart';
 import 'sparkplug.dart';
 import '../l10n/l10n.dart';
@@ -109,7 +110,7 @@ class PayloadCodec {
     final trimmed = text.trimLeft();
     if (trimmed.isNotEmpty && _jsonStartChars.contains(trimmed[0])) {
       try {
-        final value = jsonDecode(text);
+        final value = JsonText.decode(text);
         return DecodedPayload._(PayloadKind.json, text, value);
       } on FormatException {
         // Not JSON, fall through to text.
@@ -163,6 +164,9 @@ class PayloadCodec {
 
   static String prettyJson(Object? value) => _encoder.convert(value);
 
+  /// The JSON of [d] over several lines, with its numbers as received.
+  static String prettyJsonOf(DecodedPayload d) => JsonText.pretty(d.text!);
+
   static String toBase64(Uint8List bytes) => base64Encode(bytes);
 
   static String toHex(Uint8List bytes, {String separator = ' '}) =>
@@ -207,13 +211,13 @@ class PayloadCodec {
     final d = decoded ?? decode(bytes);
     switch (format) {
       case PayloadFormat.auto:
-        if (d.isJson) return prettyJson(d.json);
+        if (d.isJson) return prettyJsonOf(d);
         if (d.isBinary) return hexDump(bytes);
         return d.text ?? '';
       case PayloadFormat.text:
         return d.text ?? utf8.decode(bytes, allowMalformed: true);
       case PayloadFormat.json:
-        if (d.isJson) return prettyJson(d.json);
+        if (d.isJson) return prettyJsonOf(d);
         return d.text ?? hexDump(bytes);
       case PayloadFormat.hex:
         return hexDump(bytes);
@@ -395,7 +399,9 @@ class PayloadCodec {
     int depth,
   ) {
     if (depth > 8 || out.length > 64) return;
-    if (v is num) {
+    if (v is JsonNumber) {
+      out[path] = v.toDouble();
+    } else if (v is num) {
       if (v.isFinite) out[path] = v.toDouble();
     } else if (v is bool) {
       out[path] = v ? 1 : 0;

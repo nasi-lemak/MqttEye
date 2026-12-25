@@ -2,6 +2,7 @@ import 'dart:math';
 
 import '../core/formatters.dart';
 import '../core/json_path.dart';
+import '../core/json_text.dart';
 import '../core/payload_codec.dart';
 import 'mqtt_message.dart';
 import '../l10n/l10n.dart';
@@ -246,6 +247,7 @@ class DashboardTile {
 
   static double? asNumber(Object? v) {
     if (v is num) return v.toDouble();
+    if (v is JsonNumber) return v.toDouble();
     if (v is bool) return v ? 1 : 0;
     if (v is String) {
       final t = v.trim().toLowerCase();

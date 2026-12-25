@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
 import '../../core/payload_codec.dart';
@@ -31,7 +32,9 @@ class DiffView extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: 8),
           child: Text(
             added == 0 && removed == 0
-                ? l10n.payloadsAreIdentical
+                ? listEquals(before.payload, after.payload)
+                      ? l10n.payloadsAreIdentical
+                      : l10n.sameValuesOtherFormat
                 : l10n.lines(added, removed),
             style: theme.textTheme.labelMedium,
           ),

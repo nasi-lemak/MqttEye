@@ -60,11 +60,10 @@ class SessionManager extends ChangeNotifier {
   int get connectedCount => _sessions.values.where((s) => s.isConnected).length;
 
   /// Whether a connection of this app holds, or is trying to get, [clientId]
-  /// at the broker [host].
-  bool usesClientId(String host, String clientId) => _sessions.values.any(
+  /// at any broker: one broker can have several names.
+  bool usesClientId(String clientId) => _sessions.values.any(
     (s) =>
         s.state != SessionState.disconnected &&
-        s.profile.host.trim() == host.trim() &&
         (s.connectedClientId == clientId || s.profile.clientId == clientId),
   );
 
@@ -108,7 +107,8 @@ class SessionManager extends ChangeNotifier {
 
   /// Chart history is written at most this often, and when the app is left.
   static const _historyEvery = Duration(minutes: 10);
-  final Map<String, ({DateTime at, int version})> _historySaved = {};
+  final Map<String, ({DateTime at, int version, int removals})> _historySaved =
+      {};
 
   /// Saves the latest topic values of every session that changed. [all]
   /// includes the chart history whatever its age.
@@ -117,20 +117,32 @@ class SessionManager extends ChangeNotifier {
     if (snap == null || !_settings.rememberValues) return;
     for (final e in _sessions.entries.toList()) {
       final version = e.value.dataVersion;
+      final removals = e.value.removals;
       final now = DateTime.now();
       final saved = _historySaved[e.key];
       final history =
           saved?.version != version &&
-          (all || saved == null || now.difference(saved.at) >= _historyEvery);
+          (all ||
+              saved == null ||
+              // What was deleted must not come back from the old file.
+              saved.removals != e.value.removals ||
+              now.difference(saved.at) >= _historyEvery);
       if (!history && _savedVersion[e.key] == version) continue;
       final ok = await snap.save(
         e.key,
         e.value.latestValues.toList(),
         history: history ? e.value.chartHistoryToSave : null,
       );
+      if (!_settings.rememberValues) {
+        // Switched off while this was being written.
+        await snap.deleteExcept(const {});
+        return;
+      }
       if (!ok) continue;
       _savedVersion[e.key] = version;
-      if (history) _historySaved[e.key] = (at: now, version: version);
+      if (history) {
+        _historySaved[e.key] = (at: now, version: version, removals: removals);
+      }
     }
   }
 
@@ -166,7 +178,7 @@ class SessionManager extends ChangeNotifier {
     // Never judge by an incomplete list.
     if (!_store.loadedCompletely) return;
     final ids = {for (final p in _store.profiles) p.id};
-    if (_settings.rememberValues) await snapshots?.deleteExcept(ids);
+    await snapshots?.deleteExcept(_settings.rememberValues ? ids : const {});
     await baselines?.deleteExcept(ids);
   }
 

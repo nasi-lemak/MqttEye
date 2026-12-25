@@ -678,7 +678,8 @@ Future<void> deleteRetainedWithConfirm(
             : l10n.deleteRetainedMessages(n),
         topic: subtree ? '${node.path}/#' : node.path,
         danger: ask
-            ? l10n.ifTheBrokerHasStoredA(n, subtree ? 'yes' : 'no')
+            ? '${l10n.ifTheBrokerHasStoredA(n, subtree ? 'yes' : 'no')}'
+                  '\n\n${l10n.deleteRetainedLocalToo}'
             : null,
       ) ||
       !context.mounted) {

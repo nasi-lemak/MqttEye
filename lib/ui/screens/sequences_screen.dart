@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/formatters.dart';
 import '../../core/placeholders.dart';
+import '../../core/redactor.dart';
 import '../../core/topic_matcher.dart';
 import '../../models/publish_sequence.dart';
 import '../../services/broker_session.dart';
@@ -118,6 +119,9 @@ class SequencesScreen extends StatelessWidget {
                           icon: const Icon(Icons.play_arrow),
                           onPressed: session.canPublish && s.steps.isNotEmpty
                               ? () async {
+                                  final mark = Redactor.placeholder(
+                                    Sensitive.secrets,
+                                  );
                                   if (await mayPublish(
                                     context,
                                     session,
@@ -126,6 +130,12 @@ class SequencesScreen extends StatelessWidget {
                                         .join('\n'),
                                     automated: true,
                                     confirmLabel: l10n.run,
+                                    note:
+                                        s.steps.any(
+                                          (x) => x.payload.contains(mark),
+                                        )
+                                        ? l10n.sendPlaceholderDetail(mark)
+                                        : null,
                                   )) {
                                     session.runSequence(s, confirmed: true);
                                   }

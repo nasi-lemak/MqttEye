@@ -117,6 +117,8 @@ class Redactor {
     return '[${kind.label}-$n]';
   }
 
+  static String placeholder(Sensitive kind) => '[${kind.label}]';
+
   RedactedMessage redact(MqttMessageRecord m) {
     _hidden = {};
     final topic = this.topic(m.topic);
@@ -271,8 +273,12 @@ class Redactor {
         final plain = out is String && !d.text!.trimLeft().startsWith('"');
         return (_bytes(plain ? out : jsonEncode(out)), false);
       }
+      if (d.json is num) return (m.payload, false);
       // Duplicate names and the like are only visible in the raw text.
-      final raw = _text(d.text!);
+      final raw = _text(d.text!).replaceAllMapped(
+        _bareMark,
+        (m) => '"${m[0]}"', // in place of a number
+      );
       return raw == d.text ? (m.payload, false) : (_bytes(raw), false);
     }
 
@@ -282,6 +288,10 @@ class Redactor {
     return out == text ? (m.payload, false) : (_bytes(out), false);
   }
 
+  static final _bareMark = RegExp(
+    r'(?<=[:\[,]\s{0,3})\[[a-z]+(-\d+)?\](?=\s*[,}\]])',
+  );
+
   static Uint8List _bytes(String s) => Uint8List.fromList(utf8.encode(s));
 
   Object? _json(Object? v, String name, int depth) {
@@ -289,7 +299,8 @@ class Redactor {
     if (depth > 64) return _mark(Sensitive.unreadable, '$v');
     if (v is Map) {
       final all = _kindOfName(name, container: true);
-      final pair = _on(Sensitive.location) && _isPosition(v);
+      final pair =
+          _on(Sensitive.location) && (_isPosition(v) || _isPlace(name, v));
       final person = _on(Sensitive.personal) && _isPerson(name, v);
       final named = _namedValue(v);
       final out = <String, Object?>{};
@@ -335,8 +346,8 @@ class Redactor {
     final s = '$v';
     if (_byName(name, s, number: v is num) case final hidden?) return hidden;
     if (v is num) {
-      // A phone or card number written as a number, or a listed word.
-      final t = _wordPattern == null ? s : _applyWords(s);
+      // A card number written as a number, or a listed word.
+      final t = _checkedNumbers(_applyWords(s), phones: false);
       return t == s ? v : t;
     }
     // JSON inside a string is common.
@@ -371,7 +382,8 @@ class Redactor {
     caseSensitive: false,
   );
   static final _valueName = RegExp(
-    r'^(value|val|v|data|content|(string|int|long|raw)_?value)$',
+    r'^((new|old|current|previous|string|int|long|raw)_?(value)?|value|val|v|'
+    r'data|content|from|to|before|after)$',
     caseSensitive: false,
   );
 
@@ -382,7 +394,9 @@ class Redactor {
       // Not a door contact: {"contact":true}
       v.entries.any(
         (e) =>
-            e.value is! bool && _kindOfName('${e.key}') == Sensitive.personal,
+            e.value is! bool &&
+            _kindOfName('${e.key}') == Sensitive.personal &&
+            _isPersonalValue(_normal('${e.key}'), '${e.value ?? ''}'),
       );
 
   static final _givenName = RegExp(r'^(name|nama|title|display_name|名字|名称)$');
@@ -406,24 +420,57 @@ class Redactor {
       return _mark(Sensitive.custom, v);
     }
     final kind = _kindOfName(name);
-    if (kind == null) return null;
     final n = _normal(name);
+    if (kind == null) {
+      // A MAC address without separators.
+      return _on(Sensitive.network) &&
+              _addressName.hasMatch(n) &&
+              _bareMac.hasMatch(v)
+          ? _mark(Sensitive.network, v)
+          : null;
+    }
+    if (kind == Sensitive.personal && !_isPersonalValue(n, v)) return null;
     if (kind == Sensitive.secrets && !_isSecretValue(n, v, number)) return null;
     // Texts such as a whole JSON document or a sentence are searched instead.
     if (kind != Sensitive.secrets && v.length > 200) return null;
     return _mark(kind, v);
   }
 
+  static final _addressName = RegExp(
+    r'(^|_)(addr|address|dev|device|node|from|to|src|dst|source|target|id)$',
+  );
+
+  static bool _isPersonalValue(String name, String v) => switch (name) {
+    // Where a camera looks, or the number of a payment card.
+    'pan' => RegExp(r'\d').allMatches(v).length >= 12,
+    // A door contact, or a person.
+    'contact' => !RegExp(
+      r'^(open(ed)?|closed?|clear|detected|\d)$',
+      caseSensitive: false,
+    ).hasMatch(v),
+    // The temperature of a heating plate, or a number plate.
+    'plate' => double.tryParse(v) == null,
+    'card' || 'badge' => v.length >= 4 && v.contains(RegExp(r'\d')),
+    _ => true,
+  };
+
+  static final _fewDigits = RegExp(r'^\d{1,3}$');
+
   /// Short names mean several things; the value decides.
   static bool _isSecretValue(String name, String v, bool number) =>
       switch (name) {
+        // How many tests passed, how many tokens a model used.
+        'pass' when _fewDigits.hasMatch(v) => false,
+        _ when number && name.endsWith('tokens') => false,
+        // The number of an alarm.
+        _ when name.endsWith('_code') && _fewDigits.hasMatch(v) => false,
         // A connector on a board, or what opens the door.
         'pin' => v.length >= 3,
         // An error code, or what disarms the alarm: four to eight digits are
         // hidden. Better one error code too many.
         'code' => v.length >= 16 || RegExp(r'^\d{4,8}$').hasMatch(v),
         // A button, or a key.
-        'key' =>
+        'key' || 'kunci' =>
           v.length >= 16 ||
               v.length >= 6 &&
                   RegExp(r'^[^\s_\-.]*$').hasMatch(v) &&
@@ -459,7 +506,7 @@ class Redactor {
   }
 
   static final _secretName = RegExp(
-    r'(^|_)(password|passwd|passwort|passphrase|passcode|pwd|pass|psk|secret|'
+    r'(^|_)(pass_?word|p_ssword|令牌|passwd|passwort|passphrase|passcode|pwd|pass|psk|secret|'
     r'secrets|token|tokens|jwt|credential|credentials|cookie|authorization|'
     r'auth|bearer|otp|pin|signature|sas|katalaluan|kata_laluan|密码|口令)$'
     r'|(^|_)(api|access|private|secret|encryption|shared|network|nwk|app|'
@@ -467,9 +514,9 @@ class Redactor {
     r'nwks|apps|joineu_app)_?s?_?key(_?\d+)?$'
     r'|(^|_)(apikey|appkey|nwkkey|appskey|nwkskey|privatekey|secretkey|'
     r'accesskey|networkkey|install_?code|network_?key)$'
-    r'|^(key|code)$'
+    r'|^(key|code|kunci)$'
     // Wherever they stand, also numbered or glued on: wifi_pw, password2.
-    r'|(^|_)([a-z]{0,12}(password|passwd|passwort|kennwort|passphrase|passcode)|'
+    r'|(^|_)([a-z]{0,12}(pass_?word|p_ssword|passwd|passwort|kennwort|passphrase|passcode)|'
     r'pwd|pw|(wifi|wlan|user|mqtt|admin|root|login|ap|sta|web)pw|psk|secrets?|'
     r'tokens?|jwt|credentials?|creds|otp|totp|mfa|twofa|cvv|cvc|pin_?code)'
     r'\d*(_|$)'
@@ -478,22 +525,22 @@ class Redactor {
     r'|(^|_)(door|access|unlock|lock|user|alarm|security|entry|gate|disarm|arm|'
     r'verification|confirmation|pairing|setup|master|reset|auth|sms|login)_?'
     r'(code|pin)\d*$'
-    r'|密码|口令|密钥|验证码'
+    r'|密码|口令|密钥|验证码|令牌'
     // Spanish, French, Portuguese, Italian, Dutch, Turkish, Indonesian.
     r'|(^|_)(contrase(ñ|n)a|mot_?de_?passe|mdp|senha|wachtwoord|sifre|şifre|'
-    r'sandi|kata_?sandi)\d*(_|$)',
+    r'sandi|kata_?sandi|clave|heslo|hasło|haslo|пароль)\d*(_|$)',
     caseSensitive: false,
   );
 
   static final _personalName = RegExp(
     r'(^|_)(e_?mail|mail|phone|telephone|mobile|msisdn|user|username|user_name|'
-    r'login|first_?name|last_?name|full_?name|surname|owner|driver|patient|'
+    r'sender|card|login|first_?name|last_?name|full_?name|surname|owner|driver|patient|'
     r'customer|person|contact|birthday|birth_?date|dob|ssn|nric|passport|'
     r'licen[sc]e_?plate|plate|vin|iban|card_?number|nama|telefon|emel|'
     r'date_of_birth|birth|geburtsdatum|tarikh_lahir|my_?kad|ic_?(no|number)|'
     r'no_?(ic|kp)|number_?plate|plate_?(no|number)|reg_?(no|number)|'
     r'registration|rfid|badge|badge_?(no|id|number)|card_?(no|id|uid)|pan|'
-    r'姓名|手机|手机号|电话|邮箱|用户名|身份证|身份证号|车牌|车牌号)$'
+    r'姓名|手机|手机号|电话|邮箱|用户|用户名|身份证|身份证号|车牌|车牌号)$'
     r'|(^|_)(user|owner|driver|patient|customer|person|employee|staff|member|'
     r'visitor|guest|tenant|resident|student|worker|child|parent|contact)'
     r'(_(first|last|full))?_?(name|id|no|nr|number|code|e_?mail|phone|address)$',
@@ -501,7 +548,8 @@ class Redactor {
   );
 
   static final _locationName = RegExp(
-    r'(^|_)(lat|latitude|lon|lng|long|longitude|geohash|gps|coordinates?|'
+    r'(^|_)(lat|latitude?|latitud|lon|lng|long|longitude?|longitud|'
+    r'breitengrad|l(ä|ae)ngengrad|geohash|gps|coordinates?|'
     r'position_gps|address|street|postcode|postal_?code|zip|zip_?code|city|'
     r'alamat|poskod|经度|纬度|地址)$',
     caseSensitive: false,
@@ -515,7 +563,7 @@ class Redactor {
 
   static final _deviceName = RegExp(
     r'(^|_)(serial|serial_?(no|number)|sn|imei|imsi|iccid|meid|udid|uuid|guid|'
-    r'dev_?eui|join_?eui|app_?eui|ieee_?addr(ess)?|chip_?id|hardware_?id|'
+    r'uid|dev_?addr|dev_?eui|join_?eui|app_?eui|ieee_?addr(ess)?|chip_?id|hardware_?id|'
     r'unique_?id|client_?id|device_?id|dev_?id|序列号)$',
     caseSensitive: false,
   );
@@ -569,6 +617,14 @@ class Redactor {
     caseSensitive: false,
   );
 
+  /// `loc: {x, y}` is where something is on a map or a floor plan. Not
+  /// "position": that is also a motor or a blind.
+  static final _place = RegExp(r'^(loc|location|gps|geo)$');
+  static bool _isPlace(String name, Map<Object?, Object?> m) =>
+      _place.hasMatch(name.toLowerCase()) &&
+      m.containsKey('x') &&
+      m.containsKey('y');
+
   static bool _isPosition(Map<Object?, Object?> m) {
     bool has(String p) =>
         m.keys.any((k) => RegExp('^$p', caseSensitive: false).hasMatch('$k'));
@@ -592,7 +648,7 @@ class Redactor {
 
   /// `password=x`, `"token": "x"`, `Authorization: Bearer x`.
   static final _assignment = RegExp(
-    r'''(["']?)([A-Za-z_\u4e00-\u9fff][\w.\-\u4e00-\u9fff]{0,60})\1(\s*[=:]\s*)'''
+    r'''(["']?)([A-Za-z_\u4e00-\u9fff][\w.\-\u4e00-\u9fff]{0,60})\1(\s*[=:](?!//)\s*)'''
     '$_value',
     unicode: true,
   );
@@ -600,7 +656,8 @@ class Redactor {
   /// `Password: two words`, up to the end of the line or the next separator.
   static final _spoken = RegExp(
     r'([\w\-]{0,40}(?:password|passwd|passphrase|secret|token|psk))'
-    r'(\s{0,8}:\s{1,8})([^\r\n,;&}"'
+    // `password=two words`, but not `password=x user=y`.
+    r'(\s{0,8}:\s{1,8}|=(?=[^\s"=]{1,60} [^\r\n=]{1,200}(?:[\r\n]|$)))([^\r\n,;&}"'
     "'"
     r'\[\s][^\r\n,;&}"]*)',
     caseSensitive: false,
@@ -649,6 +706,34 @@ class Redactor {
       Sensitive.personal,
       '+',
       RegExp(r'(?<![\w.+])\+\d[\d \-()]{7,17}\d(?![\w.])'),
+    ),
+    (
+      Sensitive.personal,
+      '00',
+      RegExp(r'(?<![\w.\-+])00[1-9]\d{9,12}(?![\w.\-])'),
+    ),
+    // mosquitto_pub -u name -P password
+    (
+      Sensitive.secrets,
+      ' -',
+      RegExp(r'(?<= (?:-P|--pw|--password)[ =])[^\s]{1,100}'),
+    ),
+    // login bob / Hunter9
+    (
+      Sensitive.secrets,
+      '/',
+      RegExp(
+        r'(?<=\b(?:login|logon|credentials|creds):? [^\s/]{1,40} ?/ ?)[^\s/"]{4,100}',
+        caseSensitive: false,
+      ),
+    ),
+    // 48°51'30.1"N 2°17'40.2"E
+    (
+      Sensitive.location,
+      '°',
+      RegExp(
+        r'''\d{1,3}°\s?\d{1,2}[\'′’]\s?(?:\d{1,2}(?:[.,]\d{1,6})?\s?\\?(?:"|″|”|\'\'))?\s?[NSEWO]\b''',
+      ),
     ),
     (Sensitive.location, '\$G', RegExp(r'\$G[A-Z]{4},[^\r\n"]*')),
     (
@@ -699,7 +784,8 @@ class Redactor {
   static final _said = RegExp(
     r'((?:password|passwd|passwort|passphrase|passcode|pwd|pin|otp|token|'
     r'kata ?laluan|密码|口令|验证码)(?:\s{1,4}(?:is|was|ialah|adalah|ist)|是|为)?'
-    r'[\s：]{0,4})([^\s"'
+    // Also the next column of a table: password,hunter2
+    r'(?:[\s：]{0,4}|[,;|\t]))([^\s"'
     "'"
     r',;:=&}\[\]<>/]{3,100})',
     caseSensitive: false,
@@ -708,6 +794,13 @@ class Redactor {
   /// `<password>x</password>`
   static final _element = RegExp(
     r'<([A-Za-z_][\w:.\-]{0,60})((?:\s[^<>]{0,500})?)>([^<>]{1,2000})</\1\s{0,8}>',
+  );
+
+  static final _phone = RegExp(
+    // Not a number in JSON.
+    r'(?<!"\s?:\s?|[\[,]\s?)'
+    r'(?<![\w.\-+])(?:1[3-9]\d{9}|(?:6?01)\d[ \-]?\d{3,4}[ \-]?\d{4}'
+    r'|(?:\(\d{3}\) ?|\d{3}-)\d{3}-\d{4}|\d{3}-\d{2}-\d{4})(?![\w.\-])',
   );
 
   /// Numbers that only count when their check digits or dates are right.
@@ -736,14 +829,7 @@ class Redactor {
     ),
     // National phone numbers: China, Malaysia, North America; and the
     // American social security number.
-    (
-      Sensitive.personal,
-      RegExp(
-        r'(?<![\w.\-+])(?:1[3-9]\d{9}|(?:6?01)\d[ \-]?\d{3,4}[ \-]?\d{4}'
-        r'|(?:\(\d{3}\) ?|\d{3}-)\d{3}-\d{4}|\d{3}-\d{2}-\d{4})(?![\w.\-])',
-      ),
-      (_) => true,
-    ),
+    (Sensitive.personal, _phone, (_) => true),
   ];
 
   static bool _date(String month, String day) {
@@ -813,16 +899,8 @@ class Redactor {
       if (!_on(kind) || !out.contains(needle)) continue;
       out = out.replaceAllMapped(pattern, (m) => _mark(kind, m[0]!));
     }
-    if (out.length >= 10) {
-      for (final (kind, pattern, valid) in _checked) {
-        if (!_on(kind)) continue;
-        out = out.replaceAllMapped(
-          pattern,
-          (m) => valid(m[0]!) ? _mark(kind, m[0]!) : m[0]!,
-        );
-      }
-    }
-    if (_on(Sensitive.secrets) && out.contains(':')) {
+    out = _checkedNumbers(out);
+    if (_on(Sensitive.secrets) && (out.contains(':') || out.contains('='))) {
       out = out.replaceAllMapped(
         _spoken,
         (m) => _harmless.hasMatch(m[3]!.trim())
@@ -864,6 +942,21 @@ class Redactor {
         final words = RegExp(r'[/_\-]').allMatches(v).length * 6 > v.length;
         return mixed && !words ? _mark(Sensitive.secrets, v) : v;
       });
+    }
+    return out;
+  }
+
+  /// [phones] is off for numbers of JSON: a counter of eleven digits is more
+  /// likely than a phone number.
+  String _checkedNumbers(String s, {bool phones = true}) {
+    if (s.length < 10) return s;
+    var out = s;
+    for (final (kind, pattern, valid) in _checked) {
+      if (!_on(kind) || !phones && identical(pattern, _phone)) continue;
+      out = out.replaceAllMapped(
+        pattern,
+        (m) => valid(m[0]!) ? _mark(kind, m[0]!) : m[0]!,
+      );
     }
     return out;
   }

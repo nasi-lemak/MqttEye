@@ -44,7 +44,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
         listenable: session,
         builder: (context, _) => Scaffold(
           appBar: AppBar(
-            title: Text(l10n.alerts),
+            title: BrokerPageTitle(l10n.alerts, session: session),
             bottom: TabBar(
               tabs: [
                 Tab(text: l10n.rules(session.alertRules.length)),

@@ -12,6 +12,7 @@ import '../../services/app_settings.dart';
 import '../../services/broker_session.dart';
 import '../widgets/value_chart.dart';
 import 'topic_detail_screen.dart';
+import '../widgets/common.dart';
 import '../../l10n/l10n.dart';
 
 /// A topic whose latest payload has a position.
@@ -103,7 +104,7 @@ class _MapScreenState extends State<MapScreen> {
     final tiles = widget.showTiles && settings.mapImages;
     return Scaffold(
       appBar: AppBar(
-        title: Text(l10n.mapView),
+        title: BrokerPageTitle(l10n.mapView, session: session),
         actions: [
           IconButton(
             tooltip: l10n.showAll,

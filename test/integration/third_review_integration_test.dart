@@ -8,6 +8,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mqtteye/models/connection_profile.dart';
+import 'package:mqtteye/models/mqtt_message.dart';
 import 'package:mqtteye/services/broker_session.dart';
 import 'package:mqtteye/services/diagnostics.dart';
 import 'package:mqtteye/services/mqtt_transport.dart';
@@ -55,9 +56,26 @@ class DeadEndProxy {
       final b = await Socket.connect(host!, 18830);
       _sockets.addAll([a, b]);
       for (final (from, to) in [(a, b), (b, a)]) {
-        from.listen(
+        late final StreamSubscription<Uint8List> sub;
+        sub = from.listen(
           (d) {
-            if (!dead) to.add(d);
+            if (dead) return;
+            if (from == a) received.addAll(d.take(100));
+            if (from == b && delay > Duration.zero) {
+              final wait = delay;
+              delay = Duration.zero;
+              sub.pause(Future<void>.delayed(wait));
+              Timer(wait, () => to.add(d));
+              return;
+            }
+            to.add(d);
+            if (uplink case final rate? when from == a) {
+              sub.pause(
+                Future<void>.delayed(
+                  Duration(microseconds: d.length * 1000000 ~/ rate),
+                ),
+              );
+            }
           },
           onError: (_) {},
           onDone: () => dead ? null : to.destroy(),
@@ -66,6 +84,15 @@ class DeadEndProxy {
       }
     });
   }
+
+  /// How long the first answer of the broker takes.
+  Duration delay = Duration.zero;
+
+  /// What arrived from the app.
+  final received = <int>[];
+
+  /// Bytes a second towards the broker, like a poor mobile connection.
+  int? uplink;
 
   Future<void> stop() async {
     for (final s in _sockets) {
@@ -154,6 +181,72 @@ void main() {
           await Future<void>.delayed(const Duration(milliseconds: 300));
           expect(s.tree.find(topic)?.last, isNull);
         },
+      );
+
+      test('a slow answer to the login is waited for, and the broker knows '
+          'the keep-alive', () async {
+        final proxy = DeadEndProxy()..delay = const Duration(seconds: 3);
+        await proxy.start();
+        addTearDown(proxy.stop);
+        final s = open(profile(v, port: proxy.port));
+        await s.connect();
+        expect(s.error, isNull);
+        expect(s.isConnected, isTrue);
+        // CONNECT: header, length, "MQTT", version, flags, keep-alive.
+        expect(proxy.received[0], 0x10);
+        expect(proxy.received[10] << 8 | proxy.received[11], 60);
+      });
+
+      test('a broker that never answers the login is described in plain '
+          'words', () async {
+        final proxy = DeadEndProxy()..dead = true;
+        await proxy.start();
+        addTearDown(proxy.stop);
+        final p = profile(v, port: proxy.port)
+          ..connectTimeout = 2
+          ..autoReconnect = false;
+        final s = open(p);
+        await s.connect();
+        expect(s.isConnected, isFalse);
+        expect(s.error, contains('did not answer'));
+        expect(s.error, isNot(contains('Exception')));
+      });
+
+      test(
+        'a large message on a slow connection is not taken for a dead line',
+        () async {
+          final proxy = DeadEndProxy()..uplink = 1000000;
+          await proxy.start();
+          addTearDown(proxy.stop);
+          final timeout = MqttTransport.probeTimeout;
+          final quiet = MqttTransport.quietBeforeProbe;
+          addTearDown(() {
+            MqttTransport.probeTimeout = timeout;
+            MqttTransport.quietBeforeProbe = quiet;
+          });
+          MqttTransport.probeTimeout = const Duration(seconds: 1);
+          MqttTransport.quietBeforeProbe = const Duration(milliseconds: 300);
+          final s = open(profile(v, port: proxy.port));
+          await s.connect();
+          await Future<void>.delayed(const Duration(milliseconds: 500));
+          final sent = s.publish(
+            PublishRequest(
+              topic: 'review3/large/${v.name}',
+              payload: Uint8List(8000000),
+              qos: 1,
+            ),
+          );
+          await Future<void>.delayed(const Duration(seconds: 1));
+          // Asks again while the first message is still on its way.
+          s.publish(message('review3/small/${v.name}'));
+          await until(
+            () => sent.delivery!.state == DeliveryState.acknowledged,
+            seconds: 25,
+          );
+          expect(s.isConnected, isTrue);
+          expect(s.stats.reconnects, 0);
+        },
+        timeout: const Timeout(Duration(seconds: 40)),
       );
 
       test('a dead line is noticed within seconds after coming back', () async {

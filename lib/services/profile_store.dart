@@ -5,6 +5,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/foreign_import.dart';
+import '../core/payload_codec.dart';
 import '../core/redactor.dart';
 import '../models/connection_profile.dart';
 import '../l10n/l10n.dart';
@@ -14,6 +15,9 @@ abstract class SecretStore {
   Future<String?> read(String key);
   Future<void> write(String key, String value);
   Future<void> delete(String key);
+
+  /// Deletes everything, together with a broken encryption key.
+  Future<void> reset();
 }
 
 class SecureSecretStore implements SecretStore {
@@ -31,6 +35,10 @@ class SecureSecretStore implements SecretStore {
       _storage.write(key: key, value: value);
   @override
   Future<void> delete(String key) => _storage.delete(key: key);
+  @override
+  Future<void> reset() =>
+      // With this option the plugin also replaces a key it can't use.
+      _storage.deleteAll(aOptions: const AndroidOptions(resetOnError: true));
 }
 
 class MemorySecretStore implements SecretStore {
@@ -41,6 +49,8 @@ class MemorySecretStore implements SecretStore {
   Future<void> write(String key, String value) async => values[key] = value;
   @override
   Future<void> delete(String key) async => values.remove(key);
+  @override
+  Future<void> reset() async => values.clear();
 }
 
 /// Persists connection profiles. Non-secret fields go to shared_preferences,
@@ -83,6 +93,27 @@ class ProfileStore extends ChangeNotifier {
   /// secure storage.
   Set<String> get unreadableSecrets => _unreadable;
   final Set<String> _unreadable = {};
+
+  /// Connections whose password or keys the device refused to store.
+  Set<String> get unstoredSecrets => _unstored;
+  final Set<String> _unstored = {};
+
+  /// Empties the secure storage when it is broken, and stores again what is
+  /// still known. Returns whether it works now.
+  Future<bool> resetSecrets() async {
+    try {
+      await _secrets.reset();
+    } catch (e) {
+      debugPrint('Failed to reset the secure storage: $e');
+      return false;
+    }
+    var ok = true;
+    for (final p in _profiles.where(_hasSecrets).toList()) {
+      ok = await _storeSecrets(p) && ok;
+    }
+    notifyListeners();
+    return ok;
+  }
 
   Future<void> load() async {
     _profiles.clear();
@@ -162,21 +193,29 @@ class ProfileStore extends ChangeNotifier {
     } else {
       _profiles.add(profile);
     }
+    // A copy that could not be read is replaced by this one.
+    _kept.removeWhere((e) => e is Map && e['id'] == profile.id);
     notifyListeners();
     await _persist();
+    return _storeSecrets(profile);
+  }
+
+  Future<bool> _storeSecrets(ConnectionProfile p) async {
+    final had = _unstored.contains(p.id);
+    var ok = true;
     try {
-      await _secrets.write(
-        'secret.${profile.id}',
-        jsonEncode(profile.secretsJson()),
-      );
-      _unreadable.remove(profile.id);
-      await _noteSecrets(profile.id, _hasSecrets(profile));
-      return true;
+      await _secrets.write('secret.${p.id}', jsonEncode(p.secretsJson()));
+      _unreadable.remove(p.id);
+      _unstored.remove(p.id);
+      await _noteSecrets(p.id, _hasSecrets(p));
     } catch (e) {
       debugPrint('Failed to store secrets: $e');
       // Nothing was lost when there was nothing to store.
-      return !_hasSecrets(profile);
+      ok = !_hasSecrets(p);
+      ok ? _unstored.remove(p.id) : _unstored.add(p.id);
     }
+    if (had != _unstored.contains(p.id)) notifyListeners();
+    return ok;
   }
 
   /// Persists changes made in place to an existing profile (e.g. pinned
@@ -188,6 +227,7 @@ class ProfileStore extends ChangeNotifier {
 
   Future<void> delete(String id) async {
     _profiles.removeWhere((p) => p.id == id);
+    _unstored.remove(id);
     notifyListeners();
     await _persist();
     await _secrets.delete('secret.$id');
@@ -239,11 +279,24 @@ class ProfileStore extends ChangeNotifier {
       const RedactionOptions(kinds: {Sensitive.secrets}),
     );
     final c = p.copy();
-    c.will.payload = redactor.payloadText(c.will.topic, c.will.payload);
+    String clean(String topic, String payload) =>
+        redactor.payloadText(topic, payload);
+    c.will.payload = clean(c.will.topic, c.will.payload);
     for (final t in c.templates) {
-      // Hex and Base64 are bytes, not something to search.
-      if (t.encoding > 1) continue;
-      t.payload = redactor.payloadText(t.topic, t.payload);
+      t.payload = t.encoding == 2 || t.encoding == 3
+          ? _cleanBytes(t, (text) => clean(t.topic, text))
+          : clean(t.topic, t.payload);
+      t.topic = redactor.topic(t.topic);
+      t.userProperties = {
+        for (final e in t.userProperties.entries) e.key: clean(e.key, e.value),
+      };
+    }
+    for (final t in c.dashboard) {
+      final topic = t.commandTopic.isEmpty ? t.topic : t.commandTopic;
+      t
+        ..payload = clean(topic, t.payload)
+        ..onPayload = clean(topic, t.onPayload)
+        ..offPayload = clean(topic, t.offPayload);
     }
     for (final s in c.sequences) {
       for (final step in s.steps) {
@@ -254,6 +307,25 @@ class ProfileStore extends ChangeNotifier {
       r.replyPayload = redactor.payloadText(r.replyTopic, r.replyPayload);
     }
     return c.toJson();
+  }
+
+  /// Hex and Base64 may stand for text.
+  static String _cleanBytes(
+    PublishTemplate t,
+    String Function(String text) clean,
+  ) {
+    try {
+      final encoding = PayloadEncoding.values[t.encoding];
+      final text = utf8.decode(PayloadCodec.encode(t.payload, encoding));
+      final cleaned = clean(text);
+      if (cleaned == text) return t.payload;
+      final out = Uint8List.fromList(utf8.encode(cleaned));
+      return encoding == PayloadEncoding.hex
+          ? PayloadCodec.toHex(out)
+          : base64Encode(out);
+    } on FormatException {
+      return t.payload; // Not text.
+    }
   }
 
   /// Largest payload that still scans reliably from a phone screen.
@@ -319,6 +391,8 @@ class ProfileStore extends ChangeNotifier {
     }
     var n = 0;
     var repliesOff = false;
+    final placeholder = Redactor.placeholder(Sensitive.secrets);
+    final incomplete = json.contains(placeholder);
     for (final item in list) {
       if (item is! Map<String, dynamic>) continue;
       final p = ConnectionProfile.fromJson(item).copy(newIdentity: true)
@@ -333,7 +407,10 @@ class ProfileStore extends ChangeNotifier {
     }
     return ImportSummary(
       n,
-      notes: [if (repliesOff) l10n.importedRepliesAreOff],
+      notes: [
+        if (repliesOff) l10n.importedRepliesAreOff,
+        if (incomplete) l10n.importedPlaceholders(placeholder),
+      ],
     );
   }
 }

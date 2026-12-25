@@ -177,13 +177,18 @@ abstract class MqttTransport {
     final inflow = _inflow;
     if (inflow == null || _closing || (_probe?.isActive ?? false)) return;
     final before = inflow.received;
+    // The ping waits behind what is still being sent, and so does its answer.
+    final queued = Duration(
+      milliseconds: (_sent - _delivered) * 1000 ~/ slowestUplink,
+    );
     _ownPing = Stopwatch()..start();
+    _pinged();
     try {
       sendPing();
     } catch (_) {
       // The timer decides.
     }
-    _probe = Timer(probeTimeout, () {
+    _probe = Timer(probeTimeout + queued, () {
       if (!_closing && inflow.received == before) {
         connectionLost(l10n.brokerDoesNotAnswer);
         disconnect();
@@ -193,9 +198,30 @@ abstract class MqttTransport {
 
   Stopwatch? _ownPing;
 
+  /// Payload bytes handed to the connection, those before the oldest ping
+  /// without an answer, and those a ping has proven to be out. The libraries
+  /// don't say when something has really been sent.
+  int _sent = 0;
+  int? _sentAtPing;
+  int _delivered = 0;
+
+  void _pinged() => _sentAtPing ??= _sent;
+
+  void _ponged() {
+    _delivered = _sentAtPing ?? _delivered;
+    _sentAtPing = null;
+  }
+
+  /// Bytes per second that a poor mobile connection still manages.
+  @visibleForTesting
+  static int slowestUplink = 8000;
+
   /// Long enough for a slow mobile connection.
   @visibleForTesting
   static Duration probeTimeout = const Duration(seconds: 10);
+
+  @visibleForTesting
+  static Duration quietBeforeProbe = const Duration(seconds: 10);
 
   /// Sends a PINGREQ.
   @protected
@@ -250,11 +276,11 @@ abstract class MqttTransport {
   /// connection is down (the client libraries would drop it silently).
   int? publish(PublishRequest request) {
     if (readOnly) throw PublishBlocked.readOnly;
-    final id = doPublish(request);
     // Nothing heard for a while: don't let the user send into a dead line.
-    if (_inflow case final i? when i.quietFor > const Duration(seconds: 10)) {
-      checkAlive();
-    }
+    // Asked first, so that the answer doesn't wait for a large message.
+    if (_inflow case final i? when i.quietFor > quietBeforeProbe) checkAlive();
+    final id = doPublish(request);
+    _sent += request.payload.length;
     return id;
   }
 
@@ -394,6 +420,9 @@ abstract class MqttTransport {
     }
     if (e is TlsException) return l10n.tlsError(e.message);
     if (e is WebSocketException) return l10n.websocketError(e.message);
+    if (e is m3.NoConnectionException || e is m5.MqttNoConnectionException) {
+      return l10n.brokerDoesNotAnswerLogin;
+    }
     final s = e.toString();
     return s.replaceFirst(RegExp(r'^[A-Za-z]*Exception:?\s*'), '');
   }
@@ -565,6 +594,7 @@ class _Mqtt3Transport extends MqttTransport {
     c.onSubscribed = (t) => onSubscribeResult?.call(t, true);
     c.onSubscribeFail = (t) => onSubscribeResult?.call(t, false);
     c.pongCallback = () {
+      _ponged();
       // The library measures from its own last ping.
       final own = _ownPing;
       _ownPing = null;
@@ -770,6 +800,7 @@ class _Mqtt5Transport extends MqttTransport {
     );
     _client = c;
     c.logging(on: false);
+    c.loginTimeout = _timeout;
     c.keepAlivePeriod = p.keepAlive;
     // Drop half-open connections (network switch, NAT timeout) when a ping
     // gets no answer instead of showing "connected" for many minutes.
@@ -790,7 +821,11 @@ class _Mqtt5Transport extends MqttTransport {
     }
     if (p.allowUntrusted) c.onBadCertificate = (_) => true;
 
-    final msg = m5.MqttConnectMessage().withClientIdentifier(clientId);
+    final msg = m5.MqttConnectMessage()
+        .withClientIdentifier(clientId)
+        // Not taken from [keepAlivePeriod]: the broker would never notice that
+        // this device is gone, and hold back its last will.
+        .keepAliveFor(p.keepAlive);
     if (p.cleanSession) msg.startClean();
     if (p.sessionExpiry > 0) msg.withSessionExpiryInterval(p.sessionExpiry);
     msg.withRequestProblemInformation(true);
@@ -1083,6 +1118,8 @@ class _PatchedMqtt5Client extends m5s.MqttServerClient {
   Map<int, m5.MqttPublishMessage> get unacknowledged =>
       publishingManager?.publishedMessages ?? {};
 
+  Duration loginTimeout = const Duration(seconds: 10);
+
   dynamic _handler;
 
   @override
@@ -1094,6 +1131,13 @@ class _PatchedMqtt5Client extends m5s.MqttServerClient {
         useWebSocket &&
         useAlternateWebSocketImplementation) {
       handler.securityContext = securityContext;
+    }
+    if (handler is m5s.MqttServerConnectionHandler) {
+      // The library waits one second for the answer to the login when
+      // [socketTimeout] is set, and five when it is not.
+      handler.connectTimer = m5.MqttCancellableAsyncSleep(
+        loginTimeout.inMilliseconds,
+      );
     }
     _handler = handler;
   }

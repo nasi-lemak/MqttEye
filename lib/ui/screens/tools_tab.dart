@@ -313,7 +313,9 @@ class StatsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(context.l10n.statistics)),
+    appBar: AppBar(
+      title: BrokerPageTitle(context.l10n.statistics, session: session),
+    ),
     body: StatsTab(session: session),
   );
 }

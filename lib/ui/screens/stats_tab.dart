@@ -85,11 +85,7 @@ class _StatsTabState extends State<StatsTab> {
                 ),
                 const SizedBox(height: 12),
                 _kv(context, l10n.broker, session.profile.uri),
-                _kv(
-                  context,
-                  l10n.protocol,
-                  'MQTT ${session.profile.version.label}',
-                ),
+                _kv(context, l10n.protocol, 'MQTT ${session.version.label}'),
                 if (session.connectedClientId != null)
                   _kv(context, l10n.clientId, session.connectedClientId!),
                 if (s.latencyMs != null)
