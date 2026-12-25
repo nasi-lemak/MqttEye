@@ -153,8 +153,8 @@
 ### Stats
 - Uptime, ping latency and reconnect count
 - Messages and bytes in and out, message rate with a 60-second graph, and the busiest topics
-- Broker information read from `$SYS` (version, clients, load)
 - A **connection log** of connects, disconnects, errors and subscription acks and rejections
+- **Broker statistics from `$SYS`**: version, uptime, connected clients, subscriptions, retained messages, message and data rates, and heap, with small trend lines. Works with Mosquitto's layout and EMQX's `$SYS/brokers/<node>/…`. Since `#` doesn't include `$SYS` topics, the Stats tab offers a one-tap `$SYS/#` subscription.
 
 ### Subscriptions
 - Add, edit, enable, disable and remove subscriptions while connected. Each one shows its broker status (active, pending or rejected) and how many topics it matches.

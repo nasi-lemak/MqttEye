@@ -11,7 +11,10 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mqtteye/core/broker_sys.dart';
+import 'package:mqtteye/models/alert_rule.dart';
 import 'package:mqtteye/models/connection_profile.dart';
+import 'package:mqtteye/models/responder_rule.dart';
 import 'package:mqtteye/services/broker_session.dart';
 import 'package:mqtteye/services/mqtt_transport.dart';
 
@@ -311,6 +314,59 @@ void main() {
     expect(reply.correlationData, [1, 2, 3]);
     s.dispose();
     responder.dispose();
+  }, skip: skip);
+
+  test('auto-responder answers a real client without looping', () async {
+    final base = randomTopic();
+    final p = profile(MqttVersion.v311, MqttProtocol.tcp, tcpPort)
+      ..subscriptions = [SubscriptionSpec(filter: '$base/#')]
+      ..responders = [
+        ResponderRule(
+          when: AlertRule(
+            topicFilter: '$base/+/get',
+            condition: AlertCondition.any,
+          ),
+          // Replies land under the same subscription, so the echo returns.
+          replyTopic: '$base/{{topic:-2}}/state',
+          replyPayload: '{"device": "{{topic:-2}}", "n": {{counter}}}',
+        ),
+      ];
+    final s = BrokerSession(profile: p);
+    await s.connect();
+    await _until(
+      () => s.subscriptionStatus('$base/#') == SubscriptionStatus.active,
+    );
+    final client = await connected(
+      profile(MqttVersion.v311, MqttProtocol.tcp, tcpPort),
+    );
+    final ready = Completer<void>();
+    client.onSubscribeResult = (f, ok) => ready.complete();
+    final replies = <String>[];
+    client.messages.listen((m) => replies.add(utf8.decode(m.payload)));
+    client.subscribe(SubscriptionSpec(filter: '$base/+/state'));
+    await ready.future.timeout(const Duration(seconds: 5));
+    client.publish(
+      PublishRequest(topic: '$base/lamp/get', payload: Uint8List(0)),
+    );
+    await _until(() => replies.isNotEmpty);
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    expect(replies, ['{"device": "lamp", "n": 1}']);
+    s.dispose();
+    client.dispose();
+  }, skip: skip);
+
+  test(r'reads broker statistics from $SYS', () async {
+    final p = profile(MqttVersion.v311, MqttProtocol.tcp, tcpPort)
+      ..subscriptions = [SubscriptionSpec(filter: r'$SYS/#')];
+    final s = BrokerSession(profile: p);
+    await s.connect();
+    await _until(
+      () => BrokerSys.read(s.tree).any((v) => v.metric.label == 'Version'),
+      timeout: const Duration(seconds: 15),
+    );
+    final v = {for (final x in BrokerSys.read(s.tree)) x.metric.label: x};
+    expect(v['Version']!.formatted, contains('mosquitto'));
+    s.dispose();
   }, skip: skip);
 
   test('BrokerSession reconnects after takeover and resubscribes', () async {

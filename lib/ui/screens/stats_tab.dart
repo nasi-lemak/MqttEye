@@ -3,7 +3,10 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../core/broker_sys.dart';
 import '../../core/formatters.dart';
+import '../../core/topic_matcher.dart';
+import '../../models/connection_profile.dart';
 import '../../core/payload_codec.dart';
 import '../../services/broker_session.dart';
 import '../theme.dart';
@@ -295,28 +298,37 @@ class _StatsTabState extends State<StatsTab> {
     );
   }
 
-  /// Well known `$SYS` topics published by Mosquitto, EMQX, HiveMQ & co.
-  static const _sysTopics = {
-    r'$SYS/broker/version': 'Version',
-    r'$SYS/broker/uptime': 'Uptime',
-    r'$SYS/broker/clients/connected': 'Clients connected',
-    r'$SYS/broker/clients/total': 'Clients total',
-    r'$SYS/broker/subscriptions/count': 'Subscriptions',
-    r'$SYS/broker/retained messages/count': 'Retained messages',
-    r'$SYS/broker/messages/received': 'Messages received',
-    r'$SYS/broker/messages/sent': 'Messages sent',
-    r'$SYS/broker/load/messages/received/1min': 'Msgs in (1 min)',
-    r'$SYS/broker/load/messages/sent/1min': 'Msgs out (1 min)',
-    r'$SYS/broker/heap/current': 'Heap',
-  };
+  bool get _sysSubscribed => session.profile.subscriptions.any(
+    (x) => x.enabled && TopicMatcher.matches(x.filter, r'$SYS/broker/uptime'),
+  );
 
   List<Widget> _brokerInfo(BuildContext context) {
-    final rows = <Widget>[];
-    _sysTopics.forEach((topic, label) {
-      final v = session.tree.find(topic)?.last?.decoded.text;
-      if (v != null) rows.add(_kv(context, label, v));
-    });
-    if (rows.isEmpty) return const [];
+    final theme = Theme.of(context);
+    final values = BrokerSys.read(session.tree);
+    if (values.isEmpty) {
+      if (!session.isConnected || _sysSubscribed) return const [];
+      return [
+        const SectionHeader(
+          r'Broker ($SYS)',
+          padding: EdgeInsets.fromLTRB(4, 20, 4, 8),
+        ),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.dns_outlined),
+            title: const Text('See the broker\'s own statistics'),
+            subtitle: const Text(
+              r'Many brokers (Mosquitto, EMQX…) publish version, uptime, '
+              r'clients and load under $SYS, which "#" does not include.',
+            ),
+            trailing: FilledButton.tonal(
+              onPressed: () =>
+                  session.addSubscription(SubscriptionSpec(filter: r'$SYS/#')),
+              child: const Text('Subscribe'),
+            ),
+          ),
+        ),
+      ];
+    }
     return [
       const SectionHeader(
         r'Broker ($SYS)',
@@ -325,7 +337,29 @@ class _StatsTabState extends State<StatsTab> {
       Card(
         child: Padding(
           padding: const EdgeInsets.all(16),
-          child: Column(children: rows),
+          child: Column(
+            children: [
+              for (final v in values)
+                Row(
+                  children: [
+                    Expanded(child: _kv(context, v.metric.label, v.formatted)),
+                    if (v.metric.kind != SysKind.text &&
+                        v.metric.kind != SysKind.uptime &&
+                        v.history.length >= 3)
+                      SizedBox(
+                        width: 72,
+                        child: Sparkline(
+                          values: v.history.length > 60
+                              ? v.history.sublist(v.history.length - 60)
+                              : v.history,
+                          height: 18,
+                          color: theme.colorScheme.primary,
+                        ),
+                      ),
+                  ],
+                ),
+            ],
+          ),
         ),
       ),
     ];
