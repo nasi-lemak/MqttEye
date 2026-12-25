@@ -213,6 +213,7 @@ class ConnectionProfile {
     LastWill? will,
     List<SubscriptionSpec>? subscriptions,
     List<DashboardTile>? dashboard,
+    List<DashboardPage>? dashboardPages,
     List<AlertRule>? alerts,
     List<CustomDecoder>? decoders,
 
@@ -236,6 +237,7 @@ class ConnectionProfile {
                DashboardTile.value(t),
            ],
        templates = templates ?? [],
+       dashboardPages = dashboardPages ?? [],
        topicNames = topicNames ?? {},
        sequences = sequences ?? [];
 
@@ -285,6 +287,9 @@ class ConnectionProfile {
 
   /// Dashboard tiles (values, gauges, switches, buttons, sliders...).
   List<DashboardTile> dashboard;
+
+  /// Dashboard pages; empty means a single unnamed page.
+  List<DashboardPage> dashboardPages;
   List<PublishTemplate> templates;
 
   /// Friendly names for topics or branches, keyed by topic path.
@@ -401,6 +406,8 @@ class ConnectionProfile {
     'will': will.toJson(),
     'subscriptions': subscriptions.map((s) => s.toJson()).toList(),
     'dashboard': dashboard.map((t) => t.toJson()).toList(),
+    if (dashboardPages.isNotEmpty)
+      'dashboardPages': dashboardPages.map((p) => p.toJson()).toList(),
     'alerts': alerts.map((a) => a.toJson()).toList(),
     'decoders': decoders.map((d) => d.toJson()).toList(),
     'templates': templates.map((t) => t.toJson()).toList(),
@@ -467,6 +474,9 @@ class ConnectionProfile {
           .toList(),
       alerts: (j['alerts'] as List?)
           ?.map((e) => AlertRule.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      dashboardPages: (j['dashboardPages'] as List?)
+          ?.map((e) => DashboardPage.fromJson(e as Map<String, dynamic>))
           .toList(),
       dashboard: (j['dashboard'] as List?)
           ?.map((e) => DashboardTile.fromJson(e as Map<String, dynamic>))

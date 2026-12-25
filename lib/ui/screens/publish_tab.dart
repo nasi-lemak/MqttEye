@@ -306,7 +306,10 @@ class PublishFormState extends State<PublishForm> {
   }
 
   /// Replaces `{{...}}` placeholders so repeated sends can vary.
-  String _expand(String input) => Placeholders.expand(input, counter: _counter);
+  final _placeholderState = PlaceholderState();
+
+  String _expand(String input) =>
+      Placeholders.expand(input, counter: _counter, state: _placeholderState);
 
   PublishRequest? _buildRequest() {
     final topic = _topic.text.trim();
@@ -626,8 +629,8 @@ class PublishFormState extends State<PublishForm> {
             labelText: 'Payload',
             alignLabelWithHint: true,
             errorText: _payloadError,
-            helperText: 'Placeholders: {{timestamp}} {{iso}} {{counter}} {{random}} {{randomInt}} {{uuid}}',
-            helperMaxLines: 2,
+            helperText: Placeholders.help,
+            helperMaxLines: 3,
           ),
           onChanged: (_) {
             if (_payloadError != null) setState(() => _payloadError = null);

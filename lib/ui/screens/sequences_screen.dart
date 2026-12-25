@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/formatters.dart';
+import '../../core/placeholders.dart';
 import '../../core/topic_matcher.dart';
 import '../../models/publish_sequence.dart';
 import '../../services/broker_session.dart';
@@ -215,11 +216,7 @@ class _SequenceEditorScreenState extends State<SequenceEditorScreen> {
               ],
             ),
             const SizedBox(height: 4),
-            Text(
-              'Payloads can use {{counter}}, {{timestamp}}, {{iso}}, '
-              '{{random}}, {{randomInt}} and {{uuid}}.',
-              style: theme.textTheme.bodySmall,
-            ),
+            Text(Placeholders.help, style: theme.textTheme.bodySmall),
             for (final (i, step) in _seq.steps.indexed)
               _StepCard(
                 key: _keys.putIfAbsent(step, GlobalKey.new),

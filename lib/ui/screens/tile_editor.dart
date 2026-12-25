@@ -15,6 +15,7 @@ Future<void> showTileEditor(
   DashboardTile? tile,
   String? topic,
   TileType? type,
+  String? page,
 }) {
   return showModalBottomSheet(
     context: context,
@@ -30,6 +31,7 @@ Future<void> showTileEditor(
             type: type ?? TileType.value,
             topic: topic ?? '',
             title: topic?.split('/').last ?? '',
+            page: page ?? session.currentPageId,
           ),
     ),
   );
@@ -409,6 +411,16 @@ class _TileEditorState extends State<_TileEditor> {
                 value: t.wide,
                 onChanged: (v) => setState(() => t.wide = v),
               ),
+              if (widget.session.pages.length > 1)
+                DropdownButtonFormField<String>(
+                  initialValue: widget.session.pageOf(t),
+                  decoration: const InputDecoration(labelText: 'Page'),
+                  items: [
+                    for (final p in widget.session.pages)
+                      DropdownMenuItem(value: p.id, child: Text(p.name)),
+                  ],
+                  onChanged: (v) => setState(() => t.page = v ?? t.page),
+                ),
               const SizedBox(height: 12),
               Row(
                 children: [

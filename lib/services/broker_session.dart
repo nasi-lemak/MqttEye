@@ -900,6 +900,7 @@ class BrokerSession extends ChangeNotifier {
   int _runRound = 0;
   int _runCounter = 0;
   Timer? _runTimer;
+  PlaceholderState _runPlaceholders = PlaceholderState();
 
   /// The sequence being played, if any.
   PublishSequence? get runningSequence => _running;
@@ -939,6 +940,7 @@ class BrokerSession extends ChangeNotifier {
     _runStep = 0;
     _runRound = 0;
     _runCounter = 0;
+    _runPlaceholders = PlaceholderState();
     sequenceError = null;
     _log(EventLevel.info, 'Sequence "${seq.name}" started');
     _nextStep();
@@ -974,7 +976,11 @@ class BrokerSession extends ChangeNotifier {
           topic: step.topic,
           payload: Uint8List.fromList(
             utf8.encode(
-              Placeholders.expand(step.payload, counter: _runCounter++),
+              Placeholders.expand(
+                step.payload,
+                counter: _runCounter++,
+                state: _runPlaceholders,
+              ),
             ),
           ),
           qos: step.qos,
@@ -1113,14 +1119,106 @@ class BrokerSession extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Moves a tile by [delta] positions (negative = earlier).
+  /// Moves a tile by [delta] positions among the tiles of its page.
   void moveTile(String id, int delta) {
-    final i = _profile.dashboard.indexWhere((t) => t.id == id);
+    final all = _profile.dashboard;
+    final i = all.indexWhere((t) => t.id == id);
     if (i < 0) return;
-    final j = (i + delta).clamp(0, _profile.dashboard.length - 1);
-    if (i == j) return;
-    final t = _profile.dashboard.removeAt(i);
-    _profile.dashboard.insert(j, t);
+    final page = pageOf(all[i]);
+    final same = [
+      for (var k = 0; k < all.length; k++)
+        if (pageOf(all[k]) == page) k,
+    ];
+    final pos = same.indexOf(i);
+    final target = (pos + delta).clamp(0, same.length - 1);
+    if (target == pos) return;
+    final j = same[target];
+    final t = all[i];
+    all[i] = all[j];
+    all[j] = t;
+    onProfileChanged?.call(_profile);
+    notifyListeners();
+  }
+
+  // Dashboard pages ---------------------------------------------------------
+
+  /// The dashboard's pages; a single default page when none were added.
+  List<DashboardPage> get pages => _profile.dashboardPages.isEmpty
+      ? [DashboardPage(id: '', name: 'Dashboard')]
+      : _profile.dashboardPages;
+
+  /// The page a tile is shown on (tiles of a deleted or unknown page go to
+  /// the first one).
+  String pageOf(DashboardTile t) {
+    final p = pages;
+    return p.any((x) => x.id == t.page && x.id.isNotEmpty)
+        ? t.page
+        : p.first.id;
+  }
+
+  List<DashboardTile> tilesOnPage(String pageId) => [
+    for (final t in _profile.dashboard)
+      if (pageOf(t) == pageId) t,
+  ];
+
+  /// Index into [pages] of the page being shown (UI state, not saved).
+  int get currentPage => _currentPage.clamp(0, pages.length - 1);
+  int _currentPage = 0;
+  set currentPage(int i) {
+    _currentPage = i;
+    notifyListeners();
+  }
+
+  String get currentPageId => pages[currentPage].id;
+
+  /// Turns the implicit single page into a real, named one so tiles keep
+  /// their place once more pages exist.
+  void _materializePages([String name = 'Dashboard']) {
+    if (_profile.dashboardPages.isNotEmpty) return;
+    final first = DashboardPage(name: name);
+    for (final t in _profile.dashboard) {
+      if (t.page.isEmpty) t.page = first.id;
+    }
+    _profile.dashboardPages.add(first);
+  }
+
+  DashboardPage addPage(String name) {
+    _materializePages();
+    final page = DashboardPage(
+      name: name.trim().isEmpty ? 'Page' : name.trim(),
+    );
+    _profile.dashboardPages.add(page);
+    _currentPage = _profile.dashboardPages.length - 1;
+    onProfileChanged?.call(_profile);
+    notifyListeners();
+    return page;
+  }
+
+  void renamePage(String id, String name) {
+    final n = name.trim();
+    if (n.isEmpty) return;
+    if (_profile.dashboardPages.isEmpty) {
+      _materializePages(n);
+    } else {
+      for (final p in _profile.dashboardPages) {
+        if (p.id == id) p.name = n;
+      }
+    }
+    onProfileChanged?.call(_profile);
+    notifyListeners();
+  }
+
+  /// Removes a page; its tiles move to the first remaining page.
+  void removePage(String id) {
+    final list = _profile.dashboardPages;
+    if (list.length <= 1) return;
+    final idx = list.indexWhere((p) => p.id == id);
+    if (idx < 0) return;
+    list.removeAt(idx);
+    for (final t in _profile.dashboard) {
+      if (t.page == id) t.page = list.first.id;
+    }
+    _currentPage = 0;
     onProfileChanged?.call(_profile);
     notifyListeners();
   }

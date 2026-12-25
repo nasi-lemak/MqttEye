@@ -57,7 +57,23 @@ class _DashboardTabState extends State<DashboardTab> {
   }
 
   Future<void> _edit([DashboardTile? tile]) async {
-    await showTileEditor(context, session, tile: tile);
+    await showTileEditor(
+      context,
+      session,
+      tile: tile,
+      page: session.currentPageId,
+    );
+  }
+
+  Future<void> _addPage(BuildContext context) async {
+    final name = await promptText(
+      context,
+      title: 'New dashboard page',
+      label: 'Name',
+      hint: 'e.g. Garage',
+      confirmLabel: 'Add',
+    );
+    if (name != null) session.addPage(name);
   }
 
   @override
@@ -65,7 +81,9 @@ class _DashboardTabState extends State<DashboardTab> {
     return LiveBuilder(
       listenable: session,
       builder: (context) {
-        final tiles = session.tiles;
+        final pages = session.pages;
+        final tiles = session.tilesOnPage(session.currentPageId);
+        final showPages = pages.length > 1 || (_editing && !widget.kiosk);
         return Scaffold(
           backgroundColor: Colors.transparent,
           floatingActionButton: widget.kiosk
@@ -75,7 +93,7 @@ class _DashboardTabState extends State<DashboardTab> {
                   onPressed: _edit,
                   child: const Icon(Icons.add),
                 ),
-          body: tiles.isEmpty
+          body: session.tiles.isEmpty && pages.length == 1
               ? EmptyState(
                   icon: Icons.dashboard_customize_outlined,
                   title: 'Build your dashboard',
@@ -111,6 +129,12 @@ class _DashboardTabState extends State<DashboardTab> {
                                 style: Theme.of(context).textTheme.labelMedium,
                               ),
                               const Spacer(),
+                              if (pages.length == 1 && !_editing)
+                                IconButton(
+                                  tooltip: 'Add page',
+                                  icon: const Icon(Icons.post_add),
+                                  onPressed: () => _addPage(context),
+                                ),
                               IconButton(
                                 tooltip: 'Kiosk mode',
                                 icon: const Icon(Icons.fullscreen),
@@ -132,6 +156,22 @@ class _DashboardTabState extends State<DashboardTab> {
                                 label: Text(_editing ? 'Done' : 'Edit'),
                               ),
                             ],
+                          ),
+                        if (showPages)
+                          _PageBar(
+                            session: session,
+                            editing: _editing && !widget.kiosk,
+                            onAdd: () => _addPage(context),
+                          ),
+                        if (tiles.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 48),
+                            child: Center(
+                              child: Text(
+                                widget.kiosk ? 'No tiles on this page' : 'No tiles on this page yet. Tap + to add one.',
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ),
                           ),
                         Wrap(
                           spacing: gap,
@@ -157,6 +197,94 @@ class _DashboardTabState extends State<DashboardTab> {
                 ),
         );
       },
+    );
+  }
+}
+
+/// Switches between dashboard pages; long-press a page to rename or delete.
+class _PageBar extends StatelessWidget {
+  const _PageBar({
+    required this.session,
+    required this.editing,
+    required this.onAdd,
+  });
+  final BrokerSession session;
+  final bool editing;
+  final VoidCallback onAdd;
+
+  Future<void> _manage(BuildContext context, DashboardPage page) async {
+    final canDelete = session.pages.length > 1;
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: Text('Rename "${page.name}"'),
+              onTap: () => Navigator.pop(ctx, 'rename'),
+            ),
+            if (canDelete)
+              ListTile(
+                leading: const Icon(
+                  Icons.delete_outline,
+                  color: AppTheme.danger,
+                ),
+                title: const Text('Delete page'),
+                subtitle: const Text('Its tiles move to the first page'),
+                onTap: () => Navigator.pop(ctx, 'delete'),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (!context.mounted) return;
+    if (action == 'rename') {
+      final name = await promptText(
+        context,
+        title: 'Rename page',
+        initial: page.name,
+        label: 'Name',
+      );
+      if (name != null) session.renamePage(page.id, name);
+    } else if (action == 'delete') {
+      session.removePage(page.id);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pages = session.pages;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (final (i, p) in pages.indexed)
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: GestureDetector(
+                  onLongPress: () => _manage(context, p),
+                  child: ChoiceChip(
+                    label: Text(p.name),
+                    selected: session.currentPage == i,
+                    showCheckmark: false,
+                    onSelected: (_) => session.currentPage = i,
+                  ),
+                ),
+              ),
+            if (editing)
+              ActionChip(
+                avatar: const Icon(Icons.add, size: 16),
+                label: const Text('Page'),
+                onPressed: onAdd,
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

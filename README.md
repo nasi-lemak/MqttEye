@@ -117,7 +117,8 @@
 - QoS 0/1/2 and retain
 - MQTT 5 user properties, content type, response topic, correlation data and message expiry
 - **MQTT 5 request/response:** "Send request & wait for reply" fills in a unique response topic and correlation ID, subscribes to the response topic only while waiting, and shows the matching reply with its round-trip time. Received requests have a **Reply** action that pre-fills the response topic and correlation data, so you can act as the responder.
-- **Placeholders:** `{{timestamp}}`, `{{iso}}`, `{{counter}}`, `{{random}}`, `{{randomInt}}` and `{{uuid}}`
+- **Placeholders:** `{{timestamp}}`, `{{iso}}`, `{{counter}}`, `{{uuid}}`, `{{random:min:max}}` and `{{randomInt:min:max}}`
+- **Simulate devices:** `{{sine:period:min:max}}`, `{{ramp:period:min:max}}`, `{{walk:start:step:min:max}}` (a random walk that continues between sends), `{{choice:on|off|idle}}` and `{{bool:probability}}`. Combined with repeat publishing or sequences, e.g. `{"temp": {{sine:600:18:24}}, "door": "{{choice:open|closed}}"}`, this fakes realistic sensors for testing dashboards and alerts.
 - **Repeat publishing** at an interval, for simulating devices or light load tests
 - **Sequences:** saved lists of publishes with pauses in between ("set mode, wait 2 s, trigger, wait 5 s, reset"), run once, several times or until stopped, with placeholders like `{{counter}}`, for repeatable device tests. They keep playing while you look at other tabs, and the progress shows on the Publish tab.
 - A **saved message library** with one-tap send, and a list of recently published messages you can load again
@@ -135,6 +136,7 @@
 - Tiles can read a **JSON field** (for example `state` or `sensor.temperature`) and publish to a separate command topic, using a template such as `{"brightness": {{value}}}`
 - **Conversion** on value, gauge and chart tiles: multiply/add and fixed decimals, with presets for °C → °F, °F → °C, ÷1000 and 0–1 → %. A raw `3712` from an ADC can show as `3.71 V` without writing a decoder.
 - Control tiles give a small vibration when they send, and can **ask before sending** (for doors, locks or pumps, where a mistaken tap matters)
+- **Several dashboard pages** per connection (e.g. Living room, Garage): add pages with the icon above the tiles or in edit mode, switch with the chips, long-press a chip to rename or delete it (its tiles move to the first page), and pick a tile's page in the tile editor. Kiosk mode can switch pages too.
 - **Kiosk mode** (full-screen button on the dashboard): for a wall-mounted tablet or a workbench. It hides the system bars, keeps the screen on, shows the connection status and a clock, and blocks the back button; hold the clock to leave. Switches, buttons and sliders keep working.
 - **Set up devices automatically** (session menu): reads **Home Assistant MQTT discovery**, **Zigbee2MQTT** (`bridge/devices`) and **Tasmota** discovery, lists each device with its sensors, switches, lights, sliders and buttons, and adds the ones you tick as ready-made tiles (correct topics, JSON fields, units, on/off payloads and ranges). Topics named only by an IEEE address or device ID get the device's name. One tap subscribes to the discovery topics if needed.
 - Switch tiles can use different values for the command and the reported state (e.g. send `{"state": "ON"}`, read `ON`)

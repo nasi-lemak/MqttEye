@@ -69,6 +69,19 @@ class SeriesRef {
   int get hashCode => Object.hash(topic, field);
 }
 
+/// A named page of dashboard tiles (e.g. "Living room", "Garage").
+class DashboardPage {
+  DashboardPage({String? id, required this.name})
+    : id = id ?? DashboardTile.newId();
+  final String id;
+  String name;
+
+  Map<String, dynamic> toJson() => {'id': id, 'name': name};
+
+  factory DashboardPage.fromJson(Map<String, dynamic> j) =>
+      DashboardPage(id: j['id'] as String?, name: j['name'] as String? ?? '');
+}
+
 /// A dashboard tile bound to a topic (and optionally a JSON field).
 class DashboardTile {
   DashboardTile({
@@ -94,6 +107,7 @@ class DashboardTile {
     this.retain = false,
     this.wide = false,
     this.confirm = false,
+    this.page = '',
     this.color,
     List<SeriesRef>? series,
   }) : id = id ?? _newId(),
@@ -159,6 +173,9 @@ class DashboardTile {
 
   /// Control tiles ask "Are you sure?" before publishing.
   bool confirm;
+
+  /// Id of the [DashboardPage] this tile is on; empty for the first page.
+  String page;
   int? color;
 
   /// Extra series for chart tiles (compared with [topic]/[field]).
@@ -177,6 +194,8 @@ class DashboardTile {
   ];
 
   static final _rand = Random();
+  static String newId() => _newId();
+
   static String _newId() =>
       '${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}${_rand.nextInt(1 << 20).toRadixString(36)}';
 
@@ -262,6 +281,7 @@ class DashboardTile {
     'retain': retain,
     'wide': wide,
     if (confirm) 'confirm': true,
+    if (page.isNotEmpty) 'page': page,
     if (color != null) 'color': color,
     if (series.isNotEmpty) 'series': series.map((s) => s.toJson()).toList(),
   };
@@ -291,6 +311,7 @@ class DashboardTile {
     qos: (j['qos'] as num?)?.toInt() ?? 0,
     retain: j['retain'] as bool? ?? false,
     wide: j['wide'] as bool? ?? false,
+    page: j['page'] as String? ?? '',
     confirm: j['confirm'] as bool? ?? false,
     color: (j['color'] as num?)?.toInt(),
     series: (j['series'] as List?)
