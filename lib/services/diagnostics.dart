@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
+import '../core/broker_address.dart';
 import '../core/formatters.dart';
 import '../models/connection_profile.dart';
 import 'mqtt_transport.dart';
@@ -419,6 +420,12 @@ class ConnectionDiagnostics extends ChangeNotifier {
         text.contains('timed out') ||
         text.contains('network is unreachable') ||
         text.contains('no route to host')) {
+      if (defaultTargetPlatform == TargetPlatform.iOS &&
+          BrokerAddress.isLocal(p.host)) {
+        return 'No response. Check in the iOS settings that MqttEye may use '
+            'the local network (Privacy & Security, Local Network), and that '
+            'the phone is on the same Wi-Fi as the broker.';
+      }
       return 'No response. A firewall, VPN or mobile network may block port '
           '${p.port}, or the host is down. Try another network, or port 443 '
           'with secure WebSockets.';
