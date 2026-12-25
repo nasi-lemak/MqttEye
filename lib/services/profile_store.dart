@@ -286,7 +286,6 @@ class ProfileStore extends ChangeNotifier {
       t.payload = t.encoding == 2 || t.encoding == 3
           ? _cleanBytes(t, (text) => clean(t.topic, text))
           : clean(t.topic, t.payload);
-      t.topic = redactor.topic(t.topic);
       t.userProperties = {
         for (final e in t.userProperties.entries) e.key: clean(e.key, e.value),
       };
@@ -306,8 +305,21 @@ class ProfileStore extends ChangeNotifier {
     for (final r in c.responders) {
       r.replyPayload = redactor.payloadText(r.replyTopic, r.replyPayload);
     }
-    return c.toJson();
+    // Also in topics, wherever they stand: token/abc123
+    Object? topics(Object? v, [String key = '']) => switch (v) {
+      Map() => {
+        for (final e in v.entries)
+          (key == 'topicNames' ? redactor.topic('${e.key}') : '${e.key}'):
+              topics(e.value, '${e.key}'),
+      },
+      List() => [for (final e in v) topics(e, key)],
+      String() when _topicKey.hasMatch(key) => redactor.topic(v),
+      _ => v,
+    };
+    return topics(c.toJson())! as Map<String, dynamic>;
   }
+
+  static final _topicKey = RegExp(r'(topics?|filter)$', caseSensitive: false);
 
   /// Hex and Base64 may stand for text.
   static String _cleanBytes(

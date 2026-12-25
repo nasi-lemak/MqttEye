@@ -29,6 +29,9 @@ enum AlertCondition {
     silent => l10n.noMessageFor,
   };
   final bool needsValue;
+
+  /// Can stay true from one message to the next, unlike an event.
+  bool get lasts => this != any && this != changed && this != silent;
 }
 
 /// "Notify me when..." rule evaluated against incoming messages.
@@ -204,11 +207,15 @@ class AlertEvent {
     required this.time,
     required this.connection,
     required this.profileId,
+    this.again = false,
     String? topicLabel,
   }) : topicLabel = topicLabel ?? topic;
 
   final AlertRule rule;
   final String topic;
+
+  /// The condition was already true for the message before.
+  final bool again;
 
   /// The topic's friendly name, or the topic itself.
   final String topicLabel;

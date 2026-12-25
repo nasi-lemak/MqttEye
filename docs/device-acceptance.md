@@ -14,11 +14,12 @@ means nothing of it has been checked.
 | Behaviour | Evidence |
 | --- | --- |
 | Connect, subscribe, publish, QoS 0/1/2, MQTT 3.1.1 and 5, TCP, TLS, mutual TLS, WebSocket, login, refused topics | Integration tests against Mosquitto 2 |
+| MQTT 5 with a slow broker, large messages on a slow line, a line that goes dead | Integration tests through a throttled or silent connection |
 | Read-only and production rules on every publishing path | Unit and widget tests; tried by hand in the desktop build |
 | Delivery states, repeats, sequences, replays, reconnect logic | Unit tests with a simulated and a real broker |
 | Layout in five sizes, 200 % text, button sizes, labels for screen readers, three languages | `layout_test` |
 | Redaction of exports, backup encryption, secrets left out of exports | Unit tests |
-| Bursts of 5,000 msg/s, 50,000 topics, 1 MB payloads | Desktop release build, for seconds, not hours |
+| Bursts of 5,000 msg/s, 50,000 topics, 1 MB payloads; 1,000 msg/s for 30 minutes | Desktop release build |
 | Android and iOS projects compile | CI, on request. The iOS build is unsigned |
 
 ## What only a device can show
@@ -75,7 +76,8 @@ happened. A failed line marked **Must** blocks a release.
 | A13 | Turn on a VPN, then off | Reconnects | |
 | A14 | Stop the broker for a minute (production connection, with auto-responders and *Don't ask* on) | Clear message, reconnects, subscriptions work again; replies are off and publishing asks again | Must |
 | A15 | Two phones with the same fixed client ID | Both explain it and offer a new ID | |
-| A16 | IPv6-only mobile network (many carriers) | Connects by host name | |
+| A16 | On a weak mobile connection, publish a picture of 2–3 MB with QoS 1 after a minute of silence, with MQTT 3.1.1 and with 5 | "Waiting", then "Acknowledged"; the connection stays | Must |
+| A16b | IPv6-only mobile network (many carriers) | Connects by host name | |
 
 ### Touch, keyboard, screen
 | # | Do | Expect | |
@@ -130,6 +132,8 @@ happened. A failed line marked **Must** blocks a release.
 | B7 | Read an alert on the lock screen, with the system's sensitive content hidden; then with *App lock* on | Topic and value hidden there; with *App lock* the notification never names them | Must |
 | B8 | Back gesture from every screen, and with unsaved changes | Goes back one step; asks before losing input | |
 | B9 | Long-press the app icon | Shortcuts open the right connection | |
+| B9b | With *App lock* on, use such a shortcut | Nothing connects before the app is unlocked | Must |
+| B9c | Change or remove the phone's screen lock, restart, open the app | Passwords still work, or the app says they are lost and *Reset* on the connections page makes saving work again | Must |
 | B10 | Update over the previous version | All connections, passwords and dashboards still there | Must |
 
 ## C. iOS only

@@ -20,6 +20,8 @@ The reasons and evidence are in [docs/ux-review.md](docs/ux-review.md).
 
 ### Reliability
 - A connection that is dead without having been closed is noticed when the app is opened and before publishing.
+- Fixed: MQTT 5 connections failed when the broker took more than a second to answer, and the broker was not told the keep-alive.
+- Fixed: a busy or briefly paused app could take a live connection for dead.
 - Edited subscriptions apply at once. Corrected settings are tried at once.
 - On Android the app says when the system ends the background connection, and when a broker with alerts can't be reached for two minutes. On iOS it says that alerts only come while it is open.
 - Restoring a backup without passwords keeps the stored ones. Connections that can't be read are kept and reported instead of dropped.
@@ -42,6 +44,7 @@ The reasons and evidence are in [docs/ux-review.md](docs/ux-review.md).
 ### Exploring
 - Levels with a single topic share a row. Rows tell live, stored, saved and overdue values apart.
 - Pause for the topic tree as well as the stream.
+- Integers of any length are shown, compared and laid out digit by digit. "Pretty print" and "Minify" no longer round them.
 - JSON as a tree to fold, changed fields marked, values and paths to copy.
 - Charts start with the field that changes and leave gaps where data is missing.
 - Jumps between a topic, its messages in the stream, and the tree.
@@ -59,7 +62,8 @@ The reasons and evidence are in [docs/ux-review.md](docs/ux-review.md).
 
 ### Privacy
 - Messages, histories and recordings are shared with sensitive information hidden, after a preview. Sharing the original is a separate choice. The data in the app does not change.
-- Copied connections and QR codes no longer carry passwords inside saved messages.
+- Copied connections and QR codes no longer carry passwords inside saved messages and dashboard tiles. Where one was left out, the app asks before sending.
+- If the phone's secure storage breaks, the app says so and can reset it.
 - Backups need a longer passphrase and use a stronger key.
 - With app lock or hidden content, notifications don't say what happened.
 - Deleting a connection deletes its saved values, history and snapshots, and offers to delete its recordings.

@@ -22,15 +22,16 @@ iOS may keep Keychain entries when an app is deleted. Delete the connections
 first if the phone changes hands.
 
 If the device refuses to store a password, the app says so; the password then
-lasts until the app is closed. If a stored password can't be read any more,
+lasts until the app is closed. *Reset* on the connections page then empties the
+broken storage and saves what the app still knows. If a stored password can't be read any more,
 the connection says so.
 
 ## What leaves the device
 
 - **Copied connections and QR codes** never contain the connection's passwords
   or keys. They do contain host names, user names, topics and saved messages.
-  Passwords found inside saved messages, sequences, replies and the last will
-  are replaced; like every search, this can miss one. Auto-responders of a
+  Passwords found inside saved messages, dashboard tiles, sequences, replies
+  and the last will are replaced; like every search, this can miss one. Auto-responders of a
   connection someone else gives you arrive switched off.
 - **Backup** contains passwords and keys only if you set a passphrase of at
   least 10 characters (AES-256-GCM, key from PBKDF2-SHA256 with 600,000

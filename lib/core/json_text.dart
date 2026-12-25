@@ -15,7 +15,7 @@ class JsonNumber {
   @override
   String toString() => text;
 
-  /// As text: JSON written by Dart can't contain it as a number.
+  /// As text: [jsonEncode] can't write it as a number, [JsonText.encode] can.
   String toJson() => text;
 }
 
@@ -47,6 +47,22 @@ class JsonText {
           : v,
     );
   }
+
+  /// Like [jsonEncode], with [JsonNumber]s as numbers.
+  static String encode(Object? value) {
+    var found = false;
+    final out = jsonEncode(
+      value,
+      toEncodable: (o) {
+        if (o is! JsonNumber) return (o as dynamic).toJson();
+        found = true;
+        return '$_mark${o.text}';
+      },
+    );
+    return found ? out.replaceAllMapped(_marked, (m) => m[1]!) : out;
+  }
+
+  static final _marked = RegExp(r'"\\u0001number:(-?\d+)"');
 
   static final _isInteger = RegExp(r'^-?\d+$');
 

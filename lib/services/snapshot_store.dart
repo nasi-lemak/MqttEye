@@ -13,6 +13,15 @@ class SnapshotStore {
   final Directory _dir;
   Directory get dir => _dir;
 
+  /// Saves and deletions run one after the other, in the order they were asked
+  /// for: a slow save must not bring back what was deleted meanwhile.
+  Future<void> _queue = Future.value();
+  Future<T> _inTurn<T>(Future<T> Function() job) {
+    final done = _queue.then((_) => job());
+    _queue = done.then((_) {}, onError: (Object _) {});
+    return done;
+  }
+
   /// Limits that keep snapshots small and quick to load.
   static const maxTopics = 20000;
   static const maxPayloadBytes = 64 * 1024;
@@ -57,11 +66,19 @@ class SnapshotStore {
         if (m.contentType != null) 'ct': m.contentType,
       });
     }
+    final hist = history == null ? null : _historyItems(history);
+    return _inTurn(() => _save(profileId, items, hist));
+  }
+
+  Future<bool> _save(
+    String profileId,
+    List<Map<String, Object?>> items,
+    Map<String, List<List<Object>>>? hist,
+  ) async {
     try {
       await _dir.create(recursive: true);
       await _write(_file(profileId), {'v': 1, 'messages': items});
-      if (history != null) {
-        final hist = _historyItems(history);
+      if (hist != null) {
         final f = _historyFile(profileId);
         if (hist.isNotEmpty) {
           await _write(f, {'v': 1, 'history': hist});
@@ -192,14 +209,19 @@ class SnapshotStore {
     }
   }
 
-  Future<void> delete(String profileId) async {
+  Future<void> delete(String profileId) => _inTurn(() => _delete(profileId));
+
+  Future<void> _delete(String profileId) async {
     for (final f in [_file(profileId), _historyFile(profileId)]) {
       if (await f.exists()) await f.delete();
     }
   }
 
   /// Deletes the saved values of every connection not in [ids].
-  Future<void> deleteExcept(Set<String> ids) async {
+  Future<void> deleteExcept(Set<String> ids) =>
+      _inTurn(() => _deleteExcept(ids));
+
+  Future<void> _deleteExcept(Set<String> ids) async {
     if (!await _dir.exists()) return;
     final keep = {
       for (final id in ids) ...[_file(id).path, _historyFile(id).path],

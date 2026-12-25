@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'json_text.dart';
 import '../models/mqtt_message.dart';
 
 /// Kinds of content that can be hidden when messages leave the app.
@@ -266,26 +267,40 @@ class Redactor {
       if (d.isStructured) {
         // The packed form can't be rewritten: the readable form replaces it.
         if (!_on(Sensitive.unreadable) && !changed) return (m.payload, false);
-        return (_bytes(jsonEncode(out)), true);
+        return (_bytes(JsonText.encode(out)), true);
       }
       // A plain number or word stays plain.
       if (changed) {
         final plain = out is String && !d.text!.trimLeft().startsWith('"');
-        return (_bytes(plain ? out : jsonEncode(out)), false);
+        return (_bytes(plain ? out : JsonText.encode(out)), false);
       }
       if (d.json is num) return (m.payload, false);
       // Duplicate names and the like are only visible in the raw text.
-      final raw = _text(d.text!).replaceAllMapped(
-        _bareMark,
-        (m) => '"${m[0]}"', // in place of a number
-      );
-      return raw == d.text ? (m.payload, false) : (_bytes(raw), false);
+      final raw = _text(d.text!);
+      if (raw == d.text) return (m.payload, false);
+      return (_bytes(_asJson(raw)), false);
     }
 
     final text = d.text!;
     final out = _byName(name, text) ?? _text(text);
     if (d.isStructured) return (_bytes(out), true);
     return out == text ? (m.payload, false) : (_bytes(out), false);
+  }
+
+  /// [raw] is JSON in which some text was replaced, maybe a number.
+  static String _asJson(String raw) {
+    for (final t in [
+      raw,
+      raw.replaceAllMapped(_bareMark, (m) => '"${m[0]}"'),
+    ]) {
+      try {
+        jsonDecode(t);
+        return t;
+      } on FormatException {
+        // Next.
+      }
+    }
+    return jsonEncode(raw);
   }
 
   static final _bareMark = RegExp(
@@ -344,8 +359,9 @@ class Redactor {
       ];
     }
     final s = '$v';
-    if (_byName(name, s, number: v is num) case final hidden?) return hidden;
-    if (v is num) {
+    final number = v is num || v is JsonNumber;
+    if (_byName(name, s, number: number) case final hidden?) return hidden;
+    if (number) {
       // A card number written as a number, or a listed word.
       final t = _checkedNumbers(_applyWords(s), phones: false);
       return t == s ? v : t;
@@ -354,11 +370,11 @@ class Redactor {
     final t = s.trimLeft();
     if (t.startsWith('{') || t.startsWith('[')) {
       try {
-        final inner = jsonDecode(s);
+        final inner = JsonText.decode(s);
         final before = _hidden.values.fold(0, (a, b) => a + b);
         final out = _json(inner, name, depth + 1);
         if (_hidden.values.fold(0, (a, b) => a + b) != before) {
-          return jsonEncode(out);
+          return JsonText.encode(out);
         }
       } on FormatException {
         // Ordinary text.
@@ -430,6 +446,7 @@ class Redactor {
           : null;
     }
     if (kind == Sensitive.personal && !_isPersonalValue(n, v)) return null;
+    if (n == 'uid' && v.length < 4) return null;
     if (kind == Sensitive.secrets && !_isSecretValue(n, v, number)) return null;
     // Texts such as a whole JSON document or a sentence are searched instead.
     if (kind != Sensitive.secrets && v.length > 200) return null;
@@ -451,6 +468,7 @@ class Redactor {
     // The temperature of a heating plate, or a number plate.
     'plate' => double.tryParse(v) == null,
     'card' || 'badge' => v.length >= 4 && v.contains(RegExp(r'\d')),
+    _ when name.endsWith('_card') => v.length >= 4 && v.contains(RegExp(r'\d')),
     _ => true,
   };
 
@@ -716,7 +734,9 @@ class Redactor {
     (
       Sensitive.secrets,
       ' -',
-      RegExp(r'(?<= (?:-P|--pw|--password)[ =])[^\s]{1,100}'),
+      RegExp(
+        r'(?<= (?:-P|--pw|--password)[ =])(?!\d{1,5}(?:\s|$))[^\s]{1,100}',
+      ),
     ),
     // login bob / Hunter9
     (
@@ -785,7 +805,7 @@ class Redactor {
     r'((?:password|passwd|passwort|passphrase|passcode|pwd|pin|otp|token|'
     r'kata ?laluan|密码|口令|验证码)(?:\s{1,4}(?:is|was|ialah|adalah|ist)|是|为)?'
     // Also the next column of a table: password,hunter2
-    r'(?:[\s：]{0,4}|[,;|\t]))([^\s"'
+    r'(?:[\s：]{0,4}|[,;|\t]))(?!\d{4}-\d{2}-\d{2})([^\s|"'
     "'"
     r',;:=&}\[\]<>/]{3,100})',
     caseSensitive: false,
@@ -872,7 +892,7 @@ class Redactor {
       final out = _json(inner, '', 1);
       return _hidden.values.fold(0, (a, b) => a + b) == before
           ? s
-          : base64Encode(utf8.encode(jsonEncode(out)));
+          : base64Encode(utf8.encode(JsonText.encode(out)));
     } on FormatException {
       return null;
     }

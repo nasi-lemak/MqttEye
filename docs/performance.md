@@ -71,9 +71,23 @@ camera pictures on a few topics would have been enough to end the app.
 
 To keep everything, record to a file.
 
+## Half an hour at 1,000 messages a second
+
+1.8 million messages on 2,000 topics, desktop release build, other work running
+on the same machine. Memory of the whole process:
+
+| Minute | 0 | 2 | 4 | 10 | 20 | 30 |
+| --- | --- | --- | --- | --- | --- | --- |
+| MB | 345 | 438 | 532 | 526 | 526 | 520 |
+
+It rises while the histories fill up to their limit, then stays between 510 and
+570 MB. The connection held. It used about 65 % of
+one processor core, which on a phone means warmth and a short battery life:
+subscribe to what you need, or pause.
+
 ## Not measured
 
-- Real phones and tablets, battery use, and mobile networks.
-- Sessions longer than a few minutes. The limits above are tested to hold,
-  but no session of hours has been run.
+- Real phones and tablets, and mobile networks.
+- Sessions longer than half an hour (see above), and every kind of battery
+  use.
 - Android and iOS stopping the app in the background.

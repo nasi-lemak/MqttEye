@@ -49,7 +49,8 @@ Future<bool> mayPublish(
   final mark = Redactor.placeholder(Sensitive.secrets);
   final incomplete =
       request != null &&
-      utf8.decode(request.payload, allowMalformed: true).contains(mark);
+      (request.topic.contains(mark) ||
+          utf8.decode(request.payload, allowMalformed: true).contains(mark));
   if (incomplete) {
     // From a connection someone shared: a device would take it literally.
     action = l10n.sendPlaceholderTitle;

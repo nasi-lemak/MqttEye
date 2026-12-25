@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../core/json_text.dart';
 import '../core/json_path.dart';
 import '../core/payload_codec.dart';
 import '../core/topic_matcher.dart';
@@ -24,7 +25,7 @@ enum FieldType {
   };
 
   static FieldType of(Object? v) => switch (v) {
-    num() => number,
+    num() || JsonNumber() => number,
     String() => string,
     bool() => boolean,
     Map() => object,

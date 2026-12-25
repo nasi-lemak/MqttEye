@@ -298,14 +298,21 @@ class BrokerSession extends ChangeNotifier {
       return Duration.zero;
     }
     // A filter added later has not listened for as long as the connection.
-    final added = [
-      for (final e in _listeningSince.entries)
-        if (_subStatus[e.key] == SubscriptionStatus.active &&
-            TopicMatcher.matches(e.key, topic))
-          e.value,
-    ]..sort();
+    DateTime? added;
+    for (final e in _subStatus.entries) {
+      if (e.value != SubscriptionStatus.active ||
+          !TopicMatcher.matches(e.key, topic)) {
+        continue;
+      }
+      final at = _listeningSince[e.key];
+      if (at == null) {
+        added = null; // From the start.
+        break;
+      }
+      if (added == null || at.isBefore(added)) added = at;
+    }
     Duration listened(DateTime from, DateTime to) {
-      if (added.isNotEmpty && added.first.isAfter(from)) from = added.first;
+      if (added != null && added.isAfter(from)) from = added;
       if (last != null && last.isAfter(from)) from = last;
       return to.isAfter(from) ? to.difference(from) : Duration.zero;
     }
@@ -503,7 +510,7 @@ class BrokerSession extends ChangeNotifier {
 
     _subStatus.clear();
     final filters = {
-      for (final s in p.subscriptions)
+      for (final s in _profile.subscriptions)
         if (s.enabled) s.filter,
     };
     _listeningSince.removeWhere((f, _) => !filters.contains(f));
@@ -515,7 +522,8 @@ class BrokerSession extends ChangeNotifier {
       }
     }
     _filters = filters;
-    for (final s in p.subscriptions.where((s) => s.enabled)) {
+    // As they are now: they may have been edited while connecting.
+    for (final s in _profile.subscriptions.where((s) => s.enabled)) {
       _subscribe(s);
     }
     _syncSilenceTimer();
@@ -613,6 +621,8 @@ class BrokerSession extends ChangeNotifier {
     _reconnectAttempt = 0;
     _shortConnections = 0;
     _clientIdTaken = false;
+    // On purpose, which needs no notice.
+    if (production) _respondersPaused = true;
     final wasActive = _state != SessionState.disconnected;
     if (isConnected) _stopListening();
     _closeTransport();
@@ -715,6 +725,8 @@ class BrokerSession extends ChangeNotifier {
         ? null
         : tree.find(rec.topic)?.last;
     if (rec.retain && rec.payload.isEmpty) _deleted.add(rec.topic);
+    // Cleared by someone else: the saved history still has the old value.
+    if (rec.payload.isEmpty && dashboardTopics.contains(rec.topic)) removals++;
     _record(rec);
     stats.recordIncoming(rec.size, rec.timestamp);
     tree.add(rec);
@@ -1268,31 +1280,46 @@ class BrokerSession extends ChangeNotifier {
         previousLoaded = true;
       }
       final v = rule.evaluate(rec, previous);
-      if (v == null) continue;
       final key = '${rule.id}|${rec.topic}';
+      if (v == null) {
+        _holding.remove(key);
+        continue;
+      }
       final last = _lastAlert[key];
       if (last != null &&
           rec.timestamp.difference(last).inSeconds < rule.cooldownSeconds) {
         continue;
       }
       _lastAlert[key] = rec.timestamp;
+      final again = rule.condition.lasts && !_holding.add(key);
       final text = v is String ? v : jsonEncode(v);
       _fire(
         rule,
         rec.topic,
         text.length > 200 ? '${text.substring(0, 200)}…' : text,
         rec.timestamp,
+        again: again,
       );
     }
   }
 
-  void _fire(AlertRule rule, String topic, String value, DateTime at) {
+  /// Rule and topic pairs whose condition was true for the last message.
+  final Set<String> _holding = {};
+
+  void _fire(
+    AlertRule rule,
+    String topic,
+    String value,
+    DateTime at, {
+    bool again = false,
+  }) {
     final event = AlertEvent(
       rule: rule,
       topic: topic,
       topicLabel: label(topic),
       value: value,
       time: at,
+      again: again,
       connection: _profile.name,
       profileId: _profile.id,
     );
@@ -1771,7 +1798,8 @@ class BrokerSession extends ChangeNotifier {
     if (_chartHistory == Duration.zero) return const {};
     return {
       for (final t in dashboardTopics)
-        if (tree.find(t) case final n? when n.history.length > 1)
+        if (tree.find(t) case final n?
+            when n.history.length > 1 && n.last!.payload.isNotEmpty)
           t: n.history.toList(),
     };
   }

@@ -108,7 +108,11 @@ class AlertNotifier {
     if (_inForeground) {
       final key = '${e.rule.id}|${e.topic}';
       final last = _popped[key];
-      if (last != null && DateTime.now().difference(last) < _popAgain) return;
+      if (e.again &&
+          last != null &&
+          DateTime.now().difference(last) < _popAgain) {
+        return;
+      }
       _popped[key] = DateTime.now();
       messengerKey.currentState
         ?..hideCurrentSnackBar()

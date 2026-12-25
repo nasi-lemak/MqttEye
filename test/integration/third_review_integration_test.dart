@@ -249,6 +249,33 @@ void main() {
         timeout: const Timeout(Duration(seconds: 40)),
       );
 
+      test(
+        'sending a lot earlier does not delay noticing a dead line',
+        () async {
+          final proxy = DeadEndProxy();
+          await proxy.start();
+          addTearDown(proxy.stop);
+          final timeout = MqttTransport.probeTimeout;
+          addTearDown(() => MqttTransport.probeTimeout = timeout);
+          MqttTransport.probeTimeout = const Duration(seconds: 1);
+          final s = open(profile(v, port: proxy.port));
+          await s.connect();
+          s.publish(
+            PublishRequest(
+              topic: 'review3/much/${v.name}',
+              payload: Uint8List(1000000),
+            ),
+          );
+          await Future<void>.delayed(const Duration(milliseconds: 500));
+          // Answered: everything before it is out.
+          s.checkAlive();
+          await Future<void>.delayed(const Duration(milliseconds: 500));
+          proxy.dead = true;
+          s.checkAlive();
+          await until(() => !s.isConnected, seconds: 4);
+        },
+      );
+
       test('a dead line is noticed within seconds after coming back', () async {
         MqttTransport.probeTimeout = const Duration(seconds: 1);
         addTearDown(

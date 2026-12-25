@@ -132,7 +132,8 @@ class SequencesScreen extends StatelessWidget {
                                     confirmLabel: l10n.run,
                                     note:
                                         s.steps.any(
-                                          (x) => x.payload.contains(mark),
+                                          (x) => '${x.topic} ${x.payload}'
+                                              .contains(mark),
                                         )
                                         ? l10n.sendPlaceholderDetail(mark)
                                         : null,

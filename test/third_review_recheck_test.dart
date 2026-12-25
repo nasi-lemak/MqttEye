@@ -13,6 +13,7 @@ import 'package:mqtteye/core/redactor.dart';
 import 'package:mqtteye/models/alert_rule.dart';
 import 'package:mqtteye/models/connection_profile.dart';
 import 'package:mqtteye/models/dashboard.dart';
+import 'package:mqtteye/models/payload_check.dart';
 import 'package:mqtteye/models/responder_rule.dart';
 import 'package:mqtteye/services/alert_notifier.dart';
 import 'package:mqtteye/services/app_settings.dart';
@@ -133,6 +134,14 @@ void main() {
       s.observedSilence('other', null).inMilliseconds,
       greaterThanOrEqualTo(200),
     );
+    // A second filter for the same topics takes nothing away.
+    s.profile = s.profile.copy()
+      ..subscriptions.add(SubscriptionSpec(filter: 'other/#'));
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(
+      s.observedSilence('other', null).inMilliseconds,
+      greaterThanOrEqualTo(200),
+    );
   });
 
   testWidgets('a connection lost while the app is open is still reported once '
@@ -226,6 +235,15 @@ void main() {
       await sessions.saveAll();
       expect(await SnapshotStore(dir).load('p'), hasLength(3));
       s.clearData();
+      await sessions.saveAll(all: false);
+      expect(await SnapshotStore(dir).load('p'), isEmpty);
+    });
+
+    test('nor does a dashboard value someone else cleared', () async {
+      await open();
+      await sessions.saveAll();
+      FakeTransport.created.last.deliver('pump', '');
+      await Future<void>.delayed(const Duration(milliseconds: 5));
       await sessions.saveAll(all: false);
       expect(await SnapshotStore(dir).load('p'), isEmpty);
     });
@@ -445,6 +463,88 @@ void main() {
     }
   });
 
+  test('hiding something leaves the rest of the JSON as it was', () {
+    String at(String payload) => redact(payload, topic: 'users/siti/relay');
+    for (final p in [
+      '{"relay":[true]}',
+      '{"t":"modes, [auto], [off]"}',
+      '{"id":12345678901234567999}',
+    ]) {
+      expect(at(p), p);
+    }
+    expect(
+      at('{"id":12345678901234567999,"password":"x"}'),
+      '{"id":12345678901234567999,"password":"[secret]"}',
+    );
+    for (final p in [
+      'ssh -P 22 host',
+      '{"uid":7}',
+      '{"graphics_card":"ok"}',
+      'otp,2024-01-01',
+    ]) {
+      expect(at(p), p);
+    }
+    expect(at('pin|100|out'), 'pin|[secret]|out');
+  });
+
+  test('a very large integer passes a check for numbers', () {
+    expect(
+      FieldType.number.accepts(JsonText.decode('12345678901234567999')),
+      isTrue,
+    );
+  });
+
+  test('no topic of a shared connection carries a token', () async {
+    final prefs = await SharedPreferences.getInstance();
+    final store = ProfileStore(prefs, MemorySecretStore());
+    final json = store.exportJson([
+      ConnectionProfile(
+        host: 'h',
+        subscriptions: [SubscriptionSpec(filter: 'token/abc123/#')],
+        pinnedTopics: ['token/abc123'],
+        dashboard: [
+          DashboardTile(
+            type: TileType.button,
+            topic: 'token/abc123/state',
+            commandTopic: 'token/abc123/set',
+          ),
+          DashboardTile.value('kitchen/temp'),
+        ],
+        responders: [ResponderRule(replyTopic: 'token/abc123/reply')],
+      ),
+    ]);
+    // The title of a tile is only its last level.
+    expect(json, isNot(contains('abc123')));
+    expect(json, contains('kitchen/temp'));
+    expect((await store.import(json)).count, 1);
+  });
+
+  testWidgets('a subscription added while connecting is subscribed', (t) async {
+    final s = BrokerSession(
+      profile: ConnectionProfile(
+        host: 'h',
+        subscriptions: [SubscriptionSpec(filter: 'a')],
+      ),
+      transportFactory: (p) {
+        final f = FakeTransport(p, connectDelay: const Duration(seconds: 1));
+        FakeTransport.created.add(f);
+        return f;
+      },
+    );
+    s.connect();
+    await t.pump(const Duration(milliseconds: 100));
+    s.profile = s.profile.copy()
+      ..subscriptions.add(SubscriptionSpec(filter: 'b'));
+    await t.pump(const Duration(seconds: 2));
+    expect(FakeTransport.created.last.subscribed.map((x) => x.filter), [
+      'a',
+      'b',
+    ]);
+    await s.disconnect();
+    s.dispose();
+    await t.pump(const Duration(seconds: 1));
+  });
+
   testWidgets('a password left out of a shared message is not sent unasked', (
     t,
   ) async {
@@ -518,6 +618,11 @@ void main() {
     await t.pump(const Duration(seconds: 1));
     expect(find.text('82'), findsNothing);
     expect(s.alertLog, hasLength(2));
+    // Back to normal in between: that is a new event.
+    FakeTransport.created.last.deliver('pump', '20');
+    FakeTransport.created.last.deliver('pump', '83');
+    await t.pumpAndSettle(); // The old one leaves first.
+    expect(find.text('83'), findsOneWidget);
     notifier.dispose();
     sessions.dispose();
     await t.pump(const Duration(seconds: 1));

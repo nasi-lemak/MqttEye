@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show protected, visibleForTesting;
@@ -179,7 +180,7 @@ abstract class MqttTransport {
     final before = inflow.received;
     // The ping waits behind what is still being sent, and so does its answer.
     final queued = Duration(
-      milliseconds: (_sent - _delivered) * 1000 ~/ slowestUplink,
+      milliseconds: min((_sent - _delivered) * 1000 ~/ slowestUplink, 120000),
     );
     _ownPing = Stopwatch()..start();
     _pinged();
@@ -188,12 +189,25 @@ abstract class MqttTransport {
     } catch (_) {
       // The timer decides.
     }
-    _probe = Timer(probeTimeout + queued, () {
-      if (!_closing && inflow.received == before) {
-        connectionLost(l10n.brokerDoesNotAnswer);
-        disconnect();
-      }
-    });
+    bool silent() => !_closing && inflow.received == before;
+    void wait() {
+      final due = probeTimeout + queued;
+      final clock = Stopwatch()..start();
+      _probe = Timer(due, () {
+        if (!silent()) return;
+        // Paused by the system for a while: the answer gets its time again.
+        if (clock.elapsed > due * 2) return wait();
+        // While the app was busy, an answer may have arrived that nobody has
+        // read: overdue timers come before network data.
+        _probe = Timer(const Duration(milliseconds: 200), () {
+          if (!silent()) return;
+          connectionLost(l10n.brokerDoesNotAnswer);
+          disconnect();
+        });
+      });
+    }
+
+    wait();
   }
 
   Stopwatch? _ownPing;
@@ -456,6 +470,8 @@ class _Inflow {
 
   void add(List<int> data) {
     received += data.length;
+    // Something arrives: the line is alive.
+    transport._probe?.cancel();
     _sinceLast.reset();
     framer.add(data);
     if (framer.pending > MqttTransport.maxBacklog) {
@@ -478,6 +494,7 @@ class _Inflow {
       }
       final packet = framer.next();
       if (packet == null) return;
+      if (packet[0] >> 4 == 13) transport._ponged();
       try {
         handle(Uint8Buffer()..addAll(packet));
       } on Exception catch (e) {
@@ -594,7 +611,6 @@ class _Mqtt3Transport extends MqttTransport {
     c.onSubscribed = (t) => onSubscribeResult?.call(t, true);
     c.onSubscribeFail = (t) => onSubscribeResult?.call(t, false);
     c.pongCallback = () {
-      _ponged();
       // The library measures from its own last ping.
       final own = _ownPing;
       _ownPing = null;
