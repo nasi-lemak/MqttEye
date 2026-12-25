@@ -122,9 +122,9 @@ class _AlertsScreenState extends State<AlertsScreen> {
             itemBuilder: (context, i) {
               final e = events[i];
               return ListTile(
-                leading: const Icon(
+                leading: Icon(
                   Icons.notifications_active_outlined,
-                  color: AppTheme.warning,
+                  color: context.colors.warning,
                 ),
                 title: Text(e.rule.displayName),
                 subtitle: Text(
@@ -363,7 +363,7 @@ class _RuleEditorState extends State<_RuleEditor> {
                   if (widget.original != null)
                     TextButton.icon(
                       style: TextButton.styleFrom(
-                        foregroundColor: AppTheme.danger,
+                        foregroundColor: context.colors.danger,
                       ),
                       onPressed: () {
                         widget.session.removeAlertRule(r.id);

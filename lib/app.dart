@@ -73,15 +73,10 @@ class _MqttEyeAppState extends State<MqttEyeApp> with WidgetsBindingObserver {
       final nav = _navigator.currentState;
       if (nav == null) return;
       nav.popUntil((r) => r.isFirst);
-      nav.push(
-        MaterialPageRoute(
-          builder: (_) => SessionScreen(
-            session: session,
-            initialTab: profile.dashboard.isEmpty
-                ? 0
-                : SessionScreen.dashboardTab,
-          ),
-        ),
+      openWorkspace(
+        nav.context,
+        session,
+        tab: profile.dashboard.isEmpty ? null : WorkspaceTab.dashboard,
       );
     });
   }

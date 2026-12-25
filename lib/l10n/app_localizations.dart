@@ -241,14 +241,8 @@ abstract class AppLocalizations {
   /// No description provided for @welcomeMessage.
   ///
   /// In en, this message translates to:
-  /// **'Add a connection to browse topics as a live tree, inspect and chart payloads, diff changes and publish test messages.'**
+  /// **'See every topic as a live tree, inspect and chart what devices send, and publish messages to test them.'**
   String get welcomeMessage;
-
-  /// No description provided for @tryPublicBroker.
-  ///
-  /// In en, this message translates to:
-  /// **'Try a public test broker'**
-  String get tryPublicBroker;
 
   /// No description provided for @tabTopics.
   ///
@@ -273,24 +267,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Dashboard'**
   String get tabDashboard;
-
-  /// No description provided for @tabStats.
-  ///
-  /// In en, this message translates to:
-  /// **'Stats'**
-  String get tabStats;
-
-  /// No description provided for @exportJson.
-  ///
-  /// In en, this message translates to:
-  /// **'Export messages (JSON)'**
-  String get exportJson;
-
-  /// No description provided for @exportCsv.
-  ///
-  /// In en, this message translates to:
-  /// **'Export messages (CSV)'**
-  String get exportCsv;
 
   /// No description provided for @clearAllData.
   ///
@@ -357,6 +333,240 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Edit connection'**
   String get editConnection;
+
+  /// No description provided for @tabTools.
+  ///
+  /// In en, this message translates to:
+  /// **'Tools'**
+  String get tabTools;
+
+  /// No description provided for @connect.
+  ///
+  /// In en, this message translates to:
+  /// **'Connect'**
+  String get connect;
+
+  /// No description provided for @pauseView.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause view'**
+  String get pauseView;
+
+  /// No description provided for @resumeView.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume view'**
+  String get resumeView;
+
+  /// No description provided for @switchBroker.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch broker'**
+  String get switchBroker;
+
+  /// No description provided for @allConnections.
+  ///
+  /// In en, this message translates to:
+  /// **'All connections'**
+  String get allConnections;
+
+  /// No description provided for @subscriptions.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscriptions'**
+  String get subscriptions;
+
+  /// No description provided for @startRecording.
+  ///
+  /// In en, this message translates to:
+  /// **'Record messages'**
+  String get startRecording;
+
+  /// No description provided for @stopRecording.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop recording'**
+  String get stopRecording;
+
+  /// No description provided for @alerts.
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts'**
+  String get alerts;
+
+  /// No description provided for @statistics.
+  ///
+  /// In en, this message translates to:
+  /// **'Statistics'**
+  String get statistics;
+
+  /// No description provided for @sequences.
+  ///
+  /// In en, this message translates to:
+  /// **'Sequences'**
+  String get sequences;
+
+  /// No description provided for @exportMessages.
+  ///
+  /// In en, this message translates to:
+  /// **'Export messages'**
+  String get exportMessages;
+
+  /// No description provided for @toolsInvestigate.
+  ///
+  /// In en, this message translates to:
+  /// **'Investigate'**
+  String get toolsInvestigate;
+
+  /// No description provided for @toolsRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'Record and replay'**
+  String get toolsRecord;
+
+  /// No description provided for @toolsWatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch'**
+  String get toolsWatch;
+
+  /// No description provided for @toolsSimulate.
+  ///
+  /// In en, this message translates to:
+  /// **'Simulate'**
+  String get toolsSimulate;
+
+  /// No description provided for @toolsConfigure.
+  ///
+  /// In en, this message translates to:
+  /// **'Set up'**
+  String get toolsConfigure;
+
+  /// No description provided for @statisticsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Traffic, busiest topics, broker load, connection log'**
+  String get statisticsHint;
+
+  /// No description provided for @quietTopicsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Which devices stopped sending'**
+  String get quietTopicsHint;
+
+  /// No description provided for @compareTopicsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Several values on one chart'**
+  String get compareTopicsHint;
+
+  /// No description provided for @tableViewHint.
+  ///
+  /// In en, this message translates to:
+  /// **'One row per device'**
+  String get tableViewHint;
+
+  /// No description provided for @snapshotsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'What changed since a saved moment'**
+  String get snapshotsHint;
+
+  /// No description provided for @mapViewHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Topics that contain a position'**
+  String get mapViewHint;
+
+  /// No description provided for @recordingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Save everything received to a file'**
+  String get recordingHint;
+
+  /// No description provided for @recordingsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Open, share or replay saved traffic'**
+  String get recordingsHint;
+
+  /// No description provided for @alertsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Notify me when a value crosses a limit'**
+  String get alertsHint;
+
+  /// No description provided for @payloadChecksHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Find malformed or out-of-range payloads'**
+  String get payloadChecksHint;
+
+  /// No description provided for @sequencesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Publish several messages in order'**
+  String get sequencesHint;
+
+  /// No description provided for @autoRespondersHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Answer messages like a device would'**
+  String get autoRespondersHint;
+
+  /// No description provided for @subscriptionsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Which topics are received'**
+  String get subscriptionsHint;
+
+  /// No description provided for @payloadDecodersHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn binary payloads into values'**
+  String get payloadDecodersHint;
+
+  /// No description provided for @setUpDevicesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Dashboard tiles for Home Assistant, Zigbee2MQTT and Tasmota'**
+  String get setUpDevicesHint;
+
+  /// No description provided for @exportMessagesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'JSON or CSV of the stream'**
+  String get exportMessagesHint;
+
+  /// No description provided for @checkConnectionHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Test each step from DNS to publish'**
+  String get checkConnectionHint;
+
+  /// No description provided for @demoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Try the demo'**
+  String get demoTitle;
+
+  /// No description provided for @demoHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Simulated devices inside the app. No network, nothing to set up.'**
+  String get demoHint;
+
+  /// No description provided for @publicBrokers.
+  ///
+  /// In en, this message translates to:
+  /// **'Public test brokers'**
+  String get publicBrokers;
+
+  /// No description provided for @publicBrokersHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Shared with everyone. Not for private data.'**
+  String get publicBrokersHint;
 }
 
 class _AppLocalizationsDelegate

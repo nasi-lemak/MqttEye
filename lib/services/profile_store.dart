@@ -57,14 +57,26 @@ class ProfileStore extends ChangeNotifier {
     return null;
   }
 
+  /// False when some saved connection could not be read.
+  bool get loadedCompletely => _complete;
+  bool _complete = false;
+
+  /// Connections whose password or keys could not be read from the device's
+  /// secure storage.
+  Set<String> get unreadableSecrets => _unreadable;
+  final Set<String> _unreadable = {};
+
   Future<void> load() async {
     _profiles.clear();
+    _unreadable.clear();
+    _complete = true;
     final raw = _prefs.getString(_key);
     if (raw != null) {
       List list = const [];
       try {
         list = jsonDecode(raw) as List;
       } catch (e) {
+        _complete = false;
         debugPrint('Failed to load profiles: $e');
       }
       // One unreadable entry must not drop the ones after it (they would be
@@ -75,6 +87,7 @@ class ProfileStore extends ChangeNotifier {
           await _loadSecrets(p);
           _profiles.add(p);
         } catch (e) {
+          _complete = false;
           debugPrint('Skipping unreadable profile: $e');
         }
       }
@@ -87,6 +100,7 @@ class ProfileStore extends ChangeNotifier {
       final s = await _secrets.read('secret.${p.id}');
       if (s != null) p.applySecrets(jsonDecode(s) as Map<String, dynamic>);
     } catch (e) {
+      _unreadable.add(p.id);
       debugPrint('Failed to read secrets for ${p.id}: $e');
     }
   }
@@ -98,8 +112,9 @@ class ProfileStore extends ChangeNotifier {
     );
   }
 
-  /// Inserts or replaces [profile].
-  Future<void> save(ConnectionProfile profile) async {
+  /// Inserts or replaces [profile]. Returns false when the device refused to
+  /// store its password or keys; they then last until the app is closed.
+  Future<bool> save(ConnectionProfile profile) async {
     final i = _profiles.indexWhere((p) => p.id == profile.id);
     if (i >= 0) {
       _profiles[i] = profile;
@@ -113,8 +128,12 @@ class ProfileStore extends ChangeNotifier {
         'secret.${profile.id}',
         jsonEncode(profile.secretsJson()),
       );
+      _unreadable.remove(profile.id);
+      return true;
     } catch (e) {
       debugPrint('Failed to store secrets: $e');
+      // Nothing was lost when there was nothing to store.
+      return !profile.secretsJson().values.any((v) => v.isNotEmpty);
     }
   }
 

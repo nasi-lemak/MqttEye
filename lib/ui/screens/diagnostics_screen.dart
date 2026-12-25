@@ -43,16 +43,27 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
         actions: [
           ListenableBuilder(
             listenable: _diag,
-            builder: (context, _) => IconButton(
+            builder: (context, _) => PopupMenuButton<bool>(
               tooltip: 'Copy report',
               icon: const Icon(Icons.copy_all_outlined),
-              onPressed: _diag.finished
-                  ? () => copyToClipboard(
-                      context,
-                      _diag.report(),
-                      what: 'Report copied',
-                    )
-                  : null,
+              enabled: _diag.finished,
+              onSelected: (full) => copyToClipboard(
+                context,
+                _diag.report(includeAddress: full),
+                what: full
+                    ? 'Report copied, with addresses'
+                    : 'Report copied, addresses hidden',
+              ),
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: false,
+                  child: Text('Copy report, addresses hidden'),
+                ),
+                PopupMenuItem(
+                  value: true,
+                  child: Text('Copy report with addresses'),
+                ),
+              ],
             ),
           ),
         ],
@@ -96,7 +107,7 @@ class _Summary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = passed ? AppTheme.success : AppTheme.danger;
+    final color = passed ? context.colors.success : context.colors.danger;
     return Card(
       color: color.withValues(alpha: 0.12),
       margin: const EdgeInsets.only(bottom: 12),
@@ -127,9 +138,12 @@ class _StepTile extends StatelessWidget {
     final (icon, color) = switch (step.status) {
       StepStatus.pending => (Icons.radio_button_unchecked, muted),
       StepStatus.running => (Icons.more_horiz, theme.colorScheme.primary),
-      StepStatus.ok => (Icons.check_circle, AppTheme.success),
-      StepStatus.warning => (Icons.warning_amber_rounded, AppTheme.warning),
-      StepStatus.failed => (Icons.cancel, AppTheme.danger),
+      StepStatus.ok => (Icons.check_circle, context.colors.success),
+      StepStatus.warning => (
+        Icons.warning_amber_rounded,
+        context.colors.warning,
+      ),
+      StepStatus.failed => (Icons.cancel, context.colors.danger),
       StepStatus.skipped => (Icons.remove_circle_outline, muted),
     };
     return Padding(

@@ -220,11 +220,10 @@ class _DecoderEditorScreenState extends State<DecoderEditorScreen> {
                   ? Text(
                       'The latest payload does not fit this decoder.',
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: AppTheme.danger,
+                        color: context.colors.danger,
                       ),
                     )
                   : PayloadView(
-                      showToolbar: false,
                       message:
                           MqttMessageRecord(
                               id: 0,

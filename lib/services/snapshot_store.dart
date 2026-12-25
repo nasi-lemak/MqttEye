@@ -137,4 +137,17 @@ class SnapshotStore {
     final f = _file(profileId);
     if (await f.exists()) await f.delete();
   }
+
+  /// Deletes the saved values of every connection not in [ids].
+  Future<void> deleteExcept(Set<String> ids) async {
+    if (!await _dir.exists()) return;
+    final keep = {for (final id in ids) _file(id).path};
+    await for (final e in _dir.list()) {
+      if (e is File &&
+          e.uri.pathSegments.last.startsWith('snapshot-') &&
+          !keep.contains(e.path)) {
+        await e.delete();
+      }
+    }
+  }
 }

@@ -45,9 +45,29 @@ class FakeTransport extends MqttTransport {
   @override
   void unsubscribe(String filter) => unsubscribed.add(filter);
 
+  /// Acknowledge QoS 1/2 publishes right away, like a healthy broker.
+  bool autoAck = true;
+  int _packetId = 0;
+
+  void ack(
+    int id, {
+    bool accepted = true,
+    String? reason,
+    bool noSubscribers = false,
+  }) => onPublishResult?.call(
+    id,
+    PublishAck(
+      accepted: accepted,
+      reason: reason,
+      noSubscribers: noSubscribers,
+    ),
+  );
+
   @override
-  void publish(PublishRequest request) {
+  int? doPublish(PublishRequest request) {
     publishedRequests.add(request);
+    final id = request.qos > 0 ? ++_packetId : null;
+    if (id != null && autoAck) scheduleMicrotask(() => ack(id));
     // Echo back like a broker would if we are subscribed.
     if (subscribed.any((s) => TopicMatcher.matches(s.filter, request.topic))) {
       deliver(
@@ -55,6 +75,7 @@ class FakeTransport extends MqttTransport {
         utf8.decode(request.payload, allowMalformed: true),
       );
     }
+    return id;
   }
 
   @override
@@ -71,5 +92,5 @@ class FakeTransport extends MqttTransport {
     );
   }
 
-  void drop() => connectionLost('Connection lost');
+  void drop([String reason = 'Connection lost']) => connectionLost(reason);
 }

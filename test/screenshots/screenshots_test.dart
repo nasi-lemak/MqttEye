@@ -535,23 +535,42 @@ void main() {
       final errors = <String>[];
       final old = FlutterError.onError;
       FlutterError.onError = (d) => errors.add(d.exceptionAsString());
-      final (s, sessions) = await boot(tester, logical: logical, dpr: 2, textScale: scale, theme: theme);
+      final (s, sessions) = await boot(
+        tester,
+        logical: logical,
+        dpr: 2,
+        textScale: scale,
+        theme: theme,
+      );
       Future<void> snap(String n) async {
         await tester.pump(const Duration(milliseconds: 1200));
-        await expectLater(find.byType(MaterialApp), matchesGoldenFile('../../${Platform.environment['MQTTEYE_SHOT_DIR'] ?? 'docs/screenshots'}/${tag}_$n.png'));
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile(
+            '../../${Platform.environment['MQTTEYE_SHOT_DIR'] ?? 'docs/screenshots'}/${tag}_$n.png',
+          ),
+        );
         for (final e in errors) {
           // ignore: avoid_print
           print('LAYOUT $tag $n: ${e.split('\n').first}');
         }
         errors.clear();
       }
+
       await snap('connections');
       await tester.tap(find.text('Home Assistant'));
       await tester.pumpAndSettle();
       s.tree.setExpandedAll(true);
       await snap('topics');
-      for (final (i, n) in ['stream', 'publish', 'dashboard', 'stats'].indexed) {
-        final x = logical.width >= 840 ? null : find.byType(NavigationDestination).at(i + 1);
+      for (final (i, n) in [
+        'stream',
+        'publish',
+        'dashboard',
+        'stats',
+      ].indexed) {
+        final x = logical.width >= 840
+            ? null
+            : find.byType(NavigationDestination).at(i + 1);
         if (x == null) break;
         await tester.tap(x);
         await snap(n);

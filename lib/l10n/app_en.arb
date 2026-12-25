@@ -1,6 +1,5 @@
 {
   "@@locale": "en",
-
   "importConnections": "Import connections",
   "scanQrCode": "Scan QR code",
   "pasteJson": "Paste JSON",
@@ -23,27 +22,37 @@
   "disconnect": "Disconnect",
   "deleteConnectionTitle": "Delete \"{name}\"?",
   "@deleteConnectionTitle": {
-    "placeholders": {"name": {"type": "String"}}
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "importedCount": "{count, plural, =1{Imported 1 connection} other{Imported {count} connections}}",
   "@importedCount": {
-    "placeholders": {"count": {"type": "int"}}
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "importedCountFrom": "{count, plural, =1{Imported 1 connection from {source}} other{Imported {count} connections from {source}}}",
   "@importedCountFrom": {
-    "placeholders": {"count": {"type": "int"}, "source": {"type": "String"}}
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
   },
   "welcomeTitle": "Explore your MQTT broker",
-  "welcomeMessage": "Add a connection to browse topics as a live tree, inspect and chart payloads, diff changes and publish test messages.",
-  "tryPublicBroker": "Try a public test broker",
-
+  "welcomeMessage": "See every topic as a live tree, inspect and chart what devices send, and publish messages to test them.",
   "tabTopics": "Topics",
   "tabStream": "Stream",
   "tabPublish": "Publish",
   "tabDashboard": "Dashboard",
-  "tabStats": "Stats",
-  "exportJson": "Export messages (JSON)",
-  "exportCsv": "Export messages (CSV)",
   "clearAllData": "Clear all data",
   "compareTopics": "Compare topics",
   "quietTopics": "Quiet topics",
@@ -54,5 +63,44 @@
   "tableView": "Table view",
   "setUpDevices": "Set up devices",
   "payloadDecoders": "Payload decoders",
-  "editConnection": "Edit connection"
+  "editConnection": "Edit connection",
+  "tabTools": "Tools",
+  "connect": "Connect",
+  "pauseView": "Pause view",
+  "resumeView": "Resume view",
+  "switchBroker": "Switch broker",
+  "allConnections": "All connections",
+  "subscriptions": "Subscriptions",
+  "startRecording": "Record messages",
+  "stopRecording": "Stop recording",
+  "alerts": "Alerts",
+  "statistics": "Statistics",
+  "sequences": "Sequences",
+  "exportMessages": "Export messages",
+  "toolsInvestigate": "Investigate",
+  "toolsRecord": "Record and replay",
+  "toolsWatch": "Watch",
+  "toolsSimulate": "Simulate",
+  "toolsConfigure": "Set up",
+  "statisticsHint": "Traffic, busiest topics, broker load, connection log",
+  "quietTopicsHint": "Which devices stopped sending",
+  "compareTopicsHint": "Several values on one chart",
+  "tableViewHint": "One row per device",
+  "snapshotsHint": "What changed since a saved moment",
+  "mapViewHint": "Topics that contain a position",
+  "recordingHint": "Save everything received to a file",
+  "recordingsHint": "Open, share or replay saved traffic",
+  "alertsHint": "Notify me when a value crosses a limit",
+  "payloadChecksHint": "Find malformed or out-of-range payloads",
+  "sequencesHint": "Publish several messages in order",
+  "autoRespondersHint": "Answer messages like a device would",
+  "subscriptionsHint": "Which topics are received",
+  "payloadDecodersHint": "Turn binary payloads into values",
+  "setUpDevicesHint": "Dashboard tiles for Home Assistant, Zigbee2MQTT and Tasmota",
+  "exportMessagesHint": "JSON or CSV of the stream",
+  "checkConnectionHint": "Test each step from DNS to publish",
+  "demoTitle": "Try the demo",
+  "demoHint": "Simulated devices inside the app. No network, nothing to set up.",
+  "publicBrokers": "Public test brokers",
+  "publicBrokersHint": "Shared with everyone. Not for private data."
 }

@@ -50,8 +50,12 @@ class DiffView extends StatelessWidget {
               for (final l in lines)
                 Container(
                   color: switch (l.op) {
-                    DiffOp.added => AppTheme.success.withValues(alpha: 0.16),
-                    DiffOp.removed => AppTheme.danger.withValues(alpha: 0.16),
+                    DiffOp.added => context.colors.success.withValues(
+                      alpha: 0.16,
+                    ),
+                    DiffOp.removed => context.colors.danger.withValues(
+                      alpha: 0.16,
+                    ),
                     DiffOp.same => null,
                   },
                   padding: const EdgeInsets.symmetric(
@@ -69,8 +73,8 @@ class DiffView extends StatelessWidget {
                           },
                           style: TextStyle(
                             color: switch (l.op) {
-                              DiffOp.added => AppTheme.success,
-                              DiffOp.removed => AppTheme.danger,
+                              DiffOp.added => context.colors.success,
+                              DiffOp.removed => context.colors.danger,
                               DiffOp.same => theme.colorScheme.outline,
                             },
                             fontWeight: FontWeight.w700,

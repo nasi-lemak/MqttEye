@@ -43,13 +43,20 @@ class ReplayPlayer extends ChangeNotifier {
     super.dispose();
   }
 
-  Future<void> start() async {
+  /// [confirmed]: the user agreed to publish to a production broker.
+  Future<void> start({bool confirmed = false}) async {
     if (running) return;
     running = true;
+    late final automation = Automation(
+      kind: AutomationKind.replay,
+      label: 'Replaying a recording',
+      stop: stop,
+    );
     _stop = false;
     error = null;
     sent = 0;
     notifyListeners();
+    target.addReplay(automation);
     try {
       final messages = await RecordingReader.messages(file)
           .where((m) => !m.outgoing)
@@ -75,7 +82,7 @@ class ReplayPlayer extends ChangeNotifier {
           error = 'Target disconnected';
           break;
         }
-        target.publish(_request(m));
+        target.publish(_request(m), confirmed: confirmed);
         sent++;
         if (sent % 20 == 0 || sent == total) notifyListeners();
         if (speed == 0 && sent % 200 == 0) {
@@ -85,6 +92,7 @@ class ReplayPlayer extends ChangeNotifier {
     } catch (e) {
       error = '$e';
     } finally {
+      target.removeReplay(automation);
       running = false;
       paused = false;
       notifyListeners();

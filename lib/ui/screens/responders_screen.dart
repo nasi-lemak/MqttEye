@@ -6,6 +6,7 @@ import '../../models/responder_rule.dart';
 import '../../services/broker_session.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/publish_safety.dart';
 import '../widgets/topic_field.dart';
 
 /// Auto-responders for one connection.
@@ -50,13 +51,32 @@ class RespondersScreen extends StatelessWidget {
           return CenteredList(
             padding: const EdgeInsets.only(bottom: 96),
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                child: Text(
-                  'Replies are sent only while this connection is open.',
-                  style: theme.textTheme.bodySmall,
+              SwitchListTile(
+                title: const Text('Send replies'),
+                subtitle: Text(
+                  session.profile.readOnly
+                      ? 'This connection is read-only.'
+                      : 'Only while this connection is open.'
+                            '${session.profile.production ? ' On a production broker this starts out off.' : ''}',
                 ),
+                value: !session.respondersPaused && !session.profile.readOnly,
+                onChanged: session.profile.readOnly
+                    ? null
+                    : (v) async {
+                        if (v &&
+                            session.needsConfirmation &&
+                            !await mayPublish(
+                              context,
+                              session,
+                              action: 'Send automatic replies?',
+                              automated: true,
+                            )) {
+                          return;
+                        }
+                        session.respondersPaused = !v;
+                      },
               ),
+              const Divider(),
               for (final r in rules)
                 SwitchListTile(
                   value: r.enabled,

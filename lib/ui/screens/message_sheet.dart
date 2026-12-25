@@ -77,7 +77,9 @@ class MessageDetails extends StatelessWidget {
             Icon(
               m.outgoing ? Icons.north_east : Icons.south_west,
               size: 18,
-              color: m.outgoing ? AppTheme.outgoing : AppTheme.success,
+              color: m.outgoing
+                  ? context.colors.outgoing
+                  : context.colors.success,
             ),
             const SizedBox(width: 8),
             Expanded(

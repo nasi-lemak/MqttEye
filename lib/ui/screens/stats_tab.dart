@@ -111,14 +111,14 @@ class _StatsTabState extends State<StatsTab> {
               'Received',
               Fmt.compact(s.messagesIn),
               Icons.south_west,
-              AppTheme.success,
+              context.colors.success,
             ),
             _tile(
               context,
               'Published',
               Fmt.compact(s.messagesOut),
               Icons.north_east,
-              AppTheme.outgoing,
+              context.colors.outgoing,
             ),
             _tile(
               context,
@@ -132,21 +132,21 @@ class _StatsTabState extends State<StatsTab> {
               'Data in',
               PayloadCodec.formatBytes(s.bytesIn),
               Icons.download,
-              AppTheme.success,
+              context.colors.success,
             ),
             _tile(
               context,
               'Data out',
               PayloadCodec.formatBytes(s.bytesOut),
               Icons.upload,
-              AppTheme.outgoing,
+              context.colors.outgoing,
             ),
             _tile(
               context,
               'Retained',
               Fmt.compact(session.tree.retainedCount),
               Icons.inventory_2_outlined,
-              AppTheme.warning,
+              context.colors.warning,
             ),
           ],
         ),
@@ -373,9 +373,9 @@ class _StatsTabState extends State<StatsTab> {
   };
 
   Color _eventColor(EventLevel l, ThemeData theme) => switch (l) {
-    EventLevel.success => AppTheme.success,
-    EventLevel.warning => AppTheme.warning,
-    EventLevel.error => AppTheme.danger,
+    EventLevel.success => context.colors.success,
+    EventLevel.warning => context.colors.warning,
+    EventLevel.error => context.colors.danger,
     EventLevel.info => theme.colorScheme.outline,
   };
 

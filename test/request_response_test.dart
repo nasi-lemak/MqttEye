@@ -20,9 +20,9 @@ class ResponderTransport extends FakeTransport {
   bool silent = false;
 
   @override
-  void publish(PublishRequest request) {
-    super.publish(request);
-    if (request.topic != 'svc/req' || silent) return;
+  int? doPublish(PublishRequest request) {
+    final id = super.doPublish(request);
+    if (request.topic != 'svc/req' || silent) return id;
     for (final corr in ['other', null]) {
       emit(
         IncomingMessage(
@@ -36,6 +36,7 @@ class ResponderTransport extends FakeTransport {
         ),
       );
     }
+    return id;
   }
 }
 

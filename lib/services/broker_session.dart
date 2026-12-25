@@ -22,6 +22,7 @@ import '../models/publish_sequence.dart';
 import '../models/responder_rule.dart';
 import 'mqtt_transport.dart';
 import 'recorder.dart';
+import 'session_view.dart';
 
 enum SessionState { disconnected, connecting, connected, reconnecting }
 
@@ -35,6 +36,34 @@ class SessionEvent {
   final DateTime time;
   final EventLevel level;
   final String message;
+}
+
+/// Something that keeps publishing without further taps.
+enum AutomationKind { repeat, sequence, replay, responders }
+
+class Automation {
+  const Automation({
+    required this.kind,
+    required this.label,
+    required this.stop,
+  });
+  final AutomationKind kind;
+  final String label;
+  final void Function() stop;
+}
+
+/// A message being published at a fixed interval.
+class RepeatJob {
+  RepeatJob._(this.topic, this.every);
+  final String topic;
+  final Duration every;
+  int sent = 0;
+}
+
+/// Thrown for a production connection when nobody confirmed the publish.
+class PublishNeedsConfirmation extends PublishBlocked {
+  const PublishNeedsConfirmation()
+    : super('Production connection: confirm first. Nothing was sent.');
 }
 
 typedef TransportFactory = MqttTransport Function(ConnectionProfile profile);
@@ -82,7 +111,13 @@ class BrokerSession extends ChangeNotifier {
   /// Replaces the profile (after it was edited). Takes effect on the next
   /// connect for connection parameters.
   set profile(ConnectionProfile p) {
+    if (p.production && !_profile.production) {
+      _respondersPaused = true;
+      _productionUnlockedUntil = null;
+    }
     _profile = p;
+    _transport?.readOnly = p.readOnly;
+    if (p.readOnly) stopAutomation();
     _syncLongHistory();
     notifyListeners();
   }
@@ -123,6 +158,10 @@ class BrokerSession extends ChangeNotifier {
   DateTime? _nextReconnectAt;
   bool _disposed = false;
 
+  /// What the workspace shows (tab, filters, draft), kept while the user is
+  /// elsewhere in the app.
+  final SessionView view = SessionView();
+
   SessionState get state => _state;
   bool get isConnected => _state == SessionState.connected;
   bool get isBusy =>
@@ -132,14 +171,27 @@ class BrokerSession extends ChangeNotifier {
   DateTime? get nextReconnectAt => _nextReconnectAt;
 
   /// Live message stream, oldest first.
+  /// Connected, and allowed to publish at all.
+  bool get canPublish => isConnected && !isReplay && !_profile.readOnly;
+
   Iterable<MqttMessageRecord> get stream => _stream;
   int get streamLength => _stream.length;
+
+  /// Messages no longer in [stream] because it reached [streamLimit].
+  int get streamDropped => _streamDropped;
+  int _streamDropped = 0;
 
   /// Connection log, oldest first.
   Iterable<SessionEvent> get events => _events;
 
   /// Recently published messages, newest first.
   Iterable<MqttMessageRecord> get published => _published;
+
+  /// Filters the broker refused to subscribe us to.
+  List<String> get refusedSubscriptions => [
+    for (final e in _subStatus.entries)
+      if (e.value == SubscriptionStatus.failed) e.key,
+  ];
 
   SubscriptionStatus subscriptionStatus(String filter) =>
       _subStatus[filter] ?? SubscriptionStatus.inactive;
@@ -153,6 +205,7 @@ class BrokerSession extends ChangeNotifier {
       return;
     }
     _cancelReconnect();
+    _shortConnections = 0;
     await _open(isReconnect: false);
   }
 
@@ -167,6 +220,7 @@ class BrokerSession extends ChangeNotifier {
     final generation = ++_connectGeneration;
     _state = isReconnect ? SessionState.reconnecting : SessionState.connecting;
     _error = null;
+    _failure = null;
     _nextReconnectAt = null;
     _closeTransport();
     notifyListeners();
@@ -181,7 +235,9 @@ class BrokerSession extends ChangeNotifier {
     final t = _transportFactory(p);
     _transport = t;
     t.onConnectionLost = (reason) => _onLost(t, reason);
+    t.readOnly = p.readOnly;
     t.onSubscribeResult = _onSubscribeResult;
+    t.onPublishResult = _onPublishResult;
     t.onPingLatency = (ms) {
       stats.latencyMs = ms;
       _markDirty();
@@ -195,8 +251,12 @@ class BrokerSession extends ChangeNotifier {
       _closeTransport();
       final msg = MqttTransport.describeError(e);
       _error = msg;
+      _failure = e is MqttConnectError ? e.kind : ConnectFailure.other;
       _log(EventLevel.error, msg);
-      if (isReconnect && p.autoReconnect) {
+      // Retrying wrong credentials can lock the account on some brokers.
+      if (isReconnect &&
+          p.autoReconnect &&
+          _failure != ConnectFailure.authentication) {
         _scheduleReconnect();
       } else {
         _state = SessionState.disconnected;
@@ -211,7 +271,6 @@ class BrokerSession extends ChangeNotifier {
 
     _state = SessionState.connected;
     _connectedClientId = clientId;
-    _reconnectAttempt = 0;
     stats.connectedAt = DateTime.now();
     if (isReconnect) stats.reconnects++;
     _log(EventLevel.success, 'Connected');
@@ -228,6 +287,15 @@ class BrokerSession extends ChangeNotifier {
   void _onLost(MqttTransport t, String reason) {
     if (!identical(t, _transport) || _disposed) return;
     _log(EventLevel.warning, reason);
+    final up = stats.uptime(DateTime.now()) ?? Duration.zero;
+    if (up < _stableAfter) {
+      _shortConnections++;
+    } else {
+      // Only a connection that lasted proves the broker is healthy again.
+      _shortConnections = 0;
+      _reconnectAttempt = 0;
+    }
+    _clientIdTaken = t.sessionTakenOver;
     _closeTransport();
     stats.connectedAt = null;
     stats.latencyMs = null;
@@ -239,6 +307,29 @@ class BrokerSession extends ChangeNotifier {
       _error = reason;
     }
     notifyListeners();
+  }
+
+  static const _stableAfter = Duration(seconds: 10);
+  int _shortConnections = 0;
+  bool _clientIdTaken = false;
+  ConnectFailure? _failure;
+
+  /// Why the last connection attempt failed.
+  ConnectFailure? get failure => _failure;
+
+  /// The broker said another client is using this client ID (MQTT 5 only).
+  bool get clientIdTaken => _clientIdTaken;
+
+  /// The broker accepts the connection but closes it again within seconds.
+  /// Usually, but not certainly, another client has the same client ID.
+  bool get keepsDropping => _clientIdTaken || _shortConnections >= 2;
+
+  /// Gives this connection a client ID of its own and reconnects.
+  Future<void> useNewClientId() async {
+    _profile.clientId = ConnectionProfile.generateClientId();
+    onProfileChanged?.call(_profile);
+    await disconnect();
+    await connect();
   }
 
   void _scheduleReconnect() {
@@ -267,6 +358,8 @@ class BrokerSession extends ChangeNotifier {
     _connectGeneration++;
     _cancelReconnect();
     _reconnectAttempt = 0;
+    _shortConnections = 0;
+    _clientIdTaken = false;
     final wasActive = _state != SessionState.disconnected;
     _closeTransport();
     _state = SessionState.disconnected;
@@ -279,6 +372,8 @@ class BrokerSession extends ChangeNotifier {
   }
 
   void _closeTransport() {
+    _loseWaiting();
+    stopRepeat();
     _messageSub?.cancel();
     _messageSub = null;
     final t = _transport;
@@ -301,6 +396,12 @@ class BrokerSession extends ChangeNotifier {
 
   void _onMessage(IncomingMessage m) {
     final now = DateTime.now();
+    if (_cleared.isNotEmpty) {
+      _cleared.removeWhere(
+        (_, t) => now.difference(t) > const Duration(seconds: 10),
+      );
+      if (m.payload.isEmpty && _cleared.remove(m.topic) != null) return;
+    }
     final rec = MqttMessageRecord(
       id: ++_seq,
       topic: m.topic,
@@ -472,7 +573,10 @@ class BrokerSession extends ChangeNotifier {
       '$topic\u0000${Object.hashAll(payload)}';
 
   void _runResponders(MqttMessageRecord rec, MqttMessageRecord? previous) {
-    if (rec.outgoing || rec.restored || !isConnected) return;
+    if (rec.outgoing || rec.restored || !isConnected || _respondersPaused) {
+      return;
+    }
+    if (_profile.readOnly) return;
     final now = DateTime.now();
     _ownReplies.removeWhere(
       (_, t) => now.difference(t) > const Duration(seconds: 10),
@@ -537,10 +641,10 @@ class BrokerSession extends ChangeNotifier {
       late final Timer timer;
       timer = Timer(Duration(milliseconds: rule.delayMs), () {
         _responderTimers.remove(timer);
-        if (_disposed || !isConnected) return;
+        if (_disposed || !isConnected || _respondersPaused) return;
         _ownReplies[_replyKey(topic, payload)] = DateTime.now();
         try {
-          publish(request);
+          publish(request, confirmed: true);
           responderCounts[rule.id] = count;
         } catch (e) {
           _log(EventLevel.error, 'Auto-responder reply failed: $e');
@@ -564,7 +668,9 @@ class BrokerSession extends ChangeNotifier {
   Future<MqttMessageRecord> request(
     PublishRequest r, {
     Duration timeout = const Duration(seconds: 10),
+    bool confirmed = false,
   }) async {
+    _checkMayPublish(confirmed);
     final responseTopic = r.responseTopic;
     if (responseTopic == null || responseTopic.isEmpty) {
       throw ArgumentError('A response topic is required');
@@ -602,7 +708,7 @@ class BrokerSession extends ChangeNotifier {
           );
         }
       }
-      publish(r);
+      publish(r, confirmed: true);
       return await pending.completer.future.timeout(timeout);
     } finally {
       _requests.remove(pending);
@@ -884,16 +990,60 @@ class BrokerSession extends ChangeNotifier {
   void _trimStream() {
     while (_stream.length > _streamLimit) {
       _stream.removeFirst();
+      _streamDropped++;
     }
   }
 
-  /// Publishes a message. Throws on invalid topic or when not connected.
-  void publish(PublishRequest r) {
+  // Publishing ----------------------------------------------------------------
+
+  DateTime? _productionUnlockedUntil;
+
+  /// Whether publishing to a production broker still needs a confirmation.
+  bool get needsConfirmation {
+    if (!_profile.production) return false;
+    final until = _productionUnlockedUntil;
+    return until == null || DateTime.now().isAfter(until);
+  }
+
+  /// Lets the user publish to a production broker without being asked again
+  /// for [d].
+  void unlockProduction(Duration d) {
+    _productionUnlockedUntil = DateTime.now().add(d);
+    notifyListeners();
+  }
+
+  void lockProduction() {
+    _productionUnlockedUntil = null;
+    notifyListeners();
+  }
+
+  /// Every way of publishing passes through here: read-only connections never
+  /// publish, production ones only after somebody [confirmed].
+  void _checkMayPublish(bool confirmed) {
+    if (_profile.readOnly) throw PublishBlocked.readOnly;
+    if (!confirmed && needsConfirmation) throw const PublishNeedsConfirmation();
+  }
+
+  /// Publishes a message and returns its record, whose [Delivery] is updated
+  /// as the broker answers.
+  ///
+  /// Throws a [PublishBlocked] when the connection doesn't allow it, an
+  /// [ArgumentError] for an invalid topic and a [StateError] when not
+  /// connected. In each case nothing was sent.
+  MqttMessageRecord publish(PublishRequest r, {bool confirmed = false}) =>
+      _publish(r, confirmed: confirmed);
+
+  MqttMessageRecord _publish(
+    PublishRequest r, {
+    required bool confirmed,
+    void Function(Delivery d)? onAnswer,
+  }) {
+    _checkMayPublish(confirmed);
     final t = _transport;
     if (t == null || !isConnected) throw StateError('Not connected');
     final err = TopicMatcher.validateTopic(r.topic);
     if (err != null) throw ArgumentError(err);
-    t.publish(r);
+    final packetId = t.publish(r);
     final now = DateTime.now();
     final rec = MqttMessageRecord(
       id: ++_seq,
@@ -909,6 +1059,18 @@ class BrokerSession extends ChangeNotifier {
       correlationData: r.correlationData,
       messageExpiryInterval: r.messageExpiryInterval,
     );
+    rec.delivery = Delivery(
+      packetId == null ? DeliveryState.sent : DeliveryState.waiting,
+    );
+    if (packetId != null) {
+      _waiting.remove(packetId); // reused id: the old one never got an answer
+      _waiting[packetId] = _Waiting(rec, onAnswer);
+      if (_waiting.length > _maxWaiting) _waiting.remove(_waiting.keys.first);
+      _ackTimer ??= Timer.periodic(
+        const Duration(seconds: 1),
+        (_) => _expireWaiting(),
+      );
+    }
     stats.recordOutgoing(rec.size, now);
     _record(rec);
     _stream.addLast(rec);
@@ -918,46 +1080,228 @@ class BrokerSession extends ChangeNotifier {
       _published.removeLast();
     }
     _markDirty();
+    return rec;
+  }
+
+  /// How long to wait before calling a missing acknowledgement a timeout.
+  static const ackTimeout = Duration(seconds: 15);
+  static const _maxWaiting = 5000;
+  final Map<int, _Waiting> _waiting = {};
+  Timer? _ackTimer;
+
+  /// Published messages the broker hasn't answered yet.
+  int get waitingForAck => _waiting.values
+      .where((w) => w.record.delivery!.state == DeliveryState.waiting)
+      .length;
+
+  void _onPublishResult(int packetId, PublishAck ack) {
+    final w = _waiting.remove(packetId);
+    if (w == null) return;
+    final d = w.record.delivery!
+      ..state = ack.accepted
+          ? DeliveryState.acknowledged
+          : DeliveryState.rejected
+      ..reason = ack.reason
+      ..noSubscribers = ack.noSubscribers
+      ..answeredAfter = w.watch.elapsed;
+    if (!ack.accepted) {
+      _log(
+        EventLevel.error,
+        'Broker refused the message to ${w.record.topic}: ${ack.reason}',
+      );
+      if (_repeat?.job.topic == w.record.topic) stopRepeat();
+    }
+    w.onAnswer?.call(d);
+    if (_waiting.isEmpty) _stopAckTimer();
+    _markDirty();
+  }
+
+  void _expireWaiting() {
+    var changed = false;
+    for (final w in _waiting.values) {
+      final d = w.record.delivery!;
+      if (d.state == DeliveryState.waiting && w.watch.elapsed >= ackTimeout) {
+        d.state = DeliveryState.timedOut;
+        changed = true;
+      }
+    }
+    if (changed) _markDirty();
+  }
+
+  /// The connection ended: whatever wasn't answered stays undecided.
+  void _loseWaiting() {
+    if (_waiting.isEmpty) return;
+    for (final w in _waiting.values) {
+      w.record.delivery!.state = DeliveryState.unknown;
+    }
+    _log(
+      EventLevel.warning,
+      '${_waiting.length} published message(s) had no answer from the broker '
+      'when the connection ended',
+    );
+    _waiting.clear();
+    _stopAckTimer();
+  }
+
+  void _stopAckTimer() {
+    _ackTimer?.cancel();
+    _ackTimer = null;
+  }
+
+  // Automation ----------------------------------------------------------------
+
+  ({RepeatJob job, Timer timer})? _repeat;
+
+  /// The message being repeated, if any.
+  RepeatJob? get repeating => _repeat?.job;
+
+  /// Publishes [build] every [every] until stopped or disconnected. [build]
+  /// gets the number of messages sent before and must not depend on anything
+  /// the user can still edit.
+  void startRepeat(
+    PublishRequest Function(int n) build,
+    Duration every, {
+    bool confirmed = false,
+  }) {
+    stopRepeat();
+    final first = build(0);
+    publish(first, confirmed: confirmed);
+    final job = RepeatJob._(first.topic, every)..sent = 1;
+    final timer = Timer.periodic(every, (_) {
+      try {
+        publish(build(job.sent), confirmed: true);
+        job.sent++;
+      } catch (e) {
+        _log(EventLevel.error, 'Repeating stopped: $e');
+        stopRepeat();
+      }
+    });
+    _repeat = (job: job, timer: timer);
+    _log(
+      EventLevel.info,
+      'Repeating ${job.topic} every ${every.inMilliseconds} ms',
+    );
+    notifyListeners();
+  }
+
+  void stopRepeat() {
+    final r = _repeat;
+    if (r == null) return;
+    r.timer.cancel();
+    _repeat = null;
+    _log(EventLevel.info, 'Repeating stopped after ${r.job.sent} messages');
+    if (!_disposed) notifyListeners();
+  }
+
+  final List<Automation> _replays = [];
+
+  /// Registers a running replay so it shows up with (and stops like) other
+  /// automated publishing.
+  void addReplay(Automation a) {
+    _replays.add(a);
+    notifyListeners();
+  }
+
+  void removeReplay(Automation a) {
+    if (_replays.remove(a) && !_disposed) notifyListeners();
+  }
+
+  /// Auto-responders send nothing while paused. On a production broker they
+  /// start out paused.
+  bool get respondersPaused => _respondersPaused;
+  late bool _respondersPaused = _profile.production;
+  set respondersPaused(bool v) {
+    _respondersPaused = v;
+    if (v) {
+      for (final t in _responderTimers) {
+        t.cancel();
+      }
+      _responderTimers.clear();
+    }
+    notifyListeners();
+  }
+
+  /// Everything currently publishing (or ready to) without further taps.
+  List<Automation> get automations => [
+    if (_repeat case final r?)
+      Automation(
+        kind: AutomationKind.repeat,
+        label: 'Repeating ${r.job.topic} · ${r.job.sent} sent',
+        stop: stopRepeat,
+      ),
+    if (_running case final r?)
+      Automation(
+        kind: AutomationKind.sequence,
+        label: 'Sequence "${r.name}"',
+        stop: stopSequence,
+      ),
+    ..._replays,
+    if (isConnected &&
+        !_respondersPaused &&
+        !_profile.readOnly &&
+        _profile.responders.any((r) => r.enabled))
+      Automation(
+        kind: AutomationKind.responders,
+        label:
+            'Auto-responders on · '
+            '${responderCounts.values.fold(0, (a, b) => a + b)} sent',
+        stop: () => respondersPaused = true,
+      ),
+  ];
+
+  /// Stops all automated publishing at once. Messages already handed to the
+  /// connection can't be called back.
+  void stopAutomation() {
+    for (final a in automations) {
+      a.stop();
+    }
   }
 
   /// Asks a Sparkplug B edge node to resend its NBIRTH/DBIRTH messages
   /// (NCMD with `Node Control/Rebirth = true`). Returns the command topic.
-  String requestSparkplugRebirth(String group, String edgeNode) {
+  String requestSparkplugRebirth(
+    String group,
+    String edgeNode, {
+    bool confirmed = false,
+  }) {
     final topic = SparkplugTopic.ncmdTopic(group, edgeNode);
     publish(
       PublishRequest(topic: topic, payload: SparkplugCodec.rebirthCommand()),
+      confirmed: confirmed,
     );
     return topic;
   }
 
+  /// Topics whose retained message we cleared, so the empty message the
+  /// broker sends back isn't shown as a new value.
+  final Map<String, DateTime> _cleared = {};
+
   /// Clears the retained message on [topic] by publishing an empty retained
-  /// message, then removes it from the local tree.
-  void deleteRetained(String topic) {
-    publish(PublishRequest(topic: topic, payload: Uint8List(0), retain: true));
-    tree.remove(topic);
-    _log(EventLevel.info, 'Cleared retained message on $topic');
-    _markDirty();
+  /// message. The topic leaves the tree once the broker acknowledged it.
+  MqttMessageRecord deleteRetained(String topic, {bool confirmed = false}) {
+    return _publish(
+      PublishRequest(topic: topic, payload: Uint8List(0), retain: true, qos: 1),
+      confirmed: confirmed,
+      onAnswer: (d) {
+        if (d.state != DeliveryState.acknowledged) return;
+        _cleared[topic] = DateTime.now();
+        tree.remove(topic);
+        _log(EventLevel.info, 'Cleared retained message on $topic');
+      },
+    );
   }
 
-  /// Clears every retained message below (and including) [node]. Returns
-  /// the number of topics cleared.
-  int deleteRetainedSubtree(TopicNode node) {
+  /// Clears every retained message below (and including) [node]. Returns the
+  /// number of requests sent.
+  int deleteRetainedSubtree(TopicNode node, {bool confirmed = false}) {
     final topics = node
         .descendants()
         .where((n) => n.last?.retain ?? false)
         .map((n) => n.path)
         .toList();
     for (final t in topics) {
-      publish(PublishRequest(topic: t, payload: Uint8List(0), retain: true));
-      tree.remove(t);
+      deleteRetained(t, confirmed: confirmed);
     }
-    if (topics.isNotEmpty) {
-      _log(
-        EventLevel.info,
-        'Cleared ${topics.length} retained message(s) under ${node.path}',
-      );
-    }
-    _markDirty();
     return topics.length;
   }
 
@@ -1010,12 +1354,14 @@ class BrokerSession extends ChangeNotifier {
     tree.clear();
     _sparkplugAliases.clear();
     _stream.clear();
+    _streamDropped = 0;
     stats.reset();
     notifyListeners();
   }
 
   void clearStream() {
     _stream.clear();
+    _streamDropped = 0;
     notifyListeners();
   }
 
@@ -1152,7 +1498,8 @@ class BrokerSession extends ChangeNotifier {
   }
 
   /// Plays [seq]: publishes each step, waits, and repeats as configured.
-  void runSequence(PublishSequence seq) {
+  void runSequence(PublishSequence seq, {bool confirmed = false}) {
+    _checkMayPublish(confirmed);
     stopSequence();
     if (seq.steps.isEmpty) return;
     _running = seq.copy();
@@ -1205,6 +1552,7 @@ class BrokerSession extends ChangeNotifier {
           qos: step.qos,
           retain: step.retain,
         ),
+        confirmed: true,
       );
     } catch (e) {
       sequenceError = e is StateError ? 'Not connected' : '$e';
@@ -1444,16 +1792,21 @@ class BrokerSession extends ChangeNotifier {
 
   /// Publishes a command from a control tile. [value] is the text to send
   /// (already rendered from the tile's template).
-  void publishFromTile(DashboardTile tile, String value) {
+  MqttMessageRecord publishFromTile(
+    DashboardTile tile,
+    String value, {
+    bool confirmed = false,
+  }) {
     final topic = tile.effectiveCommandTopic;
     if (topic.isEmpty) throw ArgumentError('This tile has no command topic');
-    publish(
+    return publish(
       PublishRequest(
         topic: topic,
         payload: Uint8List.fromList(utf8.encode(value)),
         qos: tile.qos,
         retain: tile.retain,
       ),
+      confirmed: confirmed,
     );
   }
 
@@ -1497,12 +1850,22 @@ class BrokerSession extends ChangeNotifier {
     }
     _runTimer?.cancel();
     _disposed = true;
+    for (final r in List.of(_replays)) {
+      r.stop();
+    }
     _recorder?.stop();
     _notifyTimer?.cancel();
     _cancelReconnect();
     _closeTransport();
     super.dispose();
   }
+}
+
+class _Waiting {
+  _Waiting(this.record, this.onAnswer);
+  final MqttMessageRecord record;
+  final void Function(Delivery d)? onAnswer;
+  final watch = Stopwatch()..start();
 }
 
 class _PendingRequest {

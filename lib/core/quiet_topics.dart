@@ -51,11 +51,17 @@ class QuietTopics {
   }
 
   /// Median gap between live messages on [n], or null with fewer than
-  /// three of them.
-  static Duration? usualInterval(TopicNode n) {
+  /// three of them. Retained deliveries don't count: they arrive when
+  /// subscribing, not when they were published.
+  ///
+  /// [recent] limits this to the newest messages.
+  static Duration? usualInterval(TopicNode n, {int? recent}) {
+    final skip = recent == null || n.history.length <= recent
+        ? 0
+        : n.history.length - recent;
     final times = [
-      for (final m in n.history)
-        if (!m.restored && !m.outgoing) m.timestamp,
+      for (final m in n.history.skip(skip))
+        if (!m.restored && !m.outgoing && !m.retain) m.timestamp,
     ];
     if (times.length < 3) return null;
     final gaps = [

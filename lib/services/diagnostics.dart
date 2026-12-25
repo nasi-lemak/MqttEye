@@ -100,7 +100,18 @@ class ConnectionDiagnostics extends ChangeNotifier {
       }
       final t = await _step(mqtt, _mqtt);
       if (t == null) return _skipRest(mqtt);
-      await _step(roundTrip, () => _roundTrip(t));
+      if (profile.readOnly || profile.production) {
+        // The test would publish a message; that is what these forbid.
+        roundTrip
+          ..status = StepStatus.skipped
+          ..details.add(
+            'Not run: the connection is marked '
+            '${profile.readOnly ? 'read-only' : 'production'}, and this step '
+            'publishes a test message',
+          );
+      } else {
+        await _step(roundTrip, () => _roundTrip(t));
+      }
       t.dispose();
     } finally {
       running = false;
@@ -283,13 +294,16 @@ class ConnectionDiagnostics extends ChangeNotifier {
 
   Future<MqttTransport?> _mqtt() async {
     final t = _transportFactory(profile);
-    final id = profile.effectiveClientId();
+    final id = _clientId = profile.effectiveClientId();
     await t.connect(id);
     mqtt.details
       ..add('CONNACK accepted (MQTT ${profile.version.label})')
       ..add('Client ID: $id');
     return t;
   }
+
+  /// Client ID used for the check.
+  String _clientId = '';
 
   Future<bool> _roundTrip(MqttTransport t) async {
     final topic = 'mqtteye/diagnostics/${Random().nextInt(1 << 30)}';
@@ -334,8 +348,37 @@ class ConnectionDiagnostics extends ChangeNotifier {
     }
   }
 
-  /// Plain text report for sharing.
-  String report() {
+  /// Plain text report for sharing. Host names, addresses, the user name and
+  /// the client ID are replaced unless [includeAddress] is set. Passwords and
+  /// keys never appear.
+  String report({bool includeAddress = false}) {
+    final text = _report();
+    if (includeAddress) return text;
+    var out = text;
+    for (final (secret, label) in [
+      (profile.host, '<host>'),
+      (_clientId, '<client id>'),
+      (profile.clientId, '<client id>'),
+      (profile.username, '<user>'),
+    ]) {
+      if (secret.length > 2) out = out.replaceAll(secret, label);
+    }
+    return out
+        .replaceAll(RegExp(r'\?\S+'), '?<hidden>')
+        .replaceAll(_ipv4, '<address>')
+        .replaceAll(_ipv6, '<address>')
+        .replaceAllMapped(
+          RegExp(r'^(\s*(?:Subject|Issuer): ).*$', multiLine: true),
+          (m) => '${m[1]}<hidden>',
+        );
+  }
+
+  static final _ipv4 = RegExp(r'\b\d{1,3}(?:\.\d{1,3}){3}\b');
+  static final _ipv6 = RegExp(
+    r'(?<![\w:])(?:[0-9a-fA-F]{1,4}:){2,7}(?::?[0-9a-fA-F]{1,4})+|(?<![\w:])::[0-9a-fA-F:]+',
+  );
+
+  String _report() {
     final sb = StringBuffer()
       ..writeln('MqttEye connection check · ${Fmt.dateTime(DateTime.now())}')
       ..writeln('${profile.uri} · MQTT ${profile.version.label}')

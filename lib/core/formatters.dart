@@ -24,6 +24,16 @@ class Fmt {
     return '${d.inDays}d ago';
   }
 
+  /// Time between messages, precise when short: `80 ms`, `1.5 s`, `42 s`,
+  /// then like [shortDuration].
+  static String interval(Duration d) {
+    final ms = d.inMilliseconds;
+    if (ms < 1000) return '$ms ms';
+    if (ms < 9950) return '${(ms / 1000).toStringAsFixed(1)} s';
+    if (ms < 60000) return '${(ms / 1000).round()} s';
+    return shortDuration(d);
+  }
+
   /// `45s`, `12m`, `3h 05m`, `2d 4h`
   static String shortDuration(Duration d) {
     if (d.inSeconds < 60) return '${d.inSeconds < 0 ? 0 : d.inSeconds}s';

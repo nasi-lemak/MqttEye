@@ -14,7 +14,9 @@ import '../../models/mqtt_message.dart';
 import '../../services/broker_session.dart';
 import '../../services/mqtt_transport.dart';
 import '../theme.dart';
+import '../../services/session_view.dart';
 import '../widgets/common.dart';
+import '../widgets/publish_safety.dart';
 import 'message_sheet.dart';
 import 'sequences_screen.dart';
 
@@ -43,7 +45,6 @@ Future<void> showPublishSheet(
           initialMessage: fromMessage,
           replyTo: replyTo,
           compact: true,
-          onPublished: () => Navigator.pop(ctx),
         ),
       ),
     ),
@@ -58,63 +59,148 @@ class PublishTab extends StatefulWidget {
   State<PublishTab> createState() => _PublishTabState();
 }
 
-class _PublishTabState extends State<PublishTab>
-    with AutomaticKeepAliveClientMixin {
+class _PublishTabState extends State<PublishTab> {
   final _form = GlobalKey<PublishFormState>();
+  final _formScroll = ScrollController();
+
+  BrokerSession get session => widget.session;
 
   @override
-  bool get wantKeepAlive => true;
+  void dispose() {
+    _formScroll.dispose();
+    super.dispose();
+  }
+
+  void _loaded() {
+    if (_formScroll.hasClients) _formScroll.jumpTo(0);
+  }
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
-    return CenteredList(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-      children: [
-        PublishForm(key: _form, session: widget.session),
-        const SizedBox(height: 12),
-        ListenableBuilder(
-          listenable: widget.session,
-          builder: (context, _) {
-            final running = widget.session.runningSequence;
-            final count = widget.session.sequences.length;
-            return Card(
-              margin: EdgeInsets.zero,
-              child: ListTile(
-                leading: Icon(
-                  running == null ? Icons.playlist_play : Icons.play_circle,
-                ),
-                title: const Text('Sequences'),
-                subtitle: Text(
-                  running != null
-                      ? 'Playing "${running.name}"'
-                      : count == 0
-                      ? 'Publish several messages with pauses in between'
-                      : '$count saved',
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => SequencesScreen(session: widget.session),
-                  ),
+    if (session.isReplay) {
+      return const EmptyState(
+        icon: Icons.history,
+        title: 'This is a recording',
+        message:
+            'To publish its messages, open Recordings from the list of '
+            'connections and choose "Replay to a broker".',
+      );
+    }
+    if (session.profile.readOnly) {
+      return const EmptyState(
+        icon: Icons.lock_outline,
+        title: 'Read-only connection',
+        message:
+            'MqttEye publishes nothing here, from any screen. You can change '
+            'this under Edit connection.',
+      );
+    }
+    final form = PublishForm(key: _form, session: session);
+    final library = LiveBuilder(
+      listenable: session,
+      builder: (context) => _Library(
+        session: session,
+        onTemplate: (t) {
+          _form.currentState?.loadTemplate(t);
+          _loaded();
+        },
+        onMessage: (m) {
+          _form.currentState?.loadMessage(m);
+          _loaded();
+        },
+      ),
+    );
+    return LayoutBuilder(
+      builder: (context, box) {
+        if (box.maxWidth >= 900) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                flex: 3,
+                child: SingleChildScrollView(
+                  controller: _formScroll,
+                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+                  child: form,
                 ),
               ),
-            );
-          },
-        ),
-        ListenableBuilder(
-          listenable: widget.session,
-          builder: (context, _) => _Library(
-            session: widget.session,
-            onTemplate: (t) => _form.currentState?.loadTemplate(t),
-            onMessage: (m) => _form.currentState?.loadMessage(m),
+              const VerticalDivider(width: 1),
+              Expanded(
+                flex: 2,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+                  child: library,
+                ),
+              ),
+            ],
+          );
+        }
+        return SingleChildScrollView(
+          controller: _formScroll,
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [form, library],
+                ),
+              ),
+            ),
           ),
-        ),
-      ],
+        );
+      },
     );
   }
 }
+
+/// The request a saved message stands for, with placeholders filled in.
+PublishRequest buildPublish(
+  PublishTemplate t, {
+  int counter = 0,
+  PlaceholderState? state,
+  Uint8List? correlationData,
+  int? expiry,
+}) => PublishRequest(
+  topic: t.topic,
+  payload: PayloadCodec.encode(
+    Placeholders.expand(t.payload, counter: counter, state: state),
+    PayloadEncoding.values[t.encoding.clamp(
+      0,
+      PayloadEncoding.values.length - 1,
+    )],
+  ),
+  qos: t.qos,
+  retain: t.retain,
+  userProperties: t.userProperties,
+  contentType: t.contentType,
+  responseTopic: t.responseTopic,
+  correlationData: correlationData,
+  messageExpiryInterval: expiry,
+);
+
+/// Asks what has to be asked before sending [r] (see [mayPublish]); an empty
+/// retained message always counts as a delete.
+Future<bool> _mayPublishRequest(
+  BuildContext context,
+  BrokerSession session,
+  PublishRequest r, {
+  bool automated = false,
+}) => mayPublish(
+  context,
+  session,
+  action: r.retain && r.payload.isEmpty
+      ? 'Delete the retained message?'
+      : 'Publish to a production broker?',
+  topic: r.topic,
+  automated: automated,
+  danger: r.retain && r.payload.isEmpty
+      ? 'An empty retained message removes the value the broker has stored '
+            'for this topic, for everyone.'
+      : null,
+);
 
 /// Composer for a single MQTT message.
 class PublishForm extends StatefulWidget {
@@ -126,7 +212,6 @@ class PublishForm extends StatefulWidget {
     this.initialMessage,
     this.replyTo,
     this.compact = false,
-    this.onPublished,
   });
 
   final BrokerSession session;
@@ -137,8 +222,9 @@ class PublishForm extends StatefulWidget {
   /// An MQTT 5 request to answer: pre-fills its response topic and
   /// correlation data.
   final MqttMessageRecord? replyTo;
+
+  /// Shown in a sheet: no repeating, and nothing is kept as a draft.
   final bool compact;
-  final VoidCallback? onPublished;
 
   @override
   State<PublishForm> createState() => PublishFormState();
@@ -164,8 +250,12 @@ class PublishFormState extends State<PublishForm> {
   String? _topicError;
   String? _payloadError;
 
-  Timer? _repeat;
+  /// The last message sent from this form, to show what became of it.
+  MqttMessageRecord? _sent;
   int _counter = 0;
+
+  /// Ignores a second tap on Publish right after the first.
+  Timer? _cooldown;
 
   // Request / response state.
   bool _awaitingReply = false;
@@ -181,9 +271,53 @@ class PublishFormState extends State<PublishForm> {
   BrokerSession get session => widget.session;
   bool get _isV5 => session.profile.version == MqttVersion.v5;
 
+  /// What is typed, kept with the session (not for sheets).
+  PublishDraft? get _draft => widget.compact ? null : session.view.draft;
+
+  void _restoreDraft() {
+    final d = _draft;
+    if (d == null) return;
+    _topic.text = d.topic;
+    _payload.text = d.payload;
+    _encoding = PayloadEncoding.values[d.encoding];
+    _qos = d.qos;
+    _retain = d.retain;
+    _contentType.text = d.contentType;
+    _responseTopic.text = d.responseTopic;
+    _correlation.text = d.correlation;
+    _expiry.text = d.expiry;
+    for (final (k, v) in d.properties) {
+      _props.add((
+        TextEditingController(text: k),
+        TextEditingController(text: v),
+      ));
+    }
+    _showV5 =
+        d.contentType.isNotEmpty ||
+        d.responseTopic.isNotEmpty ||
+        d.properties.isNotEmpty;
+  }
+
+  void _saveDraft() {
+    final d = _draft;
+    if (d == null) return;
+    d
+      ..topic = _topic.text
+      ..payload = _payload.text
+      ..encoding = _encoding.index
+      ..qos = _qos
+      ..retain = _retain
+      ..contentType = _contentType.text
+      ..responseTopic = _responseTopic.text
+      ..correlation = _correlation.text
+      ..expiry = _expiry.text
+      ..properties = [for (final p in _props) (p.$1.text, p.$2.text)];
+  }
+
   @override
   void initState() {
     super.initState();
+    _restoreDraft();
     final reply = widget.replyTo;
     if (reply != null) {
       _topic.text = reply.responseTopic ?? '';
@@ -221,7 +355,8 @@ class PublishFormState extends State<PublishForm> {
 
   @override
   void dispose() {
-    _repeat?.cancel();
+    _saveDraft();
+    _cooldown?.cancel();
     _topicFocus.dispose();
     for (final c in [
       _topic,
@@ -272,7 +407,9 @@ class PublishFormState extends State<PublishForm> {
               t.userProperties.isNotEmpty);
       _topicError = null;
       _payloadError = null;
+      _sent = null;
     });
+    _saveDraft();
   }
 
   void loadMessage(MqttMessageRecord m) {
@@ -281,7 +418,9 @@ class PublishFormState extends State<PublishForm> {
       _qos = m.qos;
       _retain = m.retain;
       _applyPayload(m);
+      _sent = null;
     });
+    _saveDraft();
   }
 
   /// Fills the payload editor from a received message in the best encoding.
@@ -305,75 +444,76 @@ class PublishFormState extends State<PublishForm> {
     }
   }
 
-  /// Replaces `{{...}}` placeholders so repeated sends can vary.
   final _placeholderState = PlaceholderState();
 
-  String _expand(String input) =>
-      Placeholders.expand(input, counter: _counter, state: _placeholderState);
+  /// The form as it is now, before placeholders are filled in.
+  PublishTemplate _snapshot([String name = '']) => PublishTemplate(
+    name: name,
+    topic: _topic.text.trim(),
+    payload: _payload.text,
+    encoding: _encoding.index,
+    qos: _qos,
+    retain: _retain,
+    contentType: _isV5 && _contentType.text.trim().isNotEmpty
+        ? _contentType.text.trim()
+        : null,
+    responseTopic: _isV5 && _responseTopic.text.trim().isNotEmpty
+        ? _responseTopic.text.trim()
+        : null,
+    userProperties: {
+      if (_isV5)
+        for (final p in _props)
+          if (p.$1.text.trim().isNotEmpty) p.$1.text.trim(): p.$2.text,
+    },
+  );
 
+  Uint8List? get _correlationBytes => !_isV5 || _correlation.text.isEmpty
+      ? null
+      : _replyCorrelation != null && _correlation.text == _replyCorrelationText
+      ? _replyCorrelation
+      : Uint8List.fromList(utf8.encode(_correlation.text));
+
+  int? get _expirySeconds => _isV5 ? int.tryParse(_expiry.text.trim()) : null;
+
+  /// The request to send now, or null after marking what is wrong.
   PublishRequest? _buildRequest() {
-    final topic = _topic.text.trim();
-    final topicErr = TopicMatcher.validateTopic(topic);
-    Uint8List payload;
+    final topicErr = TopicMatcher.validateTopic(_topic.text.trim());
+    PublishRequest? r;
     String? payloadErr;
     try {
-      payload = PayloadCodec.encode(_expand(_payload.text), _encoding);
+      r = buildPublish(
+        _snapshot(),
+        counter: _counter,
+        state: _placeholderState,
+        correlationData: _correlationBytes,
+        expiry: _expirySeconds,
+      );
     } on FormatException catch (e) {
       payloadErr = e.message;
-      payload = Uint8List(0);
     }
     setState(() {
       _topicError = topicErr;
       _payloadError = payloadErr;
     });
-    if (topicErr != null || payloadErr != null) return null;
-
-    final props = <String, String>{
-      for (final p in _props)
-        if (p.$1.text.trim().isNotEmpty) p.$1.text.trim(): p.$2.text,
-    };
-    return PublishRequest(
-      topic: topic,
-      payload: payload,
-      qos: _qos,
-      retain: _retain,
-      userProperties: _isV5 ? props : const {},
-      contentType: _isV5 && _contentType.text.trim().isNotEmpty
-          ? _contentType.text.trim()
-          : null,
-      responseTopic: _isV5 && _responseTopic.text.trim().isNotEmpty
-          ? _responseTopic.text.trim()
-          : null,
-      correlationData: !_isV5 || _correlation.text.isEmpty
-          ? null
-          : _replyCorrelation != null &&
-                _correlation.text == _replyCorrelationText
-          ? _replyCorrelation
-          : Uint8List.fromList(utf8.encode(_correlation.text)),
-      messageExpiryInterval: _isV5 ? int.tryParse(_expiry.text.trim()) : null,
-    );
+    return topicErr != null || payloadErr != null ? null : r;
   }
 
-  bool _send({bool quiet = false}) {
-    if (!session.isConnected) {
-      if (!quiet) showSnack(context, 'Not connected', error: true);
-      return false;
-    }
+  Future<void> _send() async {
+    if (_cooldown?.isActive ?? false) return;
     final r = _buildRequest();
-    if (r == null) return false;
+    if (r == null) return;
+    if (!await _mayPublishRequest(context, session, r) || !mounted) return;
     try {
-      session.publish(r);
+      final rec = session.publish(r, confirmed: true);
       _counter++;
-      if (!quiet) {
-        showSnack(
-          context,
-          'Published ${PayloadCodec.formatBytes(r.payload.length)} to ${r.topic}',
-        );
-      }
-      return true;
+      setState(() {
+        _sent = rec;
+        _cooldown = Timer(const Duration(milliseconds: 600), () {
+          if (mounted) setState(() {});
+        });
+      });
     } catch (e) {
-      showSnack(context, 'Publish failed: $e', error: true);
-      return false;
+      showSnack(context, 'Nothing was sent: $e', error: true);
     }
   }
 
@@ -381,10 +521,6 @@ class PublishFormState extends State<PublishForm> {
   ///
   /// Fills in a unique response topic and correlation data when empty.
   Future<void> _sendRequest() async {
-    if (!session.isConnected) {
-      showSnack(context, 'Not connected', error: true);
-      return;
-    }
     final rand = Random();
     String hex(int n) =>
         List.generate(n, (_) => rand.nextInt(16).toRadixString(16)).join();
@@ -394,6 +530,7 @@ class PublishFormState extends State<PublishForm> {
     if (_correlation.text.isEmpty) _correlation.text = hex(12);
     final r = _buildRequest();
     if (r == null) return;
+    if (!await _mayPublishRequest(context, session, r) || !mounted) return;
     setState(() {
       _awaitingReply = true;
       _reply = null;
@@ -402,7 +539,7 @@ class PublishFormState extends State<PublishForm> {
     });
     final sw = Stopwatch()..start();
     try {
-      final reply = await session.request(r);
+      final reply = await session.request(r, confirmed: true);
       if (!mounted) return;
       setState(() {
         _reply = reply;
@@ -446,7 +583,9 @@ class PublishFormState extends State<PublishForm> {
         padding: const EdgeInsets.only(top: 8),
         child: Text(
           _requestError!,
-          style: theme.textTheme.bodySmall?.copyWith(color: AppTheme.danger),
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: context.colors.danger,
+          ),
         ),
       );
     }
@@ -454,9 +593,9 @@ class PublishFormState extends State<PublishForm> {
     if (reply == null) return const SizedBox.shrink();
     return Card(
       margin: const EdgeInsets.only(top: 8),
-      color: AppTheme.success.withValues(alpha: 0.12),
+      color: context.colors.success.withValues(alpha: 0.12),
       child: ListTile(
-        leading: const Icon(Icons.reply, color: AppTheme.success),
+        leading: Icon(Icons.reply, color: context.colors.success),
         title: Text(
           'Reply in ${_replyAfter!.inMilliseconds} ms · '
           '${PayloadCodec.formatBytes(reply.size)}',
@@ -475,33 +614,40 @@ class PublishFormState extends State<PublishForm> {
     );
   }
 
-  void _toggleRepeat() {
-    if (_repeat != null) {
-      setState(() {
-        _repeat!.cancel();
-        _repeat = null;
-      });
-      return;
-    }
-    final secs = double.tryParse(_repeatEvery.text.trim());
+  Future<void> _startRepeat() async {
+    final secs = double.tryParse(_repeatEvery.text.trim().replaceAll(',', '.'));
     if (secs == null || secs < 0.05) {
-      showSnack(context, 'Interval must be at least 0.05 s', error: true);
+      showSnack(context, 'The interval must be at least 0.05 s', error: true);
       return;
     }
-    _counter = 0;
-    if (!_send(quiet: true)) return;
-    setState(() {
-      _repeat = Timer.periodic(Duration(milliseconds: (secs * 1000).round()), (
-        _,
-      ) {
-        if (!mounted || !_send(quiet: true)) {
-          _repeat?.cancel();
-          if (mounted) setState(() => _repeat = null);
-        } else {
-          setState(() {});
-        }
-      });
-    });
+    final first = _buildRequest();
+    if (first == null) return;
+    if (!await _mayPublishRequest(context, session, first, automated: true) ||
+        !mounted) {
+      return;
+    }
+    // Everything is taken from the form now: later edits must not leak into
+    // messages that are already going out.
+    final t = _snapshot();
+    final correlation = _correlationBytes;
+    final expiry = _expirySeconds;
+    final state = PlaceholderState();
+    try {
+      session.startRepeat(
+        (n) => buildPublish(
+          t,
+          counter: n,
+          state: state,
+          correlationData: correlation,
+          expiry: expiry,
+        ),
+        Duration(milliseconds: (secs * 1000).round()),
+        confirmed: true,
+      );
+      setState(() => _sent = null);
+    } catch (e) {
+      showSnack(context, 'Nothing was sent: $e', error: true);
+    }
   }
 
   Future<void> _saveTemplate() async {
@@ -532,26 +678,7 @@ class PublishFormState extends State<PublishForm> {
       ),
     );
     if (ok != true || name.text.trim().isEmpty) return;
-    session.saveTemplate(
-      PublishTemplate(
-        name: name.text.trim(),
-        topic: _topic.text.trim(),
-        payload: _payload.text,
-        encoding: _encoding.index,
-        qos: _qos,
-        retain: _retain,
-        contentType: _contentType.text.trim().isEmpty
-            ? null
-            : _contentType.text.trim(),
-        responseTopic: _responseTopic.text.trim().isEmpty
-            ? null
-            : _responseTopic.text.trim(),
-        userProperties: {
-          for (final p in _props)
-            if (p.$1.text.trim().isNotEmpty) p.$1.text.trim(): p.$2.text,
-        },
-      ),
-    );
+    session.saveTemplate(_snapshot(name.text.trim()));
     if (mounted) showSnack(context, 'Saved "${name.text.trim()}"');
   }
 
@@ -569,37 +696,138 @@ class PublishFormState extends State<PublishForm> {
     }
   }
 
+  static const _placeholders = [
+    ('{{timestamp}}', 'Milliseconds since 1970'),
+    ('{{unix}}', 'Seconds since 1970'),
+    ('{{iso}}', 'Date and time'),
+    ('{{counter}}', 'Counts up with every message'),
+    ('{{uuid}}', 'Random ID'),
+    ('{{random:0:10}}', 'Random number between 0 and 10'),
+    ('{{randomInt:1:6}}', 'Random whole number'),
+    ('{{choice:on|off}}', 'One of these words'),
+    ('{{bool}}', 'true or false'),
+    ('{{sine:60:18:25}}', 'Wave between 18 and 25 every 60 s'),
+    ('{{ramp:30:0:100}}', 'Climbs from 0 to 100 every 30 s'),
+    ('{{walk:50:1:0:100}}', 'Wanders from 50 in steps up to 1'),
+  ];
+
+  Future<void> _insertPlaceholder() async {
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (ctx) => ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(ctx).height * 0.7,
+        ),
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(
+                'Filled in anew for every message sent, handy with Repeat.',
+              ),
+            ),
+            for (final (code, what) in _placeholders)
+              ListTile(
+                title: Text(code, style: AppTheme.mono(ctx, size: 14)),
+                subtitle: Text(what),
+                onTap: () => Navigator.pop(ctx, code),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked == null) return;
+    final sel = _payload.selection;
+    final text = _payload.text;
+    final at = sel.isValid ? sel : TextSelection.collapsed(offset: text.length);
+    _payload.value = TextEditingValue(
+      text: text.replaceRange(at.start, at.end, picked),
+      selection: TextSelection.collapsed(offset: at.start + picked.length),
+    );
+    _saveDraft();
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final cooling = _cooldown?.isActive ?? false;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (widget.compact) ...[
-          Text('Publish', style: theme.textTheme.titleLarge),
-          const SizedBox(height: 12),
-        ],
+        ListenableBuilder(
+          listenable: session,
+          builder: (context, _) => Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    StatusDot(state: session.state, size: 8),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        session.isConnected
+                            ? 'Publish to ${session.profile.name}'
+                            : '${session.profile.name} is not connected',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall,
+                      ),
+                    ),
+                  ],
+                ),
+                ConnectionFlags(session: session),
+              ],
+            ),
+          ),
+        ),
         _topicField(context),
         const SizedBox(height: 12),
+        TextField(
+          controller: _payload,
+          minLines: widget.compact ? 3 : 5,
+          maxLines: 14,
+          autocorrect: false,
+          enableSuggestions: false,
+          style: AppTheme.mono(context, size: 13.5),
+          decoration: InputDecoration(
+            labelText: 'Payload',
+            alignLabelWithHint: true,
+            errorText: _payloadError,
+          ),
+          onChanged: (_) {
+            _saveDraft();
+            if (_payloadError != null) setState(() => _payloadError = null);
+          },
+        ),
+        const SizedBox(height: 4),
         Row(
           children: [
             Expanded(
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: SegmentedButton<PayloadEncoding>(
-                  segments: [
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: DropdownButton<PayloadEncoding>(
+                  value: _encoding,
+                  isExpanded: false,
+                  underline: const SizedBox.shrink(),
+                  style: theme.textTheme.bodyMedium,
+                  items: [
                     for (final e in PayloadEncoding.values)
-                      ButtonSegment(value: e, label: Text(e.label)),
+                      DropdownMenuItem(
+                        value: e,
+                        child: Text('Write as ${e.label}'),
+                      ),
                   ],
-                  selected: {_encoding},
-                  showSelectedIcon: false,
-                  style: const ButtonStyle(
-                    visualDensity: VisualDensity.compact,
-                  ),
-                  onSelectionChanged: (s) => setState(() {
-                    _encoding = s.first;
+                  onChanged: (e) => setState(() {
+                    _encoding = e!;
                     _payloadError = null;
+                    _saveDraft();
                   }),
                 ),
               ),
@@ -608,72 +836,79 @@ class PublishFormState extends State<PublishForm> {
                 _encoding == PayloadEncoding.sparkplug)
               PopupMenuButton<bool>(
                 tooltip: 'Format JSON',
-                icon: const Icon(Icons.auto_fix_high_outlined),
+                icon: const Icon(Icons.format_align_left),
                 onSelected: (pretty) => _formatJson(pretty: pretty),
                 itemBuilder: (_) => const [
                   PopupMenuItem(value: true, child: Text('Pretty print')),
                   PopupMenuItem(value: false, child: Text('Minify')),
                 ],
               ),
+            IconButton(
+              tooltip: 'Insert placeholder',
+              icon: const Icon(Icons.data_object),
+              onPressed: _insertPlaceholder,
+            ),
           ],
         ),
-        const SizedBox(height: 8),
-        TextField(
-          controller: _payload,
-          minLines: widget.compact ? 3 : 5,
-          maxLines: 14,
-          autocorrect: false,
-          enableSuggestions: false,
-          style: AppTheme.mono(context, size: 13),
-          decoration: InputDecoration(
-            labelText: 'Payload',
-            alignLabelWithHint: true,
-            errorText: _payloadError,
-            helperText: Placeholders.help,
-            helperMaxLines: 3,
-          ),
-          onChanged: (_) {
-            if (_payloadError != null) setState(() => _payloadError = null);
-          },
-        ),
-        const SizedBox(height: 12),
-        Row(
+        const SizedBox(height: 4),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 16,
+          runSpacing: 4,
           children: [
-            const Text('QoS'),
-            const SizedBox(width: 10),
-            SegmentedButton<int>(
-              segments: const [
-                ButtonSegment(value: 0, label: Text('0')),
-                ButtonSegment(value: 1, label: Text('1')),
-                ButtonSegment(value: 2, label: Text('2')),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text('QoS'),
+                const SizedBox(width: 10),
+                SegmentedButton<int>(
+                  segments: const [
+                    ButtonSegment(value: 0, label: Text('0')),
+                    ButtonSegment(value: 1, label: Text('1')),
+                    ButtonSegment(value: 2, label: Text('2')),
+                  ],
+                  selected: {_qos},
+                  showSelectedIcon: false,
+                  onSelectionChanged: (s) => setState(() {
+                    _qos = s.first;
+                    _saveDraft();
+                  }),
+                ),
               ],
-              selected: {_qos},
-              showSelectedIcon: false,
-              style: const ButtonStyle(visualDensity: VisualDensity.compact),
-              onSelectionChanged: (s) => setState(() => _qos = s.first),
             ),
-            const Spacer(),
-            const Text('Retain'),
-            Switch(
-              value: _retain,
-              onChanged: (v) => setState(() => _retain = v),
+            MergeSemantics(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('Retain'),
+                  Switch(
+                    value: _retain,
+                    onChanged: (v) => setState(() {
+                      _retain = v;
+                      _saveDraft();
+                    }),
+                  ),
+                ],
+              ),
             ),
           ],
+        ),
+        Text(
+          '${const ['QoS 0: sent once, never confirmed.', 'QoS 1: the broker confirms; may arrive twice.', 'QoS 2: the broker confirms; arrives once.'][_qos]}'
+          '${_retain ? ' Retain: the broker keeps it for new subscribers.' : ''}',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
         ),
         if (_isV5) _v5Section(context),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         Row(
           children: [
             Expanded(
               child: FilledButton.icon(
-                onPressed: _repeat != null
-                    ? null
-                    : () {
-                        if (_send() && widget.onPublished != null) {
-                          widget.onPublished!();
-                        }
-                      },
-                icon: const Icon(Icons.send),
+                onPressed: cooling ? null : _send,
+                icon: const Icon(Icons.send, size: 18),
                 label: const Text('Publish'),
                 style: FilledButton.styleFrom(
                   minimumSize: const Size.fromHeight(48),
@@ -682,46 +917,100 @@ class PublishFormState extends State<PublishForm> {
             ),
             const SizedBox(width: 8),
             IconButton.outlined(
-              tooltip: 'Save to library',
+              tooltip: 'Save this message',
               onPressed: _saveTemplate,
               icon: const Icon(Icons.bookmark_add_outlined),
             ),
           ],
         ),
-        if (!widget.compact) ...[
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              const Icon(Icons.repeat, size: 18),
-              const SizedBox(width: 8),
-              const Text('Repeat every'),
-              const SizedBox(width: 8),
-              SizedBox(
-                width: 64,
-                child: TextField(
-                  controller: _repeatEvery,
-                  enabled: _repeat == null,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
+        if (_sent case final sent?)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: ListenableBuilder(
+              listenable: session,
+              builder: (context, _) => Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  DeliveryStatus(message: sent, detailed: true),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 24, top: 2),
+                    child: Text(
+                      '${Fmt.time(sent.timestamp)} · ${sent.topic} · '
+                      '${PayloadCodec.formatBytes(sent.size)}',
+                      style: AppTheme.mono(
+                        context,
+                        size: 12,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
                   ),
-                  textAlign: TextAlign.center,
-                  decoration: const InputDecoration(suffixText: 's'),
-                ),
+                ],
               ),
-              const Spacer(),
-              TextButton.icon(
-                onPressed: _toggleRepeat,
-                icon: Icon(_repeat == null ? Icons.play_arrow : Icons.stop),
-                label: Text(
-                  _repeat == null ? 'Start' : 'Stop ($_counter sent)',
-                ),
-                style: _repeat == null
-                    ? null
-                    : TextButton.styleFrom(foregroundColor: AppTheme.danger),
-              ),
-            ],
+            ),
+          ),
+        if (!widget.compact) ...[
+          const SizedBox(height: 16),
+          ListenableBuilder(
+            listenable: session,
+            builder: (context, _) => _repeatRow(context),
           ),
         ],
+      ],
+    );
+  }
+
+  Widget _repeatRow(BuildContext context) {
+    final theme = Theme.of(context);
+    final job = session.repeating;
+    if (job != null) {
+      return Row(
+        children: [
+          Icon(Icons.repeat, size: 18, color: context.colors.outgoing),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Repeating every ${Fmt.interval(job.every)}, '
+                  '${job.sent} sent',
+                  style: theme.textTheme.bodyMedium,
+                ),
+                Text(
+                  '${job.topic}. Edits above are not picked up.',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          OutlinedButton.icon(
+            onPressed: session.stopRepeat,
+            icon: const Icon(Icons.stop, size: 18),
+            label: const Text('Stop'),
+          ),
+        ],
+      );
+    }
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 8,
+      runSpacing: 4,
+      children: [
+        const Text('Repeat every'),
+        ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: MediaQuery.textScalerOf(context).scale(76),
+          ),
+          child: TextField(
+            controller: _repeatEvery,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            textAlign: TextAlign.center,
+            decoration: const InputDecoration(suffixText: 's'),
+          ),
+        ),
+        TextButton(onPressed: _startRepeat, child: const Text('Start')),
       ],
     );
   }
@@ -748,6 +1037,7 @@ class PublishFormState extends State<PublishForm> {
           errorText: _topicError,
         ),
         onChanged: (_) {
+          _saveDraft();
           if (_topicError != null) setState(() => _topicError = null);
         },
       ),
@@ -755,7 +1045,7 @@ class PublishFormState extends State<PublishForm> {
         alignment: Alignment.topLeft,
         child: Material(
           elevation: 4,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(Corner.control),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: 260, maxWidth: 480),
             child: ListView(
@@ -786,27 +1076,21 @@ class PublishFormState extends State<PublishForm> {
         title: const Text('MQTT 5 properties'),
         childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: TextField(
-                  controller: _contentType,
-                  decoration: const InputDecoration(
-                    labelText: 'Content type',
-                    hintText: 'application/json',
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              SizedBox(
-                width: 110,
-                child: TextField(
-                  controller: _expiry,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(labelText: 'Expiry (s)'),
-                ),
-              ),
-            ],
+          TextField(
+            controller: _contentType,
+            decoration: const InputDecoration(
+              labelText: 'Content type',
+              hintText: 'application/json',
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _expiry,
+            keyboardType: TextInputType.number,
+            decoration: const InputDecoration(
+              labelText: 'Expiry in seconds',
+              hintText: 'Never',
+            ),
           ),
           const SizedBox(height: 8),
           TextField(
@@ -823,7 +1107,7 @@ class PublishFormState extends State<PublishForm> {
             child: TextButton.icon(
               onPressed: _awaitingReply ? null : _sendRequest,
               icon: const Icon(Icons.swap_horiz),
-              label: const Text('Send request & wait for reply'),
+              label: const Text('Send and wait for reply'),
             ),
           ),
           _requestResult(context),
@@ -847,6 +1131,7 @@ class PublishFormState extends State<PublishForm> {
                     ),
                   ),
                   IconButton(
+                    tooltip: 'Remove property',
                     icon: const Icon(Icons.close),
                     onPressed: () {
                       setState(() => _props.remove(p));
@@ -901,93 +1186,126 @@ class _Library extends StatelessWidget {
       children: [
         const SectionHeader(
           'Saved messages',
-          padding: EdgeInsets.fromLTRB(0, 28, 0, 8),
+          padding: EdgeInsets.fromLTRB(0, 24, 0, 4),
         ),
         if (templates.isEmpty)
           Text(
-            'Tap the bookmark button to save a message for quick reuse.',
+            'Save a message with the bookmark button to send it again later.',
             style: theme.textTheme.bodySmall,
           ),
         for (final t in templates)
-          Card(
-            margin: const EdgeInsets.only(bottom: 8),
-            child: ListTile(
-              title: Text(t.name),
-              subtitle: Text(
-                t.topic,
-                style: AppTheme.mono(context, size: 12),
-                overflow: TextOverflow.ellipsis,
-              ),
-              onTap: () => onTemplate(t),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    tooltip: 'Send now',
-                    icon: const Icon(Icons.send),
-                    onPressed: () => _sendTemplate(context, t),
-                  ),
-                  IconButton(
-                    tooltip: 'Delete',
-                    icon: const Icon(Icons.delete_outline),
-                    onPressed: () => session.deleteTemplate(t),
-                  ),
-                ],
-              ),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(t.name),
+            subtitle: Text(
+              '${t.topic}${t.retain ? ' · retained' : ''}',
+              style: AppTheme.mono(context, size: 12),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            onTap: () => onTemplate(t),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  tooltip: 'Send now',
+                  icon: const Icon(Icons.send_outlined),
+                  onPressed: () => _sendTemplate(context, t),
+                ),
+                PopupMenuButton<String>(
+                  onSelected: (v) =>
+                      v == 'load' ? onTemplate(t) : _delete(context, t),
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(
+                      value: 'load',
+                      child: Text('Open in the form'),
+                    ),
+                    PopupMenuItem(value: 'delete', child: Text('Delete')),
+                  ],
+                ),
+              ],
             ),
           ),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Sequences'),
+          subtitle: Text(
+            session.runningSequence != null
+                ? 'Playing "${session.runningSequence!.name}"'
+                : session.sequences.isEmpty
+                ? 'Publish several messages with pauses in between'
+                : '${session.sequences.length} saved',
+          ),
+          trailing: const Icon(Icons.chevron_right, size: 20),
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => SequencesScreen(session: session),
+            ),
+          ),
+        ),
         if (recent.isNotEmpty) ...[
           const SectionHeader(
-            'Recently published',
-            padding: EdgeInsets.fromLTRB(0, 20, 0, 8),
+            'Published this session',
+            padding: EdgeInsets.fromLTRB(0, 16, 0, 4),
           ),
-          for (final m in recent)
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-              leading: const Icon(
-                Icons.north_east,
-                size: 18,
-                color: AppTheme.outgoing,
-              ),
-              title: Text(
-                m.topic,
-                style: AppTheme.mono(context, size: 12.5),
-                overflow: TextOverflow.ellipsis,
-              ),
-              subtitle: Text(
-                '${Fmt.time(m.timestamp)} · ${PayloadCodec.preview(m.decoded, m.payload, maxLength: 60)}',
-                overflow: TextOverflow.ellipsis,
-              ),
-              onTap: () => onMessage(m),
-            ),
+          for (final m in recent) _recent(context, m),
         ],
       ],
     );
   }
 
-  void _sendTemplate(BuildContext context, PublishTemplate t) {
-    if (!session.isConnected) {
-      showSnack(context, 'Not connected', error: true);
-      return;
-    }
-    try {
-      final enc = PayloadEncoding
-          .values[t.encoding.clamp(0, PayloadEncoding.values.length - 1)];
-      session.publish(
-        PublishRequest(
-          topic: t.topic,
-          payload: PayloadCodec.encode(t.payload, enc),
-          qos: t.qos,
-          retain: t.retain,
-          userProperties: t.userProperties,
-          contentType: t.contentType,
-          responseTopic: t.responseTopic,
+  Widget _recent(BuildContext context, MqttMessageRecord m) {
+    final d = describeDelivery(m);
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Text(
+        m.topic,
+        style: AppTheme.mono(context, size: 13),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      subtitle: Text(
+        '${Fmt.time(m.timestamp, millis: false)} · '
+        '${m.decoded.isEmpty ? '(empty)' : PayloadCodec.preview(m.decoded, m.payload, maxLength: 60)}',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      ),
+      trailing: Tooltip(
+        message: d.label,
+        child: Icon(d.icon, size: 18, color: deliveryColor(context, m)),
+      ),
+      onTap: () => onMessage(m),
+    );
+  }
+
+  void _delete(BuildContext context, PublishTemplate t) {
+    session.deleteTemplate(t);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('Deleted "${t.name}"'),
+          action: SnackBarAction(
+            label: 'Undo',
+            onPressed: () => session.saveTemplate(t),
+          ),
         ),
       );
-      showSnack(context, 'Sent "${t.name}"');
+  }
+
+  Future<void> _sendTemplate(BuildContext context, PublishTemplate t) async {
+    try {
+      final r = buildPublish(t);
+      if (!await _mayPublishRequest(context, session, r) || !context.mounted) {
+        return;
+      }
+      final rec = session.publish(r, confirmed: true);
+      showDeliverySnack(context, session, rec);
     } catch (e) {
-      showSnack(context, 'Publish failed: $e', error: true);
+      if (context.mounted) {
+        showSnack(context, 'Nothing was sent: $e', error: true);
+      }
     }
   }
 }

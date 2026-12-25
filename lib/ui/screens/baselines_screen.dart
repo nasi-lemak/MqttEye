@@ -250,10 +250,16 @@ class BaselineDiffScreen extends StatelessWidget {
                   children: [
                     Tag(
                       '${diff.changed.length} changed',
-                      color: AppTheme.warning,
+                      color: context.colors.warning,
                     ),
-                    Tag('${diff.added.length} new', color: AppTheme.success),
-                    Tag('${diff.removed.length} gone', color: AppTheme.danger),
+                    Tag(
+                      '${diff.added.length} new',
+                      color: context.colors.success,
+                    ),
+                    Tag(
+                      '${diff.removed.length} gone',
+                      color: context.colors.danger,
+                    ),
                     Tag('${diff.unchanged} unchanged'),
                   ],
                 ),
@@ -277,9 +283,9 @@ class BaselineDiffScreen extends StatelessWidget {
               if (diff.changed.isNotEmpty) const SectionHeader('Changed'),
               for (final t in diff.changed)
                 ListTile(
-                  leading: const Icon(
+                  leading: Icon(
                     Icons.change_circle_outlined,
-                    color: AppTheme.warning,
+                    color: context.colors.warning,
                   ),
                   title: title(t),
                   subtitle: preview(now[t]!.payload),
@@ -311,9 +317,9 @@ class BaselineDiffScreen extends StatelessWidget {
               if (diff.added.isNotEmpty) const SectionHeader('New'),
               for (final t in diff.added)
                 ListTile(
-                  leading: const Icon(
+                  leading: Icon(
                     Icons.add_circle_outline,
-                    color: AppTheme.success,
+                    color: context.colors.success,
                   ),
                   title: title(t),
                   subtitle: preview(now[t]!.payload),
@@ -328,9 +334,9 @@ class BaselineDiffScreen extends StatelessWidget {
               if (diff.removed.isNotEmpty) const SectionHeader('Gone'),
               for (final t in diff.removed)
                 ListTile(
-                  leading: const Icon(
+                  leading: Icon(
                     Icons.remove_circle_outline,
-                    color: AppTheme.danger,
+                    color: context.colors.danger,
                   ),
                   title: title(t),
                   subtitle: preview(baseline.values[t]!),

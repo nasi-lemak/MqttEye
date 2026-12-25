@@ -154,7 +154,7 @@ class _QuietTile extends StatelessWidget {
     final topic = item.node.path;
     final name = session.displayName(topic);
     final color = item.isOverdue || item.notSeenThisSession
-        ? AppTheme.warning
+        ? context.colors.warning
         : theme.colorScheme.onSurfaceVariant;
     final usual = item.usualInterval;
     return ListTile(

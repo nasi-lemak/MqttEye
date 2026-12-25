@@ -7,6 +7,7 @@ import '../../models/publish_sequence.dart';
 import '../../services/broker_session.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/publish_safety.dart';
 import '../widgets/topic_field.dart';
 
 /// Saved publish sequences for a connection, with a player.
@@ -77,11 +78,11 @@ class SequencesScreen extends StatelessWidget {
               if (session.sequenceError case final err? when running == null)
                 Card(
                   margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                  color: AppTheme.danger.withValues(alpha: 0.12),
+                  color: context.colors.danger.withValues(alpha: 0.12),
                   child: ListTile(
-                    leading: const Icon(
+                    leading: Icon(
                       Icons.error_outline,
-                      color: AppTheme.danger,
+                      color: context.colors.danger,
                     ),
                     title: const Text('Last run stopped'),
                     subtitle: Text(err),
@@ -105,8 +106,18 @@ class SequencesScreen extends StatelessWidget {
                       : IconButton(
                           tooltip: 'Run',
                           icon: const Icon(Icons.play_arrow),
-                          onPressed: session.isConnected && s.steps.isNotEmpty
-                              ? () => session.runSequence(s)
+                          onPressed: session.canPublish && s.steps.isNotEmpty
+                              ? () async {
+                                  if (await mayPublish(
+                                    context,
+                                    session,
+                                    action: 'Run "${s.name}"?',
+                                    topic: {for (final x in s.steps) x.topic}
+                                        .join('\n'),
+                                  )) {
+                                    session.runSequence(s, confirmed: true);
+                                  }
+                                }
                               : null,
                         ),
                 ),

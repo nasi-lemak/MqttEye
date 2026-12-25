@@ -255,11 +255,11 @@ class _StatusTag extends StatelessWidget {
   Widget build(BuildContext context) {
     switch (status) {
       case SubscriptionStatus.active:
-        return const Tag('active', color: AppTheme.success);
+        return Tag('active', color: context.colors.success);
       case SubscriptionStatus.pending:
-        return const Tag('pending', color: AppTheme.warning);
+        return Tag('pending', color: context.colors.warning);
       case SubscriptionStatus.failed:
-        return const Tag('rejected', color: AppTheme.danger);
+        return Tag('rejected', color: context.colors.danger);
       case SubscriptionStatus.inactive:
         return const Tag('inactive');
     }

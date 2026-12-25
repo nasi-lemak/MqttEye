@@ -148,4 +148,21 @@ class BaselineStore {
   }
 
   Future<void> delete(BrokerSnapshot b) async => b.file?.delete();
+
+  /// Deletes every snapshot of a connection.
+  Future<void> deleteAll(String profileId) async {
+    final d = _dirFor(profileId);
+    if (await d.exists()) await d.delete(recursive: true);
+  }
+
+  /// Deletes the snapshots of every connection not in [ids].
+  Future<void> deleteExcept(Set<String> ids) async {
+    if (!await dir.exists()) return;
+    final keep = {for (final id in ids) _dirFor(id).path};
+    await for (final e in dir.list()) {
+      if (e is Directory && !keep.contains(e.path)) {
+        await e.delete(recursive: true);
+      }
+    }
+  }
 }

@@ -12,6 +12,7 @@ import '../../services/replay_player.dart';
 import '../../services/session_manager.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/publish_safety.dart';
 import 'session_screen.dart';
 
 /// Lists recorded sessions.
@@ -46,11 +47,12 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
           final items = snap.data!;
           if (items.isEmpty) {
             return const EmptyState(
-              icon: Icons.video_library_outlined,
+              icon: Icons.fiber_manual_record_outlined,
               title: 'No recordings yet',
               message:
-                  'Tap the record button in a session to save its traffic to '
-                  'a file. Open it here later, share it, or replay it to a broker.',
+                  'Open a connection and choose Tools, Record messages. The '
+                  'traffic is saved to a file that you can look through, '
+                  'share or replay to a broker later.',
             );
           }
           return ListView.separated(
@@ -59,9 +61,9 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
             itemBuilder: (context, i) {
               final r = items[i];
               return ListTile(
-                leading: const Icon(
+                leading: Icon(
                   Icons.fiber_manual_record,
-                  color: AppTheme.danger,
+                  color: context.colors.danger,
                 ),
                 title: Text(r.connection.isEmpty ? r.name : r.connection),
                 subtitle: Text(
@@ -126,24 +128,40 @@ class _RecordingDetailScreenState extends State<RecordingDetailScreen> {
       session.dispose();
       return;
     }
-    await Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => SessionScreen(session: session)),
-    );
+    await openWorkspace(context, session);
     session.dispose();
   }
 
   Future<void> _replayTo(BrokerSession target) async {
+    final n = info.messages;
+    final action = 'Replay $n message${n == 1 ? '' : 's'}?';
+    if (!await mayPublish(context, target, action: action, automated: false) ||
+        !mounted) {
+      return;
+    }
+    if (!target.profile.production &&
+        !await confirm(
+          context,
+          title: action,
+          message:
+              'They are published to ${target.profile.name} '
+              '(${target.profile.uri}) on their original topics, including '
+              'retained ones. Devices listening there may react.',
+          confirmLabel: 'Replay',
+        )) {
+      return;
+    }
+    if (!mounted) return;
     final p = ReplayPlayer(file: info.file, target: target)..speed = _speed;
     setState(() => _player = p);
     p.addListener(() {
       if (mounted) setState(() {});
     });
-    await p.start();
+    await p.start(confirmed: true);
     if (mounted) {
       showSnack(
         context,
-        p.error ?? 'Replayed ${p.sent} messages to ${target.profile.name}',
+        p.error ?? 'Sent ${p.sent} messages to ${target.profile.name}',
         error: p.error != null,
       );
     }
@@ -153,6 +171,7 @@ class _RecordingDetailScreenState extends State<RecordingDetailScreen> {
     if (!await confirm(
       context,
       title: 'Delete recording?',
+      message: 'The file with ${info.messages} messages is removed for good.',
       confirmLabel: 'Delete',
       destructive: true,
     )) {
@@ -171,23 +190,7 @@ class _RecordingDetailScreenState extends State<RecordingDetailScreen> {
         .where((s) => s.isConnected)
         .toList();
     final p = _player;
-    Widget row(String k, String v) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 110,
-            child: Text(
-              k,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          Expanded(child: Text(v, style: theme.textTheme.bodySmall)),
-        ],
-      ),
-    );
+    Widget row(String k, String v) => FactRow(k, v);
 
     return Scaffold(
       appBar: AppBar(
@@ -215,22 +218,17 @@ class _RecordingDetailScreenState extends State<RecordingDetailScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                children: [
-                  row('Broker', info.broker),
-                  row('Started', Fmt.dateTime(info.started)),
-                  if (info.duration != null)
-                    row('Duration', Fmt.duration(info.duration!)),
-                  row('Messages', '${info.messages}'),
-                  row('Size', PayloadCodec.formatBytes(info.bytes)),
-                  row('Filter', info.filter),
-                  row('File', info.name),
-                ],
-              ),
-            ),
+          Column(
+            children: [
+              row('Broker', info.broker),
+              row('Started', Fmt.dateTime(info.started)),
+              if (info.duration != null)
+                row('Duration', Fmt.duration(info.duration!)),
+              row('Messages', '${info.messages}'),
+              row('Size', PayloadCodec.formatBytes(info.bytes)),
+              row('Filter', info.filter),
+              row('File', info.name),
+            ],
           ),
           const SizedBox(height: 16),
           FilledButton.icon(
@@ -247,7 +245,8 @@ class _RecordingDetailScreenState extends State<RecordingDetailScreen> {
           ),
           Text(
             'Re-publishes the received messages with their original timing to '
-            'a connected broker (topics, QoS and retain flags are kept).',
+            'a connected broker (topics, QoS and retain flags are kept). '
+            'Stops when you leave this screen.',
             style: theme.textTheme.bodySmall,
           ),
           const SizedBox(height: 12),
@@ -294,14 +293,19 @@ class _RecordingDetailScreenState extends State<RecordingDetailScreen> {
             )
           else
             for (final s in connected)
-              Card(
-                margin: const EdgeInsets.only(bottom: 8),
-                child: ListTile(
-                  leading: const Icon(Icons.send_outlined),
-                  title: Text('Replay to ${s.profile.name}'),
-                  subtitle: Text(s.profile.uri),
-                  onTap: () => _replayTo(s),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.send_outlined),
+                title: Text('Replay to ${s.profile.name}'),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(s.profile.uri),
+                    ConnectionFlags(session: s),
+                  ],
                 ),
+                enabled: s.canPublish,
+                onTap: () => _replayTo(s),
               ),
         ],
       ),

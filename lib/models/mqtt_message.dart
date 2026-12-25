@@ -2,6 +2,47 @@ import 'dart:typed_data';
 
 import '../core/payload_codec.dart';
 
+/// What is known about a message this app published.
+enum DeliveryState {
+  /// Handed to the connection. MQTT never confirms QoS 0.
+  sent,
+
+  /// QoS 1 or 2: the broker hasn't answered yet.
+  waiting,
+
+  /// The broker completed the QoS 1 or 2 handshake. Says nothing about
+  /// whether a device received or acted on it.
+  acknowledged,
+
+  /// An MQTT 5 broker refused it.
+  rejected,
+
+  /// No answer in time. One may still arrive.
+  timedOut,
+
+  /// The connection ended before the broker answered: it may or may not have
+  /// the message.
+  unknown,
+}
+
+class Delivery {
+  Delivery(this.state);
+
+  DeliveryState state;
+
+  /// The broker's reason for [DeliveryState.rejected].
+  String? reason;
+
+  /// MQTT 5: the broker had nobody to pass the message on to.
+  bool noSubscribers = false;
+
+  /// How long the broker took to answer.
+  Duration? answeredAfter;
+
+  bool get isFinal =>
+      state != DeliveryState.waiting && state != DeliveryState.timedOut;
+}
+
 /// A single MQTT message that was either received or published by the app.
 class MqttMessageRecord {
   MqttMessageRecord({
@@ -44,6 +85,9 @@ class MqttMessageRecord {
 
   /// True for values restored from a previous app session (not live).
   final bool restored;
+
+  /// Set for messages published live by this app.
+  Delivery? delivery;
 
   int get size => payload.length;
 

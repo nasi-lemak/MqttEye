@@ -8,6 +8,7 @@ import '../models/connection_profile.dart';
 import 'app_settings.dart';
 import 'broker_session.dart';
 import 'profile_store.dart';
+import 'recorder.dart';
 import 'baseline_store.dart';
 import 'snapshot_store.dart';
 
@@ -24,6 +25,7 @@ class SessionManager extends ChangeNotifier {
   }) {
     _store.addListener(_syncProfiles);
     _settings.addListener(_syncSettings);
+    _known = {for (final p in _store.profiles) p.id};
     if (snapshots != null) {
       _autosave = Timer.periodic(const Duration(minutes: 1), (_) => saveAll());
     }
@@ -119,11 +121,38 @@ class SessionManager extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Closes the session and deletes its saved values (profile deleted).
+  /// Closes the session and deletes everything the app saved for it: last
+  /// values, chart history and snapshots. Recordings are separate files the
+  /// user made on purpose; see [recordingsOf].
   Future<void> forget(String profileId) async {
+    _known.remove(profileId);
     await close(profileId);
     _savedVersion.remove(profileId);
     await snapshots?.delete(profileId);
+    await baselines?.deleteAll(profileId);
+  }
+
+  /// Connections whose data may be on disk.
+  late Set<String> _known;
+
+  /// Removes data left behind by connections that no longer exist (earlier
+  /// versions kept it).
+  Future<void> purgeOrphans() async {
+    // Never judge by an incomplete list.
+    if (!_store.loadedCompletely) return;
+    final ids = {for (final p in _store.profiles) p.id};
+    if (_settings.rememberValues) await snapshots?.deleteExcept(ids);
+    await baselines?.deleteExcept(ids);
+  }
+
+  /// Recordings made on [profile].
+  Future<List<RecordingInfo>> recordingsOf(ConnectionProfile profile) async {
+    final dir = recordingsDir;
+    if (dir == null) return const [];
+    return [
+      for (final r in await RecordingReader.list(dir))
+        if (r.broker == profile.uri && r.connection == profile.name) r,
+    ];
   }
 
   /// Retries any session waiting to reconnect (e.g. when the app returns to
@@ -135,11 +164,14 @@ class SessionManager extends ChangeNotifier {
   }
 
   void _syncProfiles() {
+    final ids = {for (final p in _store.profiles) p.id};
+    for (final id in _known.difference(ids).toList()) {
+      forget(id);
+    }
+    _known.addAll(ids);
     for (final id in _sessions.keys.toList()) {
       final p = _store.byId(id);
-      if (p == null) {
-        forget(id);
-      } else if (!identical(p, _sessions[id]!.profile)) {
+      if (p != null && !identical(p, _sessions[id]!.profile)) {
         _sessions[id]!.profile = p;
       }
     }
@@ -147,9 +179,8 @@ class SessionManager extends ChangeNotifier {
 
   void _syncSettings() {
     if (!_settings.rememberValues) {
-      for (final id in _sessions.keys) {
-        snapshots?.delete(id);
-      }
+      // Of every connection, open or not.
+      snapshots?.deleteExcept(const {});
       _savedVersion.clear();
     }
     for (final s in _sessions.values) {

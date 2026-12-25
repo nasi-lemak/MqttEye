@@ -228,6 +228,8 @@ class ConnectionProfile {
     List<PublishSequence>? sequences,
     this.color = 0xFF3F7CF4,
     this.lastConnected,
+    this.readOnly = false,
+    this.production = false,
   }) : id = id ?? _newId(),
        clientId = clientId ?? generateClientId(),
        will = will ?? LastWill(),
@@ -312,6 +314,20 @@ class ConnectionProfile {
   int color;
   DateTime? lastConnected;
 
+  /// Never publish anything on this connection. Enforced by the transport.
+  bool readOnly;
+
+  /// Marks a live system: shown everywhere, and publishing asks first.
+  bool production;
+
+  /// The simulated broker that runs inside the app (see `DemoTransport`).
+  bool get isDemo => host == demoHost;
+  static const demoHost = 'demo.mqtteye.invalid';
+
+  /// The last will to register. A broker publishes it for us, so a read-only
+  /// connection doesn't leave one.
+  LastWill get effectiveWill => readOnly ? LastWill() : will;
+
   static final _rand = Random.secure();
 
   static String _newId() =>
@@ -331,6 +347,7 @@ class ConnectionProfile {
 
   /// Human readable broker address, e.g. `mqtts://broker.example:8883`.
   String get uri {
+    if (isDemo) return 'Simulated on this device';
     final path = protocol.isWebSocket
         ? (wsPath.startsWith('/') ? wsPath : '/$wsPath')
         : '';
@@ -430,6 +447,8 @@ class ConnectionProfile {
     if (sequences.isNotEmpty)
       'sequences': sequences.map((s) => s.toJson()).toList(),
     'color': color,
+    if (readOnly) 'readOnly': true,
+    if (production) 'production': true,
     'lastConnected': lastConnected?.toIso8601String(),
     if (includeSecrets) ...secretsJson(),
   };
@@ -513,6 +532,8 @@ class ConnectionProfile {
         (k, v) => MapEntry('$k', '$v'),
       ),
       color: (j['color'] as num?)?.toInt() ?? 0xFF3F7CF4,
+      readOnly: j['readOnly'] as bool? ?? false,
+      production: j['production'] as bool? ?? false,
       lastConnected: j['lastConnected'] == null
           ? null
           : DateTime.tryParse(j['lastConnected'] as String),
@@ -520,6 +541,36 @@ class ConnectionProfile {
     p.applySecrets(j);
     return p;
   }
+
+  /// A workspace with simulated traffic that needs no network.
+  static ConnectionProfile demo() => ConnectionProfile(
+    name: 'Demo workspace',
+    host: demoHost,
+    port: 0,
+    color: 0xFF7B61FF,
+    dashboard: [
+      DashboardTile(
+        type: TileType.value,
+        title: 'Living room',
+        topic: 'home/livingroom/climate',
+        field: 'temperature',
+        unit: '°C',
+      ),
+      DashboardTile(
+        type: TileType.toggle,
+        title: 'Lamp',
+        topic: 'home/livingroom/lamp/state',
+        commandTopic: 'home/livingroom/lamp/set',
+      ),
+      DashboardTile(
+        type: TileType.chart,
+        title: 'Pump pressure',
+        topic: 'plant/hall-2/pump-07/pressure',
+        unit: 'bar',
+        wide: true,
+      ),
+    ],
+  );
 
   /// Well known public brokers for quick testing.
   static List<ConnectionProfile> publicBrokers() => [

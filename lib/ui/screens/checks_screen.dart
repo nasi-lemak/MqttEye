@@ -71,8 +71,8 @@ class ChecksScreen extends StatelessWidget {
                     color: !c.enabled
                         ? theme.colorScheme.outline
                         : (session.checkStats[c.id]?.$2 ?? 0) > 0
-                        ? AppTheme.danger
-                        : AppTheme.success,
+                        ? context.colors.danger
+                        : context.colors.success,
                   ),
                   title: Text(c.displayName),
                   subtitle: Text(
@@ -91,9 +91,9 @@ class ChecksScreen extends StatelessWidget {
               for (final f in log)
                 ListTile(
                   dense: true,
-                  leading: const Icon(
+                  leading: Icon(
                     Icons.warning_amber_rounded,
-                    color: AppTheme.warning,
+                    color: context.colors.warning,
                   ),
                   title: Text(
                     session.label(f.topic),

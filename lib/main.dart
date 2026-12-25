@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -28,6 +29,7 @@ Future<void> main() async {
     recordingsDir: Directory('${support.path}/recordings'),
     baselines: BaselineStore(Directory('${support.path}/baselines')),
   );
+  unawaited(sessions.purgeOrphans());
   BackgroundConnection(sessions, settings);
   final appLock = AppLock(settings)..attach();
 

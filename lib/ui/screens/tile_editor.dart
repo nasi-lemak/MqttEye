@@ -427,7 +427,7 @@ class _TileEditorState extends State<_TileEditor> {
                   if (widget.original != null)
                     TextButton.icon(
                       style: TextButton.styleFrom(
-                        foregroundColor: AppTheme.danger,
+                        foregroundColor: context.colors.danger,
                       ),
                       onPressed: () {
                         widget.session.removeTile(t.id);

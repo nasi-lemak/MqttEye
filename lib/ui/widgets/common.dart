@@ -1,19 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/sparkplug.dart';
+import '../../core/topic_tree.dart';
+import '../../models/connection_profile.dart';
+import '../../services/app_settings.dart';
 import '../../services/broker_session.dart';
+import 'publish_safety.dart';
 import '../theme.dart';
 
-Color stateColor(SessionState s) {
+Color stateColor(BuildContext context, SessionState s) {
   switch (s) {
     case SessionState.connected:
-      return AppTheme.success;
+      return context.colors.success;
     case SessionState.connecting:
     case SessionState.reconnecting:
-      return AppTheme.warning;
+      return context.colors.warning;
     case SessionState.disconnected:
-      return Colors.grey;
+      return Theme.of(context).colorScheme.outline;
   }
 }
 
@@ -81,25 +86,19 @@ class _StatusDotState extends State<StatusDot>
 
   @override
   Widget build(BuildContext context) {
-    final color = stateColor(widget.state);
+    final color = stateColor(context, widget.state);
     return FadeTransition(
       opacity: Tween(begin: 0.3, end: 1.0).animate(_c),
       child: Container(
         width: widget.size,
         height: widget.size,
-        decoration: BoxDecoration(
-          color: color,
-          shape: BoxShape.circle,
-          boxShadow: widget.state == SessionState.connected
-              ? [BoxShadow(color: color.withValues(alpha: 0.5), blurRadius: 6)]
-              : null,
-        ),
+        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
       ),
     );
   }
 }
 
-/// Compact rounded label such as `QoS 1` or `R`.
+/// Compact label for a fact about a message, such as `QoS 1`.
 class Tag extends StatelessWidget {
   const Tag(this.text, {super.key, this.color, this.tooltip, this.icon});
   final String text;
@@ -109,13 +108,13 @@ class Tag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = color ?? Theme.of(context).colorScheme.onSurfaceVariant;
+    final scheme = Theme.of(context).colorScheme;
+    final c = color ?? scheme.onSurfaceVariant;
     final w = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
       decoration: BoxDecoration(
-        color: c.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: c.withValues(alpha: 0.35), width: 0.8),
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: color ?? scheme.outlineVariant),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -124,18 +123,110 @@ class Tag extends StatelessWidget {
             Icon(icon, size: 11, color: c),
             const SizedBox(width: 3),
           ],
-          Text(
-            text,
-            style: TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w600,
-              color: c,
+          Flexible(
+            child: Text(
+              text,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: c,
+              ),
             ),
           ),
         ],
       ),
     );
     return tooltip == null ? w : Tooltip(message: tooltip!, child: w);
+  }
+}
+
+/// Markers that change how careful one should be with a connection.
+class ProfileFlags extends StatelessWidget {
+  const ProfileFlags({super.key, required this.profile});
+  final ConnectionProfile profile;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = profile;
+    final tags = [
+      if (p.production)
+        Tag(
+          'Production',
+          color: context.colors.danger,
+          tooltip: 'Publishing asks for confirmation',
+        ),
+      if (p.readOnly)
+        const Tag(
+          'Read-only',
+          icon: Icons.lock_outline,
+          tooltip: 'This app never publishes on this connection',
+        ),
+      if (p.isDemo)
+        const Tag('Demo', tooltip: 'Simulated on this device, no network'),
+      if (p.protocol.isSecure && p.allowUntrusted)
+        Tag(
+          'Certificate not checked',
+          color: context.colors.warning,
+          tooltip: 'Anyone on the network could impersonate this broker',
+        ),
+    ];
+    if (tags.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Wrap(spacing: 6, runSpacing: 4, children: tags),
+    );
+  }
+}
+
+/// A one-line notice across the top of a workspace, with an optional action.
+class StatusStrip extends StatelessWidget {
+  const StatusStrip({
+    super.key,
+    required this.icon,
+    required this.color,
+    required this.text,
+    this.action,
+  });
+  final IconData icon;
+  final Color color;
+  final String text;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      child: Container(
+        width: double.infinity,
+        constraints: const BoxConstraints(minHeight: 40),
+        decoration: BoxDecoration(
+          color: Color.alphaBlend(
+            color.withValues(alpha: 0.10),
+            theme.colorScheme.surface,
+          ),
+          border: Border(left: BorderSide(color: color, width: 3)),
+        ),
+        padding: const EdgeInsets.fromLTRB(13, 4, 8, 4),
+        child: Row(
+          children: [
+            Icon(icon, size: 18, color: color),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                text,
+                maxLines: 4,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodyMedium,
+              ),
+            ),
+            ?action,
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -150,8 +241,104 @@ class QosTag extends StatelessWidget {
 class RetainTag extends StatelessWidget {
   const RetainTag({super.key});
   @override
-  Widget build(BuildContext context) =>
-      const Tag('R', color: AppTheme.warning, tooltip: 'Retained message');
+  Widget build(BuildContext context) => Semantics(
+    label: 'Retained',
+    excludeSemantics: true,
+    child: const Tag(
+      'R',
+      tooltip:
+          'Delivered as a retained message: the broker had stored it, so it '
+          'may be old',
+    ),
+  );
+}
+
+/// A name and its value, for lists of facts.
+class FactRow extends StatelessWidget {
+  const FactRow(this.label, this.value, {super.key});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            flex: 2,
+            child: Text(
+              label,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            flex: 4,
+            child: SelectableText(value, style: theme.textTheme.bodySmall),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Search box used above lists.
+class FilterField extends StatelessWidget {
+  const FilterField({
+    super.key,
+    required this.controller,
+    required this.hint,
+    required this.onChanged,
+  });
+  final TextEditingController controller;
+  final String hint;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: controller,
+    builder: (context, _) => TextField(
+      controller: controller,
+      autocorrect: false,
+      enableSuggestions: false,
+      textInputAction: TextInputAction.search,
+      decoration: InputDecoration(
+        hintText: hint,
+        prefixIcon: const Icon(Icons.search, size: 20),
+        prefixIconConstraints: const BoxConstraints(minWidth: 40),
+        suffixIcon: controller.text.isEmpty
+            ? null
+            : IconButton(
+                tooltip: 'Clear',
+                icon: const Icon(Icons.close, size: 18),
+                onPressed: () {
+                  controller.clear();
+                  onChanged('');
+                },
+              ),
+        contentPadding: const EdgeInsets.symmetric(vertical: 11),
+      ),
+      onChanged: onChanged,
+    ),
+  );
+}
+
+/// Adds [topic] to the dashboard or takes it off, saying so.
+void togglePinWithUndo(
+  BuildContext context,
+  BrokerSession session,
+  String topic,
+) {
+  session.togglePin(topic);
+  showSnack(
+    context,
+    session.isPinned(topic) ? 'Added to dashboard' : 'Removed from dashboard',
+  );
 }
 
 class EmptyState extends StatelessWidget {
@@ -176,7 +363,7 @@ class EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 56, color: theme.colorScheme.outline),
+            Icon(icon, size: 40, color: theme.colorScheme.outline),
             const SizedBox(height: 16),
             Text(
               title,
@@ -201,22 +388,6 @@ class EmptyState extends StatelessWidget {
   }
 }
 
-/// Deterministic color for a topic (used as an accent in the stream).
-Color topicColor(String topic, Brightness b) {
-  final root = topic.split('/').first;
-  var h = 0;
-  for (final c in root.codeUnits) {
-    h = (h * 31 + c) & 0x7fffffff;
-  }
-  final hue = (h % 360).toDouble();
-  return HSLColor.fromAHSL(
-    1,
-    hue,
-    0.65,
-    b == Brightness.dark ? 0.65 : 0.42,
-  ).toColor();
-}
-
 Future<void> copyToClipboard(
   BuildContext context,
   String text, {
@@ -239,8 +410,13 @@ void showSnack(BuildContext context, String message, {bool error = false}) {
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
-        content: Text(message),
-        backgroundColor: error ? AppTheme.danger : null,
+        content: Text(
+          message,
+          style: error
+              ? TextStyle(color: Theme.of(context).colorScheme.onError)
+              : null,
+        ),
+        backgroundColor: error ? Theme.of(context).colorScheme.error : null,
       ),
     );
 }
@@ -264,7 +440,10 @@ Future<bool> confirm(
         ),
         FilledButton(
           style: destructive
-              ? FilledButton.styleFrom(backgroundColor: AppTheme.danger)
+              ? FilledButton.styleFrom(
+                  backgroundColor: Theme.of(ctx).colorScheme.error,
+                  foregroundColor: Theme.of(ctx).colorScheme.onError,
+                )
               : null,
           onPressed: () => Navigator.pop(ctx, true),
           child: Text(confirmLabel),
@@ -356,26 +535,84 @@ Future<void> requestRebirth(
   final node = SparkplugTopic.edgeNodeOf(topic);
   if (node == null) return;
   final (group, edge) = node;
-  if (!session.isConnected) {
-    showSnack(context, 'Not connected', error: true);
+  if (!await mayPublish(
+        context,
+        session,
+        action: 'Request rebirth from $edge?',
+        topic: SparkplugTopic.ncmdTopic(group, edge),
+      ) ||
+      !context.mounted) {
     return;
   }
-  if (!await confirm(
-    context,
-    title: 'Request rebirth from $edge?',
-    message:
-        'Publishes "Node Control/Rebirth = true" to '
-        '${SparkplugTopic.ncmdTopic(group, edge)}. The edge node then '
-        'resends its birth certificates with all metric names and values.',
-    confirmLabel: 'Send',
-  )) {
+  if (!session.profile.production &&
+      !await confirm(
+        context,
+        title: 'Request rebirth from $edge?',
+        message:
+            'Publishes "Node Control/Rebirth = true" to '
+            '${SparkplugTopic.ncmdTopic(group, edge)}. The edge node is '
+            'expected to resend its birth certificates with all metric names '
+            'and values.',
+        confirmLabel: 'Send',
+      )) {
     return;
   }
   try {
-    final t = session.requestSparkplugRebirth(group, edge);
-    if (context.mounted) showSnack(context, 'Rebirth requested on $t');
+    final t = session.requestSparkplugRebirth(group, edge, confirmed: true);
+    if (context.mounted) {
+      showSnack(
+        context,
+        'Rebirth request sent to $t. Watch for a new NBIRTH message.',
+      );
+    }
   } catch (e) {
-    if (context.mounted) showSnack(context, 'Failed: $e', error: true);
+    if (context.mounted) showSnack(context, '$e', error: true);
+  }
+}
+
+/// Clears the retained message on [node] (or everything retained below it).
+/// The topics leave the tree when the broker confirms.
+Future<void> deleteRetainedWithConfirm(
+  BuildContext context,
+  BrokerSession session,
+  TopicNode node, {
+  bool subtree = false,
+}) async {
+  final n = subtree
+      ? node.descendants().where((d) => d.last?.retain ?? false).length
+      : 1;
+  final ask = context.read<AppSettings>().confirmDestructive;
+  if (!await mayPublish(
+        context,
+        session,
+        action: n == 1
+            ? 'Delete the retained message?'
+            : 'Delete $n retained messages?',
+        topic: subtree ? '${node.path}/#' : node.path,
+        danger: ask
+            ? 'If the broker has stored '
+                  '${n == 1 ? 'a message for this topic, it' : 'messages for these topics, they'} '
+                  'will be gone for everyone, and new subscribers get nothing '
+                  'until something is published again.'
+            : null,
+      ) ||
+      !context.mounted) {
+    return;
+  }
+  try {
+    if (subtree) {
+      session.deleteRetainedSubtree(node, confirmed: true);
+    } else {
+      session.deleteRetained(node.path, confirmed: true);
+    }
+    showSnack(
+      context,
+      '${n == 1 ? 'Delete request' : '$n delete requests'} sent. '
+      '${n == 1 ? 'The topic disappears' : 'Topics disappear'} once the '
+      'broker acknowledges.',
+    );
+  } catch (e) {
+    showSnack(context, '$e', error: true);
   }
 }
 
@@ -414,11 +651,9 @@ class SectionHeader extends StatelessWidget {
         children: [
           Expanded(
             child: Text(
-              title.toUpperCase(),
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: theme.colorScheme.primary,
-                letterSpacing: 0.8,
-                fontWeight: FontWeight.w700,
+              title,
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
           ),
@@ -487,15 +722,7 @@ class _SparkPainter extends CustomPainter {
         ..lineTo(size.width, size.height)
         ..lineTo(0, size.height)
         ..close();
-      canvas.drawPath(
-        area,
-        Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [color.withValues(alpha: 0.35), color.withValues(alpha: 0)],
-          ).createShader(Offset.zero & size),
-      );
+      canvas.drawPath(area, Paint()..color = color.withValues(alpha: 0.12));
     }
     canvas.drawPath(
       path,

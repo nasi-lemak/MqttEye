@@ -11,6 +11,7 @@ import 'package:mqtt_client/mqtt_server_client.dart' as m3s;
 import 'package:typed_data/typed_buffers.dart';
 
 import '../models/connection_profile.dart';
+import 'demo_transport.dart';
 
 /// A message as delivered by the transport, before it is stored.
 class IncomingMessage {
@@ -68,13 +69,47 @@ class PublishRequest {
   final int? messageExpiryInterval;
 }
 
+/// Why a connection attempt failed, as far as it can be told apart.
+enum ConnectFailure { authentication, clientId, protocol, tls, other }
+
 /// Thrown when a connection attempt fails, with a user facing message.
 class MqttConnectError implements Exception {
-  MqttConnectError(this.message);
+  MqttConnectError(this.message, {this.kind = ConnectFailure.other});
   final String message;
+  final ConnectFailure kind;
 
   @override
   String toString() => message;
+}
+
+/// Thrown when the app itself refuses to publish (nothing was sent).
+class PublishBlocked implements Exception {
+  const PublishBlocked(this.message);
+  final String message;
+
+  static const readOnly = PublishBlocked(
+    'This connection is read-only. Nothing was sent.',
+  );
+
+  @override
+  String toString() => message;
+}
+
+/// The broker's answer to a QoS 1 or 2 publish.
+class PublishAck {
+  const PublishAck({
+    required this.accepted,
+    this.reason,
+    this.noSubscribers = false,
+  });
+
+  /// False only when an MQTT 5 broker returned an error reason code. MQTT
+  /// 3.1.1 has no way to say no: brokers acknowledge or stay silent.
+  final bool accepted;
+  final String? reason;
+
+  /// MQTT 5: accepted, but the broker reports nobody is subscribed.
+  final bool noSubscribers;
 }
 
 typedef SubscribeResultCallback = void Function(String filter, bool success);
@@ -83,8 +118,9 @@ typedef SubscribeResultCallback = void Function(String filter, bool success);
 abstract class MqttTransport {
   MqttTransport(this.profile);
 
-  factory MqttTransport.forProfile(ConnectionProfile profile) =>
-      profile.version == MqttVersion.v5
+  factory MqttTransport.forProfile(ConnectionProfile profile) => profile.isDemo
+      ? DemoTransport(profile)
+      : profile.version == MqttVersion.v5
       ? _Mqtt5Transport(profile)
       : _Mqtt3Transport(profile);
 
@@ -100,6 +136,18 @@ abstract class MqttTransport {
 
   /// Called when the broker acknowledges (or rejects) a subscription.
   SubscribeResultCallback? onSubscribeResult;
+
+  /// Called when the broker completes the QoS 1 or 2 handshake for the packet
+  /// id returned by [publish].
+  void Function(int packetId, PublishAck ack)? onPublishResult;
+
+  /// Refuses every publish. Checked here, below every feature that can send,
+  /// so no caller can get around it.
+  late bool readOnly = profile.readOnly;
+
+  /// Set when the broker said (MQTT 5) that another client took over the
+  /// client ID.
+  bool sessionTakenOver = false;
 
   /// Called when a keep-alive ping round trip completes.
   void Function(int latencyMs)? onPingLatency;
@@ -139,7 +187,19 @@ abstract class MqttTransport {
   Future<void> doConnect(String clientId);
   void subscribe(SubscriptionSpec spec);
   void unsubscribe(String filter);
-  void publish(PublishRequest request);
+
+  /// Hands [request] to the connection. Returns its packet id for QoS 1 and 2
+  /// and null for QoS 0, which MQTT never acknowledges.
+  ///
+  /// Throws [PublishBlocked] when [readOnly], and a [StateError] when the
+  /// connection is down (the client libraries would drop it silently).
+  int? publish(PublishRequest request) {
+    if (readOnly) throw PublishBlocked.readOnly;
+    return doPublish(request);
+  }
+
+  @protected
+  int? doPublish(PublishRequest request);
 
   /// Closes the underlying client connection.
   @protected
@@ -225,7 +285,10 @@ abstract class MqttTransport {
         );
       }
     } on TlsException catch (e) {
-      throw MqttConnectError('Invalid TLS certificate or key: ${e.message}');
+      throw MqttConnectError(
+        'Invalid TLS certificate or key: ${e.message}',
+        kind: ConnectFailure.tls,
+      );
     }
     return ctx;
   }
@@ -235,6 +298,10 @@ abstract class MqttTransport {
 
   static String describeError(Object e) {
     if (e is MqttConnectError) return e.message;
+    if (e is Error && e is! StateError && e is! ArgumentError) {
+      // A bug in a library, not something the user can act on.
+      return 'Connection lost';
+    }
     if (e is TimeoutException) return 'Connection timed out';
     if (e is SocketException) {
       final os = e.osError?.message;
@@ -298,7 +365,7 @@ class _Mqtt3Transport extends MqttTransport {
 
     final msg = m3.MqttConnectMessage().withClientIdentifier(clientId);
     if (p.cleanSession) msg.startClean();
-    final w = p.will;
+    final w = p.effectiveWill;
     if (w.enabled && w.topic.isNotEmpty) {
       msg
           .withWillTopic(w.topic)
@@ -332,7 +399,7 @@ class _Mqtt3Transport extends MqttTransport {
       if (code != null &&
           code != m3.MqttConnectReturnCode.noneSpecified &&
           code != m3.MqttConnectReturnCode.connectionAccepted) {
-        throw MqttConnectError(_returnCodeText(code));
+        throw _refused(code);
       }
       throw MqttConnectError(MqttTransport.describeError(e));
     }
@@ -342,10 +409,17 @@ class _Mqtt3Transport extends MqttTransport {
       try {
         c.disconnect();
       } catch (_) {}
-      throw MqttConnectError(
-        code == null ? 'Connection refused' : _returnCodeText(code),
-      );
+      throw code == null
+          ? MqttConnectError('Connection refused')
+          : _refused(code);
     }
+
+    c.published?.listen((m) {
+      final id = m.variableHeader?.messageIdentifier;
+      if (id != null) {
+        onPublishResult?.call(id, const PublishAck(accepted: true));
+      }
+    });
 
     _updatesSub = c.updates?.listen((batch) {
       for (final r in batch) {
@@ -371,6 +445,20 @@ class _Mqtt3Transport extends MqttTransport {
     }
     return 'Disconnected';
   }
+
+  static MqttConnectError _refused(
+    m3.MqttConnectReturnCode code,
+  ) => MqttConnectError(
+    _returnCodeText(code),
+    kind: switch (code) {
+      m3.MqttConnectReturnCode.badUsernameOrPassword ||
+      m3.MqttConnectReturnCode.notAuthorized => ConnectFailure.authentication,
+      m3.MqttConnectReturnCode.identifierRejected => ConnectFailure.clientId,
+      m3.MqttConnectReturnCode.unacceptedProtocolVersion =>
+        ConnectFailure.protocol,
+      _ => ConnectFailure.other,
+    },
+  );
 
   static String _returnCodeText(m3.MqttConnectReturnCode code) {
     switch (code) {
@@ -400,16 +488,20 @@ class _Mqtt3Transport extends MqttTransport {
   }
 
   @override
-  void publish(PublishRequest r) {
+  int? doPublish(PublishRequest r) {
     final c = _client;
-    if (c == null) throw StateError('Not connected');
+    // The library ignores messages sent while the socket is down.
+    if (c?.connectionStatus?.state != m3.MqttConnectionState.connected) {
+      throw StateError('Not connected');
+    }
     final buf = Uint8Buffer()..addAll(r.payload);
-    c.publishMessage(
+    final id = c!.publishMessage(
       r.topic,
       m3.MqttQos.values[r.qos.clamp(0, 2)],
       buf,
       retain: r.retain,
     );
+    return r.qos > 0 ? id : null;
   }
 
   @override
@@ -466,7 +558,7 @@ class _Mqtt5Transport extends MqttTransport {
     if (p.cleanSession) msg.startClean();
     if (p.sessionExpiry > 0) msg.withSessionExpiryInterval(p.sessionExpiry);
     msg.withRequestProblemInformation(true);
-    final w = p.will;
+    final w = p.effectiveWill;
     if (w.enabled && w.topic.isNotEmpty) {
       msg
           .will()
@@ -480,15 +572,13 @@ class _Mqtt5Transport extends MqttTransport {
 
     c.onDisconnected = () {
       if (_closing) return;
-      final status = c.connectionStatus;
-      final reason = status?.disconnectMessage.reasonCode;
-      final text =
-          status?.disconnectionOrigin ==
-                  m5.MqttDisconnectionOrigin.brokerSolicited &&
-              reason != null
-          ? 'Broker disconnected: ${_humanize(reason.name)}'
-          : 'Connection lost';
-      connectionLost(text);
+      final reason = _brokerDisconnect;
+      connectionLost(switch (reason) {
+        null => 'Connection lost',
+        m5.MqttDisconnectReasonCode.sessionTakenOver =>
+          'Another client connected with the same client ID',
+        _ => 'Broker disconnected: ${_humanize(reason.name)}',
+      });
     };
     c.onSubscribed = (s) =>
         onSubscribeResult?.call(s.topic.rawTopic ?? '', true);
@@ -506,17 +596,18 @@ class _Mqtt5Transport extends MqttTransport {
       try {
         c.disconnect();
       } catch (_) {}
-      final refused = _refusedText(status);
-      throw MqttConnectError(refused ?? MqttTransport.describeError(e));
+      throw _refused(status) ??
+          MqttConnectError(MqttTransport.describeError(e));
     }
     if (c.connectionStatus?.state != m5.MqttConnectionState.connected) {
       _closing = true;
-      final refused = _refusedText(c.connectionStatus);
+      final refused = _refused(c.connectionStatus);
       try {
         c.disconnect();
       } catch (_) {}
-      throw MqttConnectError(refused ?? 'Connection refused');
+      throw refused ?? MqttConnectError('Connection refused');
     }
+    _watchAcks(c);
 
     _updatesSub = c.updates?.listen((batch) {
       for (final r in batch) {
@@ -560,6 +651,101 @@ class _Mqtt5Transport extends MqttTransport {
 
   static String? _nonEmpty(String? s) => s == null || s.isEmpty ? null : s;
 
+  /// Reason code of a DISCONNECT packet from the broker, if one arrived.
+  m5.MqttDisconnectReasonCode? _brokerDisconnect;
+
+  /// Reads PUBACK, PUBREC, PUBCOMP and DISCONNECT ourselves.
+  ///
+  /// mqtt5_client 5.0.0 reports a refused QoS 1 publish, but answers a refused
+  /// QoS 2 publish (error in PUBREC) as if it had been accepted, and throws on
+  /// a PUBCOMP it doesn't know.
+  void _watchAcks(_PatchedMqtt5Client c) {
+    final handler = c.connectionHandler;
+    if (handler is! m5s.MqttServerConnectionHandler) return;
+    // ignore: invalid_use_of_protected_member, the only place to see PUBREC
+    final registry = handler.messageProcessorRegistry;
+
+    void wrap(m5.MqttMessageType type, bool Function(m5.MqttMessage) before) {
+      final original = registry[type];
+      registry[type] = (m) {
+        if (!before(m)) return true;
+        return original == null ? true : original(m);
+      };
+    }
+
+    PublishAck ack(m5.MqttPublishReasonCode? code, String? reason) {
+      final ok =
+          code == null ||
+          code == m5.MqttPublishReasonCode.success ||
+          code == m5.MqttPublishReasonCode.notSet ||
+          code == m5.MqttPublishReasonCode.noMatchingSubscribers;
+      return PublishAck(
+        accepted: ok,
+        noSubscribers: code == m5.MqttPublishReasonCode.noMatchingSubscribers,
+        reason: ok
+            ? null
+            : _humanize(code.name) +
+                  (reason == null || reason.isEmpty ? '' : ' ($reason)'),
+      );
+    }
+
+    final noSubscribers = <int>{};
+    wrap(m5.MqttMessageType.publishAck, (m) {
+      final h = (m as m5.MqttPublishAckMessage).variableHeader!;
+      onPublishResult?.call(
+        h.messageIdentifier,
+        ack(h.reasonCode, h.reasonString),
+      );
+      return true;
+    });
+    wrap(m5.MqttMessageType.publishReceived, (m) {
+      final r = m as m5.MqttPublishReceivedMessage;
+      final result = ack(r.reasonCode, r.reasonString);
+      if (result.noSubscribers) noSubscribers.add(r.messageIdentifier);
+      if (result.accepted) return true;
+      // The exchange ends here: a refused message must not be released.
+      c.unacknowledged.remove(r.messageIdentifier);
+      onPublishResult?.call(r.messageIdentifier, result);
+      return false;
+    });
+    wrap(m5.MqttMessageType.publishComplete, (m) {
+      final id = (m as m5.MqttPublishCompleteMessage).messageIdentifier;
+      final known = c.unacknowledged.containsKey(id);
+      if (known) {
+        onPublishResult?.call(
+          id,
+          PublishAck(accepted: true, noSubscribers: noSubscribers.remove(id)),
+        );
+      }
+      return known;
+    });
+    wrap(m5.MqttMessageType.disconnect, (m) {
+      _brokerDisconnect = (m as m5.MqttDisconnectMessage).reasonCode;
+      sessionTakenOver =
+          _brokerDisconnect == m5.MqttDisconnectReasonCode.sessionTakenOver;
+      return true;
+    });
+  }
+
+  static MqttConnectError? _refused(m5.MqttConnectionStatus? status) {
+    final text = _refusedText(status);
+    if (text == null) return null;
+    return MqttConnectError(
+      text,
+      kind: switch (status!.reasonCode) {
+        m5.MqttConnectReasonCode.badUsernameOrPassword ||
+        m5.MqttConnectReasonCode.notAuthorized ||
+        m5.MqttConnectReasonCode.badAuthenticationMethod =>
+          ConnectFailure.authentication,
+        m5.MqttConnectReasonCode.clientIdentifierNotValid =>
+          ConnectFailure.clientId,
+        m5.MqttConnectReasonCode.unsupportedProtocolVersion =>
+          ConnectFailure.protocol,
+        _ => ConnectFailure.other,
+      },
+    );
+  }
+
   static String? _refusedText(m5.MqttConnectionStatus? status) {
     final code = status?.reasonCode;
     if (code == null ||
@@ -592,9 +778,12 @@ class _Mqtt5Transport extends MqttTransport {
   }
 
   @override
-  void publish(PublishRequest r) {
+  int? doPublish(PublishRequest r) {
     final c = _client;
-    if (c == null) throw StateError('Not connected');
+    // The library ignores messages sent while the socket is down.
+    if (c?.connectionStatus?.state != m5.MqttConnectionState.connected) {
+      throw StateError('Not connected');
+    }
     final msg = m5.MqttPublishMessage()
         .toTopic(r.topic)
         .withQos(m5.MqttQos.values[r.qos.clamp(0, 2)]);
@@ -625,7 +814,8 @@ class _Mqtt5Transport extends MqttTransport {
       msg.withMessageExpiryInterval(r.messageExpiryInterval!);
     }
     msg.publishData(Uint8Buffer()..addAll(r.payload));
-    c.publishUserMessage(msg);
+    final id = c!.publishUserMessage(msg);
+    return r.qos > 0 ? id : null;
   }
 
   @override
@@ -646,6 +836,10 @@ class _PatchedMqtt5Client extends m5s.MqttServerClient {
     super.port, {
     super.maxConnectionAttempts,
   }) : super.withPort();
+
+  /// QoS 1 and 2 publishes still waiting for the broker, by packet id.
+  Map<int, m5.MqttPublishMessage> get unacknowledged =>
+      publishingManager?.publishedMessages ?? {};
 
   dynamic _handler;
 

@@ -8,6 +8,8 @@ import '../../models/mqtt_message.dart';
 import '../../services/app_settings.dart';
 import '../theme.dart';
 import 'common.dart';
+import 'json_tree.dart';
+import 'publish_safety.dart';
 
 /// Produces syntax highlighted spans for (pretty printed) JSON text.
 class JsonHighlighter {
@@ -109,13 +111,15 @@ class PayloadView extends StatefulWidget {
   const PayloadView({
     super.key,
     required this.message,
-    this.maxHeight,
-    this.showToolbar = true,
+    this.previous,
+    this.fieldActions = const [],
   });
 
   final MqttMessageRecord message;
-  final double? maxHeight;
-  final bool showToolbar;
+
+  /// The message before [message]; changed JSON fields show their old value.
+  final MqttMessageRecord? previous;
+  final List<JsonFieldAction> fieldActions;
 
   @override
   State<PayloadView> createState() => _PayloadViewState();
@@ -127,6 +131,15 @@ class _PayloadViewState extends State<PayloadView> {
 
   /// Rendering huge payloads as rich text is slow; cap what we show.
   static const _renderLimit = 200 * 1024;
+
+  static String _kind(DecodedPayload d) {
+    if (d.isEmpty) return '';
+    return ' (${d.decoder ?? switch (d.kind) {
+          PayloadKind.json => 'JSON',
+          PayloadKind.text => 'text',
+          _ => 'binary',
+        }})';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -155,7 +168,19 @@ class _PayloadViewState extends State<PayloadView> {
     final image = format == PayloadFormat.auto
         ? ImageSniffer.detect(msg.payload)
         : null;
-    final Widget content = image != null
+    final asTree =
+        format == PayloadFormat.auto &&
+        image == null &&
+        d.isJson &&
+        (d.json is Map || d.json is List);
+    final Widget content = asTree
+        ? JsonTree(
+            json: d.json,
+            previous: widget.previous?.decoded.json,
+            dates: dates,
+            actions: widget.fieldActions,
+          )
+        : image != null
         ? ImagePayload(image: image)
         : d.isEmpty
         ? Text(
@@ -179,20 +204,13 @@ class _PayloadViewState extends State<PayloadView> {
     final body = Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: theme.brightness == Brightness.dark
-            ? const Color(0xFF12151A)
-            : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.6),
-        ),
+        color: theme.colorScheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(Corner.control),
+        border: Border.all(color: theme.colorScheme.outlineVariant),
       ),
-      constraints: widget.maxHeight == null
-          ? null
-          : BoxConstraints(maxHeight: widget.maxHeight!),
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(12),
-        child: _wrap
+        child: _wrap || asTree
             ? content
             : SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
@@ -205,52 +223,49 @@ class _PayloadViewState extends State<PayloadView> {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (widget.showToolbar)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        for (final f in PayloadFormat.values)
-                          Padding(
-                            padding: const EdgeInsets.only(right: 6),
-                            child: ChoiceChip(
-                              label: Text(f.label),
-                              showCheckmark: false,
-                              visualDensity: VisualDensity.compact,
-                              materialTapTargetSize:
-                                  MaterialTapTargetSize.shrinkWrap,
-                              selected: f == format,
-                              onSelected: (_) => setState(() => _format = f),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
+        Row(
+          children: [
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: DropdownButton<PayloadFormat>(
+                  value: format,
+                  underline: const SizedBox.shrink(),
+                  style: theme.textTheme.bodyMedium,
+                  items: [
+                    for (final f in PayloadFormat.values)
+                      DropdownMenuItem(
+                        value: f,
+                        child: Text(
+                          f == PayloadFormat.auto
+                              ? 'Decoded${_kind(d)}'
+                              : 'As ${f.label}',
+                        ),
+                      ),
+                  ],
+                  onChanged: (f) => setState(() => _format = f),
                 ),
-                IconButton(
-                  tooltip: _wrap ? 'Disable line wrap' : 'Wrap lines',
-                  icon: Icon(_wrap ? Icons.wrap_text : Icons.notes),
-                  onPressed: () => setState(() => _wrap = !_wrap),
-                ),
-                IconButton(
-                  tooltip: 'Copy payload',
-                  icon: const Icon(Icons.copy_all_outlined),
-                  onPressed: () => copyToClipboard(
-                    context,
-                    format == PayloadFormat.auto && !d.isBinary
-                        ? (d.text ?? '')
-                        : text,
-                    what: 'Payload copied',
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
+            if (!asTree)
+              IconButton(
+                tooltip: _wrap ? 'Do not wrap lines' : 'Wrap lines',
+                icon: Icon(_wrap ? Icons.wrap_text : Icons.notes),
+                onPressed: () => setState(() => _wrap = !_wrap),
+              ),
+            IconButton(
+              tooltip: 'Copy payload',
+              icon: const Icon(Icons.copy_all_outlined),
+              onPressed: () => copyToClipboard(
+                context,
+                format == PayloadFormat.auto && !d.isBinary
+                    ? (d.text ?? '')
+                    : text,
+                what: truncated ? 'Copied the part shown' : 'Payload copied',
+              ),
+            ),
+          ],
+        ),
         body,
         if (plainDate != null)
           Padding(
@@ -277,7 +292,8 @@ class _PayloadViewState extends State<PayloadView> {
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Text(
-              'Showing first ${PayloadCodec.formatBytes(_renderLimit)} of output',
+              'Showing the first ${PayloadCodec.formatBytes(_renderLimit)}. Export the '
+              'message to get all of it.',
               style: theme.textTheme.bodySmall,
             ),
           ),
@@ -295,9 +311,18 @@ class MessageMetaTable extends StatelessWidget {
   Widget build(BuildContext context) {
     final m = message;
     final rows = <(String, String)>[
-      ('Direction', m.outgoing ? 'Published by you' : 'Received'),
+      ('Direction', m.outgoing ? 'Published from this app' : 'Received'),
+      if (m.outgoing && m.delivery != null)
+        ('Delivery', describeDelivery(m).label),
       ('QoS', '${m.qos}'),
-      ('Retained', m.retain ? 'Yes' : 'No'),
+      (
+        'Retained',
+        m.outgoing
+            ? (m.retain ? 'Yes, the broker was asked to keep it' : 'No')
+            : m.retain
+            ? 'Yes, it may have been published long before it arrived'
+            : 'Not marked. Brokers leave the mark out for live messages.',
+      ),
       if (m.duplicate) ('Duplicate', 'Yes'),
       ('Size', PayloadCodec.formatBytes(m.size)),
       ('Type', m.decoded.decoder ?? m.decoded.kind.name.toUpperCase()),
@@ -310,37 +335,7 @@ class MessageMetaTable extends StatelessWidget {
       if (m.payloadFormatUtf8 != null) ('Payload format', 'UTF-8'),
       for (final e in m.userProperties.entries) ('⟨${e.key}⟩', e.value),
     ];
-    final theme = Theme.of(context);
-    return Column(
-      children: [
-        for (final r in rows)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 3),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  width: 128,
-                  child: Text(
-                    r.$1,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: SelectableText(
-                    r.$2,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-      ],
-    );
+    return Column(children: [for (final r in rows) FactRow(r.$1, r.$2)]);
   }
 }
 

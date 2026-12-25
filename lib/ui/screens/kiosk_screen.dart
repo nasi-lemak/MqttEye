@@ -118,10 +118,10 @@ class _StatusDot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (color, label) = switch (state) {
-      SessionState.connected => (AppTheme.success, 'Connected'),
+      SessionState.connected => (context.colors.success, 'Connected'),
       SessionState.connecting ||
-      SessionState.reconnecting => (AppTheme.warning, 'Reconnecting'),
-      _ => (AppTheme.danger, 'Offline'),
+      SessionState.reconnecting => (context.colors.warning, 'Reconnecting'),
+      _ => (context.colors.danger, 'Offline'),
     };
     return Tooltip(
       message: label,

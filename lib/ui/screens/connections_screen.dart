@@ -11,7 +11,9 @@ import '../../services/broker_session.dart';
 import '../../services/profile_store.dart';
 import '../../services/session_manager.dart';
 import '../../l10n/l10n.dart';
+import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/publish_safety.dart';
 import 'diagnostics_screen.dart';
 import 'profile_editor_screen.dart';
 import 'qr_screens.dart';
@@ -33,13 +35,7 @@ class ConnectionsScreen extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Row(
-          children: [
-            Icon(Icons.remove_red_eye_outlined),
-            SizedBox(width: 10),
-            Text('MqttEye', style: TextStyle(fontWeight: FontWeight.w700)),
-          ],
-        ),
+        title: const Text('MqttEye'),
         actions: [
           PopupMenuButton<String>(
             tooltip: context.l10n.importConnections,
@@ -76,7 +72,7 @@ class ConnectionsScreen extends StatelessWidget {
           ),
           IconButton(
             tooltip: context.l10n.recordings,
-            icon: const Icon(Icons.video_library_outlined),
+            icon: const Icon(Icons.fiber_manual_record_outlined),
             onPressed: () => Navigator.push(
               context,
               MaterialPageRoute(builder: (_) => const RecordingsScreen()),
@@ -92,18 +88,21 @@ class ConnectionsScreen extends StatelessWidget {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _edit(context, null),
-        icon: const Icon(Icons.add),
-        label: Text(context.l10n.newConnection),
-      ),
+      // The welcome page has its own button for this.
+      floatingActionButton: profiles.isEmpty
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: () => _edit(context, null),
+              icon: const Icon(Icons.add),
+              label: Text(context.l10n.newConnection),
+            ),
       body: profiles.isEmpty
           ? _Welcome(onAdd: () => _edit(context, null))
           : ReorderableListView.builder(
               padding: EdgeInsets.fromLTRB(12 + side, 8, 12 + side, 96),
               itemCount: profiles.length,
               onReorderItem: store.reorder,
-              footer: const _PublicBrokers(),
+              footer: const _MoreWays(),
               itemBuilder: (context, i) => Padding(
                 key: ValueKey(profiles[i].id),
                 padding: const EdgeInsets.only(bottom: 10),
@@ -235,6 +234,12 @@ class _ProfileCard extends StatelessWidget {
     final manager = context.read<SessionManager>();
     final session = manager.existing(profile.id);
     final theme = Theme.of(context);
+    final muted = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final noSecret = context.read<ProfileStore>().unreadableSecrets.contains(
+      profile.id,
+    );
 
     Widget content(SessionState state) => Card(
       clipBehavior: Clip.antiAlias,
@@ -244,62 +249,82 @@ class _ProfileCard extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Container(width: 5, color: Color(profile.color)),
+              Container(width: 4, color: Color(profile.color)),
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(14, 12, 4, 12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      Text(
+                        profile.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 2),
                       Row(
                         children: [
+                          if (!profile.isDemo) ...[
+                            Icon(
+                              profile.protocol.isSecure
+                                  ? Icons.lock_outline
+                                  : Icons.no_encryption_outlined,
+                              size: 14,
+                              color: muted?.color,
+                              semanticLabel: profile.protocol.isSecure
+                                  ? 'Encrypted'
+                                  : 'Not encrypted',
+                            ),
+                            const SizedBox(width: 6),
+                          ],
                           Expanded(
                             child: Text(
-                              profile.name,
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.w600,
-                              ),
+                              profile.uri,
+                              maxLines: 2,
                               overflow: TextOverflow.ellipsis,
+                              style: muted,
                             ),
                           ),
-                          Tag('MQTT ${profile.version.label}'),
                         ],
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        profile.uri,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 8),
+                      ProfileFlags(profile: profile),
+                      const SizedBox(height: 6),
                       Row(
                         children: [
                           StatusDot(state: state, size: 8),
                           const SizedBox(width: 6),
-                          Text(
-                            stateLabel(state),
-                            style: theme.textTheme.labelSmall,
+                          Expanded(
+                            child: Text(
+                              [
+                                stateLabel(state),
+                                if (session != null &&
+                                    session.tree.topicCount > 0)
+                                  '${Fmt.compact(session.tree.topicCount)} topics'
+                                else if (profile.lastConnected != null &&
+                                    state == SessionState.disconnected)
+                                  'last used ${Fmt.ago(profile.lastConnected!, DateTime.now())}',
+                                if (session != null &&
+                                    session.automations.isNotEmpty)
+                                  'publishing automatically',
+                                if (session?.isRecording ?? false) 'recording',
+                              ].join(' · '),
+                              style: muted,
+                            ),
                           ),
-                          if (session != null &&
-                              session.tree.topicCount > 0) ...[
-                            const SizedBox(width: 12),
-                            Text(
-                              '${Fmt.compact(session.tree.topicCount)} topics · '
-                              '${Fmt.compact(session.stats.messagesIn)} msgs',
-                              style: theme.textTheme.labelSmall,
-                            ),
-                          ] else if (profile.lastConnected != null &&
-                              state == SessionState.disconnected) ...[
-                            const SizedBox(width: 12),
-                            Text(
-                              'Last used ${Fmt.ago(profile.lastConnected!, DateTime.now())}',
-                              style: theme.textTheme.labelSmall,
-                            ),
-                          ],
                         ],
                       ),
+                      if (noSecret)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Text(
+                            'The saved password could not be read. Edit the '
+                            'connection to enter it again.',
+                            style: muted?.copyWith(
+                              color: context.colors.warning,
+                            ),
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -349,29 +374,28 @@ class _ProfileCard extends StatelessWidget {
               what: 'Connection copied to clipboard (without secrets)',
             );
           case 'disconnect':
-            manager.close(profile.id);
-          case 'delete':
-            final ok = await confirm(
-              context,
-              title: context.l10n.deleteConnectionTitle(profile.name),
-              confirmLabel: context.l10n.delete,
-              destructive: true,
-            );
-            if (ok) {
-              await manager.forget(profile.id);
-              await store.delete(profile.id);
+            await disconnectSafely(context, session!);
+            if (session.state == SessionState.disconnected) {
+              await manager.close(profile.id);
             }
+          case 'delete':
+            await _delete(context);
         }
       },
       itemBuilder: (_) => [
-        PopupMenuItem(value: 'edit', child: Text(context.l10n.edit)),
-        PopupMenuItem(
-          value: 'diagnose',
-          child: Text(context.l10n.checkConnection),
-        ),
-        PopupMenuItem(value: 'duplicate', child: Text(context.l10n.duplicate)),
-        PopupMenuItem(value: 'qr', child: Text(context.l10n.shareAsQr)),
-        PopupMenuItem(value: 'export', child: Text(context.l10n.copyAsJson)),
+        if (!profile.isDemo) ...[
+          PopupMenuItem(value: 'edit', child: Text(context.l10n.edit)),
+          PopupMenuItem(
+            value: 'diagnose',
+            child: Text(context.l10n.checkConnection),
+          ),
+          PopupMenuItem(
+            value: 'duplicate',
+            child: Text(context.l10n.duplicate),
+          ),
+          PopupMenuItem(value: 'qr', child: Text(context.l10n.shareAsQr)),
+          PopupMenuItem(value: 'export', child: Text(context.l10n.copyAsJson)),
+        ],
         if (session != null && session.state != SessionState.disconnected)
           PopupMenuItem(
             value: 'disconnect',
@@ -382,13 +406,72 @@ class _ProfileCard extends StatelessWidget {
     );
   }
 
+  Future<void> _delete(BuildContext context) async {
+    final manager = context.read<SessionManager>();
+    final store = context.read<ProfileStore>();
+    final recordings = await manager.recordingsOf(profile);
+    if (!context.mounted) return;
+    var alsoRecordings = false;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setState) => AlertDialog(
+          title: Text(ctx.l10n.deleteConnectionTitle(profile.name)),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Its settings, password and keys, dashboard, rules, saved '
+                  'messages, last values and snapshots are removed from this '
+                  'device. Nothing changes on the broker.',
+                ),
+                if (recordings.isNotEmpty)
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    controlAffinity: ListTileControlAffinity.leading,
+                    title: Text(
+                      'Also delete ${recordings.length} '
+                      'recording${recordings.length == 1 ? '' : 's'}',
+                    ),
+                    value: alsoRecordings,
+                    onChanged: (v) => setState(() => alsoRecordings = v!),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(ctx.l10n.cancel),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(ctx).colorScheme.error,
+                foregroundColor: Theme.of(ctx).colorScheme.onError,
+              ),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(ctx.l10n.delete),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    await manager.forget(profile.id);
+    await store.delete(profile.id);
+    if (alsoRecordings) {
+      for (final r in recordings) {
+        if (await r.file.exists()) await r.file.delete();
+      }
+    }
+  }
+
   void _open(BuildContext context) {
     final session = context.read<SessionManager>().sessionFor(profile);
     if (session.state == SessionState.disconnected) session.connect();
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => SessionScreen(session: session)),
-    );
+    openWorkspace(context, session);
   }
 }
 
@@ -398,67 +481,106 @@ class _Welcome extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 32, 16, 96),
+    final theme = Theme.of(context);
+    return CenteredList(
+      padding: const EdgeInsets.fromLTRB(16, 32, 16, 32),
       children: [
-        EmptyState(
-          icon: Icons.hub_outlined,
-          title: context.l10n.welcomeTitle,
-          message: context.l10n.welcomeMessage,
-          action: FilledButton.icon(
+        Text(context.l10n.welcomeTitle, style: theme.textTheme.titleLarge),
+        const SizedBox(height: 8),
+        Text(
+          context.l10n.welcomeMessage,
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 24),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FilledButton.icon(
             onPressed: onAdd,
             icon: const Icon(Icons.add),
             label: Text(context.l10n.addConnection),
           ),
         ),
-        const _PublicBrokers(),
+        const SizedBox(height: 16),
+        const _MoreWays(),
       ],
     );
   }
 }
 
-class _PublicBrokers extends StatelessWidget {
-  const _PublicBrokers();
+/// The demo and the public test brokers.
+class _MoreWays extends StatelessWidget {
+  const _MoreWays();
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            context.l10n.tryPublicBroker,
-            style: theme.textTheme.labelLarge?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+    final hasDemo = context.watch<ProfileStore>().profiles.any((p) => p.isDemo);
+    return Column(
+      children: [
+        if (!hasDemo)
+          ListTile(
+            leading: const Icon(Icons.science_outlined),
+            title: Text(context.l10n.demoTitle),
+            subtitle: Text(context.l10n.demoHint),
+            onTap: () => _demo(context),
+          ),
+        ListTile(
+          leading: const Icon(Icons.public),
+          title: Text(context.l10n.publicBrokers),
+          subtitle: Text(context.l10n.publicBrokersHint),
+          onTap: () => _public(context),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _demo(BuildContext context) async {
+    final manager = context.read<SessionManager>();
+    final demo = ConnectionProfile.demo();
+    await context.read<ProfileStore>().save(demo);
+    if (!context.mounted) return;
+    final session = manager.sessionFor(demo);
+    session.connect();
+    await openWorkspace(context, session);
+  }
+
+  Future<void> _public(BuildContext context) async {
+    final store = context.read<ProfileStore>();
+    final p = await showModalBottomSheet<ConnectionProfile>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (ctx) => SingleChildScrollView(
+        padding: const EdgeInsets.only(bottom: 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(
+                'These are run by other companies and open to everyone. '
+                'Anyone can read what you publish there, and you may receive '
+                'messages from strangers. The connections are not encrypted.\n\n'
+                'Picking one adds it to your list. MqttEye connects only when '
+                'you open it.',
+              ),
             ),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final p in ConnectionProfile.publicBrokers())
-                ActionChip(
-                  avatar: CircleAvatar(
-                    backgroundColor: Color(p.color),
-                    radius: 6,
-                  ),
-                  label: Text(p.name),
-                  onPressed: () async {
-                    final store = context.read<ProfileStore>();
-                    if (store.profiles.any((e) => e.host == p.host)) {
-                      showSnack(context, '${p.host} is already in your list');
-                      return;
-                    }
-                    await store.save(p);
-                  },
-                ),
-            ],
-          ),
-        ],
+            for (final b in ConnectionProfile.publicBrokers())
+              ListTile(
+                title: Text(b.name),
+                subtitle: Text(b.uri),
+                enabled: !store.profiles.any((e) => e.host == b.host),
+                trailing: store.profiles.any((e) => e.host == b.host)
+                    ? const Text('Added')
+                    : const Icon(Icons.add),
+                onTap: () => Navigator.pop(ctx, b),
+              ),
+          ],
+        ),
       ),
     );
+    if (p != null) await store.save(p);
   }
 }

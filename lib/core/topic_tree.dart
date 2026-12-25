@@ -48,6 +48,18 @@ class TopicNode {
   /// Last time any message arrived in this subtree.
   DateTime? subtreeUpdatedAt;
 
+  /// When this level first appeared, to hide newcomers while paused.
+  DateTime? firstSeen;
+
+  /// The message that was current at [t], or null when it is no longer in
+  /// memory (or there was none).
+  MqttMessageRecord? valueAt(DateTime t) {
+    for (final m in history.toList().reversed) {
+      if (!m.timestamp.isAfter(t)) return m;
+    }
+    return null;
+  }
+
   /// UI state; change it through [TopicTree.setExpanded].
   bool get expanded => _expanded;
   bool _expanded = false;
@@ -79,6 +91,33 @@ class TopicNode {
 
   @override
   String toString() => 'TopicNode($path)';
+}
+
+/// One line of the tree view. Levels that carry no value and lead to a single
+/// sub-level are folded into one row (`plant/hall-2/line-3`).
+class TreeRow {
+  const TreeRow(this.node, this.label, this.depth, this.folded);
+
+  /// The deepest node this row stands for.
+  final TopicNode node;
+
+  /// Level names from the parent row's node down to [node].
+  final String label;
+
+  /// Indentation level (number of rows above this one in its branch).
+  final int depth;
+
+  /// How many levels above [node] are part of this row.
+  final int folded;
+
+  /// [node] and the levels folded into it.
+  Iterable<TopicNode> get nodes sync* {
+    TopicNode? n = node;
+    for (var i = 0; i <= folded && n != null; i++) {
+      yield n;
+      n = n.parent;
+    }
+  }
 }
 
 /// Sorts topic levels "naturally" so that `sensor2` comes before `sensor10`.
@@ -163,7 +202,7 @@ class TopicTree {
     }
 
     // Fast path: known topics skip the (sorted, natural-compare) tree walk.
-    var node = _index[msg.topic] ?? _insert(msg.topic);
+    var node = _index[msg.topic] ?? _insert(msg.topic, msg.timestamp);
 
     final isNewTopic = !node.hasValue;
     final wasRetained = node.last?.retain ?? false;
@@ -183,11 +222,11 @@ class TopicTree {
     return node;
   }
 
-  TopicNode _insert(String topic) {
+  TopicNode _insert(String topic, DateTime at) {
     var node = root;
     for (final level in topic.split('/')) {
       node = node.children.putIfAbsent(level, () {
-        final n = TopicNode._(level, node);
+        final n = TopicNode._(level, node)..firstSeen = at;
         _index[n.path] = n;
         _structureVersion++;
         return n;
@@ -312,6 +351,81 @@ class TopicTree {
     _visibleCacheData = data;
     _visibleCacheVersion = _structureVersion;
     return out;
+  }
+
+  /// Like [visibleNodes], as rows with single-child levels folded together.
+  /// The same list instance is returned until something changed.
+  List<TreeRow> visibleRows({
+    String query = '',
+    TopicSort sort = TopicSort.name,
+    Map<String, String> names = const {},
+  }) {
+    final nodes = visibleNodes(query: query, sort: sort, names: names);
+    if (identical(nodes, _rowsFor)) return _rows;
+    bool leadsOn(TopicNode n) =>
+        !n.hasValue && n.children.length == 1 && !names.containsKey(n.path);
+    final rows = <TreeRow>[];
+    final depths = <TopicNode, int>{};
+    void add(TopicNode start) {
+      var n = start;
+      var folded = 0;
+      final label = StringBuffer(n.name.isEmpty ? '∅' : n.name);
+      while (leadsOn(n)) {
+        n = n.children.values.first;
+        folded++;
+        label.write('/${n.name.isEmpty ? '∅' : n.name}');
+      }
+      final depth = start.parent == null || start.parent!.isRoot
+          ? 0
+          : (depths[start.parent] ?? 0) + 1;
+      depths[n] = depth;
+      rows.add(TreeRow(n, label.toString(), depth, folded));
+    }
+
+    if (query.trim().isEmpty) {
+      // Walk again rather than using [nodes]: a folded row can be open while
+      // the levels inside it are not.
+      void walk(TopicNode parent) {
+        for (final c in _ordered(parent, sort)) {
+          add(c);
+          final n = rows.last.node;
+          if (n.expanded) walk(n);
+        }
+      }
+
+      walk(root);
+    } else {
+      for (final n in nodes) {
+        final up = n.parent!;
+        if (up.isRoot || !leadsOn(up)) add(n);
+      }
+    }
+    _rows = rows;
+    _rowsFor = nodes;
+    return _rows;
+  }
+
+  List<TopicNode>? _rowsFor;
+  List<TreeRow> _rows = const [];
+
+  /// Opens or closes [row], including the levels folded into it, so it looks
+  /// the same when one of those gains another child.
+  void setRowExpanded(TreeRow row, bool expanded) {
+    for (final n in row.nodes) {
+      n._expanded = expanded;
+    }
+    _structureVersion++;
+  }
+
+  /// Opens everything above [topic]. False when there is no such topic.
+  bool reveal(String topic) {
+    final n = _index[topic];
+    if (n == null) return false;
+    for (final a in n.ancestors) {
+      a._expanded = true;
+    }
+    _structureVersion++;
+    return true;
   }
 
   Iterable<TopicNode> _ordered(TopicNode n, TopicSort sort) {
