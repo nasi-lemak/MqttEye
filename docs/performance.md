@@ -17,7 +17,7 @@ as freezing.
 | App idle, connected | | 20 ms | 322–333 MB¹ |
 | 100 msg/s, 500 topics | all | 41 ms | 346 MB |
 | 1,000 msg/s, 500 topics | all | 55 ms | 380 MB |
-| 5,000 msg/s, 10,000 topics, tree expanded | all 34,978 | 52 ms | 371 MB |
+| 5,000 msg/s, 10,000 topics, tree expanded³ | all 34,983 | 61 ms | 387 MB |
 | 5,000 msg/s into 50,000 topics, 12 levels deep | all 49,980 | 75 ms | 410 MB |
 | 5,000 msg/s, Stream tab, MQTT 5 | all 24,986 | 65 ms | 364 MB |
 | 50,000 retained messages on connect | all, in 2 s | 75 ms | 402 MB |
@@ -26,6 +26,8 @@ as freezing.
 
 ¹ Including the software renderer, which a phone doesn't need.
 ² Measured before the change below; it does not concern this load.
+³ Repeated with the final version of this branch; the others are from shortly
+before, when list rows were simpler.
 
 Frame times are left out: this machine draws in software (40–70 ms a frame),
 which says nothing about a phone. Building a frame took 0.3–3 ms (median per
@@ -43,10 +45,10 @@ and works in slices of at most 8 ms:
 | Transport alone, debug mode, 3 s of traffic | Before | After |
 | --- | --- | --- |
 | MQTT 5, 5,000 msg/s | 30,574 ms | 48 ms |
-| MQTT 3.1.1, about 34,000 msg/s | 13,860 ms³ | 72 ms |
-| MQTT 5, about 31,000 msg/s | 16,565 ms³ | 69 ms |
+| MQTT 3.1.1, about 34,000 msg/s | 13,860 ms⁴ | 72 ms |
+| MQTT 5, about 31,000 msg/s | 16,565 ms⁴ | 69 ms |
 
-³ With the first version of the fix, without slices.
+⁴ With the first version of the fix, without slices.
 
 `test/flood_test.dart` keeps this from coming back: 40,000 messages in one go
 through the real libraries, on every test run.

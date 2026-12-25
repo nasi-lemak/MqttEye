@@ -25,7 +25,7 @@
 <img src="docs/screenshots/13_tablet_stream.png" width="410" alt="Tablet: stream">
 </p>
 
-More: [what changed](CHANGELOG.md) · [privacy](docs/privacy.md) · [measured performance](docs/performance.md) · [product review and open points](docs/ux-review.md)
+More: [what changed](CHANGELOG.md) · [before and after](docs/before-after.md) · [privacy](docs/privacy.md) · [measured performance](docs/performance.md) · [product review and open points](docs/ux-review.md)
 
 ## Start without a broker
 
@@ -35,7 +35,7 @@ More: [what changed](CHANGELOG.md) · [privacy](docs/privacy.md) · [measured pe
 
 ### Safe on a live system
 - **Read-only connections** never publish, from any screen: the rule is enforced below every feature, including auto-responders, sequences, dashboards, replay and the last will.
-- **Production brokers** are marked in red everywhere and ask before publishing. You can allow it for five minutes at a time.
+- **Production brokers** are marked in red everywhere and ask before publishing. You can let single messages through for five minutes, with the time left on screen; replays, device commands and anything automatic always ask.
 - **Honest delivery states.** QoS 0 is only ever "sent". QoS 1 and 2 are "waiting", then "acknowledged by the broker", "refused" with its reason (MQTT 5), "no answer" or "unknown" when the connection ended first. An acknowledgement never claims that a device received or did anything. MQTT 3.1.1 brokers can't refuse a message, and the app says so.
 - **Everything automatic is visible.** Repeats, sequences, responders and replays show in one bar on every tab, with one button that stops them all.
 - The broker's name stands next to the Publish button, and tapping it at the top switches brokers. Drafts, filters, tabs and expanded topics stay as you left them.
@@ -161,7 +161,7 @@ More: [what changed](CHANGELOG.md) · [privacy](docs/privacy.md) · [measured pe
 - Tiles warn when their topic isn't covered by a subscription. "Add to dashboard" on any topic makes a value tile.
 
 ### Alerts
-- Rules such as *"notify me when `sensors/+/temperature` > 30"*, *"when `status` equals `offline`"*, *"when the value changes"* or *"on any message"*. Rules can match wildcard topics and JSON fields.
+- Rules such as *"notify me when `sensors/+/temperature` > 30"*, *"when `status` equals `offline`"*, *"when the value changes"*, *"on any message"* or *"no message for 5 minutes"* (counting only time the app was connected). Rules can match wildcard topics and JSON fields.
 - A snackbar appears while you're in the app, and a system notification when it's in the background. On Android, combine this with *Stay connected in background* to be alerted while you use other apps.
 - Each rule has a cooldown per topic and can ignore retained messages, so reconnecting doesn't flood you. Each connection keeps an alert history, and a bell badge shows unread alerts.
 

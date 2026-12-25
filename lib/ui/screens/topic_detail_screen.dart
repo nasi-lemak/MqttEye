@@ -131,8 +131,11 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
                 _menuButton(context, node, canPublish),
               ],
               bottom: TabBar(
-                // With large fonts the names don't fit side by side.
-                isScrollable: MediaQuery.textScalerOf(context).scale(10) > 13,
+                // With large fonts or on the smallest phones the names don't fit
+                // side by side.
+                isScrollable:
+                    MediaQuery.textScalerOf(context).scale(10) > 13 ||
+                    MediaQuery.sizeOf(context).width < 350,
                 tabs: const [
                   Tab(text: 'Value'),
                   Tab(text: 'History'),

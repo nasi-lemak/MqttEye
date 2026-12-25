@@ -12,7 +12,12 @@ The reasons and evidence are in [docs/ux-review.md](docs/ux-review.md).
 - One bar on every tab for repeats, sequences, responders and replays, with one Stop.
 - Clearing a retained message always says what it does and asks first.
 
+- "Don't ask again" on production covers single messages for five minutes, shows the time left and can be ended. Replays, commands, sequences and replies always ask, and the question shows what will be sent.
+
 ### Reliability
+- Fixed: with a full disk a recording claimed to continue, and Stop hung. Recordings cut off by a crash can be opened.
+- Topics are no longer called late or overdue for time the app was not connected.
+- A connection that worked before is retried when there is no network at the start.
 - Fixed: the app froze when about 5,000 messages a second arrived.
 - Fixed: history had no limit in bytes and could use up the memory.
 - Fixed: MQTT 5 connections that dropped showed a programming error.
@@ -32,6 +37,10 @@ The reasons and evidence are in [docs/ux-review.md](docs/ux-review.md).
 - JSON as a tree to fold, changed fields marked, values and paths to copy.
 - Charts start with the field that changes and leave gaps where data is missing.
 - Jumps between a topic, its messages in the stream, and the tree.
+
+- Alerts can report silence: "no message for 5 minutes".
+- History holds still while you scroll or pick messages.
+- Lists show measurements before timestamps, and long topics keep their end.
 
 ### Look
 - A new, quieter theme with checked contrast in light and dark.
