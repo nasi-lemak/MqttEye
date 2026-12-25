@@ -25,7 +25,7 @@
 <img src="docs/screenshots/13_tablet_stream.png" width="410" alt="Tablet: stream">
 </p>
 
-More: [what changed](CHANGELOG.md) · [before and after](docs/before-after.md) · [privacy](docs/privacy.md) · [measured performance](docs/performance.md) · [product review and open points](docs/ux-review.md)
+More: [what changed](CHANGELOG.md) · [before and after](docs/before-after.md) · [privacy](docs/privacy.md) · [measured performance](docs/performance.md) · [checklist for real phones](docs/device-acceptance.md) · [product review and open points](docs/ux-review.md)
 
 ## Start without a broker
 
@@ -125,7 +125,7 @@ More: [what changed](CHANGELOG.md) · [before and after](docs/before-after.md) �
 - Every message received and published, newest first, colored by topic
 - Filter by text or by **MQTT wildcard** (`a/+/c`, `x/#`), optionally searching payloads too. You can also filter by direction and show only retained messages.
 - **Pause** freezes the view while messages keep arriving, and jumps to a topic and back keep your place
-- Export as **JSON or CSV** through the share sheet
+- Export as **JSON or CSV** through the share sheet. Passwords, personal data, positions and addresses are hidden unless you choose the original, with a preview of what is hidden. Histories and recordings work the same way.
 
 ### Publish
 - Topic autocomplete from topics you've already seen
@@ -208,12 +208,15 @@ tool/
 
 ## Translations
 
-Strings are managed with Flutter's `gen-l10n`. English lives in `lib/l10n/app_en.arb`; only the connections screen and the workspace navigation go through it so far. The other screens are English only. To add a language:
+The app speaks English, Simplified Chinese and Malay. It follows the phone, or the choice under Settings, Language. Topics, payloads, protocol names (QoS, Client ID, `$SYS`) and exported files are never translated. The Chinese and Malay texts were written by an AI and **have not been read by a native speaker yet**.
 
-1. Copy `lib/l10n/app_en.arb` to `app_<code>.arb` (for example `app_de.arb`), change `@@locale` and translate the values.
-2. Run `flutter gen-l10n` (or any `flutter run`/`build`), then commit the generated files in `lib/l10n/`.
+Texts are managed with Flutter's `gen-l10n`; English in `lib/l10n/app_en.arb` is the template. Use `context.l10n.someKey` in widgets and the global `l10n` elsewhere (both from `lib/l10n/l10n.dart`). Never decide anything by a translated text. To add a language:
 
-In widgets, use `context.l10n.someKey` (from `lib/l10n/l10n.dart`). It falls back to English when a widget is shown without the app's localizations, such as in tests.
+1. Copy `app_en.arb` to `app_<code>.arb`, translate the values and run `flutter gen-l10n`.
+2. Add it to `appLanguages` in `lib/l10n/l10n.dart`.
+3. For the systems: `android/app/src/main/res/xml/locales_config.xml`, and on iOS `CFBundleLocalizations` in `Info.plist` plus an `InfoPlist.strings` with the permission texts.
+
+`test/l10n_test.dart` checks that every text exists in every language with the same placeholders, and `test/layout_test.dart` that the screens fit.
 
 ## Release signing (Android)
 
@@ -247,6 +250,8 @@ flutter test test/integration
 MQTTEYE_SCREENSHOTS=1 flutter test test/screenshots --update-goldens
 ```
 
-CI (`.github/workflows/ci.yml`) runs static analysis and the unit, widget and integration tests on every push (Linux only, a few minutes). The Android release builds (APK and AAB) and the unsigned iOS build are slow, and on a private repo macOS minutes count 10×, so they only run when started by hand (**Actions → CI → Run workflow**, with an option to include iOS) or when you push a `v*` tag. Build artifacts are kept for 7 days.
+CI (`.github/workflows/ci.yml`) tests each change once, on Linux: a pull request on every push to it, and the default branch when something lands there. A branch without a pull request isn't tested by itself. Android and iOS builds are slow, and on a private repo macOS minutes count 10×, so they only run when started by hand (**Actions → CI → Run workflow**, with an option to include iOS) or for a `v*` tag. A test APK is kept for 3 days, the APK and AAB of a tag for 90 days.
+
+Before a release, go through the [checklist for real phones](docs/device-acceptance.md).
 
 The app icon and splash screen are generated from `assets/icon/` with `dart run flutter_launcher_icons` and `dart run flutter_native_splash:create`.

@@ -40,7 +40,7 @@ Future<void> main() async {
   );
   unawaited(sessions.purgeOrphans());
   unawaited(Exporter.cleanUp());
-  BackgroundConnection(sessions, settings);
+  final background = BackgroundConnection(sessions, settings);
   final appLock = AppLock(settings)..attach();
 
   runApp(
@@ -50,6 +50,9 @@ Future<void> main() async {
         ChangeNotifierProvider.value(value: store),
         ChangeNotifierProvider.value(value: sessions),
         ChangeNotifierProvider.value(value: appLock),
+        ChangeNotifierProvider<ValueNotifier<BackgroundProblem?>>.value(
+          value: background.problem,
+        ),
       ],
       child: MqttEyeApp(appLock: appLock),
     ),

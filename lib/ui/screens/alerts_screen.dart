@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/formatters.dart';
 import '../../core/json_path.dart';
 import '../../core/topic_matcher.dart';
 import '../../models/alert_rule.dart';
 import '../../services/alert_notifier.dart';
+import '../../services/app_settings.dart';
 import '../../services/broker_session.dart';
+import '../../services/keep_alive.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/topic_field.dart';
@@ -54,7 +57,16 @@ class _AlertsScreenState extends State<AlertsScreen> {
             label: Text(l10n.newRule),
             onPressed: () => showAlertRuleEditor(context, session),
           ),
-          body: TabBarView(children: [_rules(context), _history(context)]),
+          body: Column(
+            children: [
+              if (session.alertRules.any((r) => r.enabled)) const AlertReach(),
+              Expanded(
+                child: TabBarView(
+                  children: [_rules(context), _history(context)],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -400,5 +412,73 @@ class _RuleEditorState extends State<_RuleEditor> {
         ),
       ),
     );
+  }
+}
+
+/// Says when alerts will not reach the user, which no system does by itself.
+class AlertReach extends StatefulWidget {
+  const AlertReach({super.key, this.notifications});
+
+  /// Replaced in tests.
+  final SystemNotifications? notifications;
+
+  @override
+  State<AlertReach> createState() => _AlertReachState();
+}
+
+class _AlertReachState extends State<AlertReach> with WidgetsBindingObserver {
+  late final _notifications = widget.notifications ?? SystemNotifications();
+  bool? _allowed;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _check();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Back from the system settings, perhaps.
+    if (state == AppLifecycleState.resumed) _check();
+  }
+
+  Future<void> _check() async {
+    final allowed = await _notifications.allowed();
+    if (mounted) setState(() => _allowed = allowed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    StatusStrip strip(String text, [Widget? action]) => StatusStrip(
+      icon: Icons.notifications_paused_outlined,
+      color: context.colors.warning,
+      text: text,
+      action: action,
+    );
+    if (Theme.of(context).platform == TargetPlatform.iOS) {
+      return strip(l10n.alertsOnlyWhileOpenIos);
+    }
+    final settings = context.watch<AppSettings>();
+    if (!settings.backgroundConnection) {
+      return strip(
+        l10n.alertsOnlyWhileOpen,
+        TextButton(
+          onPressed: () => settings.backgroundConnection = true,
+          child: Text(l10n.stayConnectedAction),
+        ),
+      );
+    }
+    if (_allowed == false) return strip(l10n.alertsNotificationsOff);
+    return switch (context.watch<ValueNotifier<BackgroundProblem?>?>()?.value) {
+      BackgroundProblem.notAllowed => strip(l10n.backgroundNotStarted),
+      _ => const SizedBox.shrink(),
+    };
   }
 }

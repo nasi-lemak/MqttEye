@@ -250,6 +250,32 @@
       }
     }
   },
+  "backgroundEndedTitle": "Background connection ended",
+  "backgroundEndedByAndroid": "Android ended it: from version 15 it allows 6 hours a day. Nothing is received and no alert fires until you open MqttEye.",
+  "backgroundNotStarted": "Android did not allow the background connection. MqttEye only receives while it is open.",
+  "backgroundReconnecting": "Reconnecting to {name}",
+  "@backgroundReconnecting": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "backgroundConnectedOf": "Connected to {n} of {count} brokers",
+  "@backgroundConnectedOf": {
+    "placeholders": {
+      "n": {
+        "type": "Object"
+      },
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "alertsOnlyWhileOpenIos": "Alerts only fire while MqttEye is open: iOS pauses apps in the background.",
+  "alertsOnlyWhileOpen": "Alerts only fire while MqttEye is open.",
+  "stayConnectedAction": "Stay connected",
+  "alertsNotificationsOff": "Notifications are off for MqttEye, so alerts only show inside the app. Allow them in the system settings.",
   "theDeviceKeyIsNotValid": "The device key is not valid Base64",
   "version": "Version",
   "uptime": "Uptime",
@@ -2638,7 +2664,7 @@
   "keepScreenOn": "Keep screen on",
   "whileABrokerSessionIsOpen": "While a broker session is open",
   "stayConnectedInBackground": "Stay connected in background",
-  "keepsReceivingWhileTheAppIs": "Keeps receiving while the app is in the background, with an ongoing notification. Uses more battery.",
+  "keepsReceivingWhileTheAppIs": "Keeps receiving while the app is in the background, with an ongoing notification. Uses more battery. From Android 15 on, at most 6 hours a day.",
   "iosPausesAppsInTheBackground": "iOS pauses apps in the background, so connections close and reconnect automatically when you return.",
   "privacy": "Privacy",
   "appLock": "App lock",

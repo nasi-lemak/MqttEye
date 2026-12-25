@@ -435,6 +435,41 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get backgroundEndedTitle => 'Background connection ended';
+
+  @override
+  String get backgroundEndedByAndroid =>
+      'Android ended it: from version 15 it allows 6 hours a day. Nothing is received and no alert fires until you open MqttEye.';
+
+  @override
+  String get backgroundNotStarted =>
+      'Android did not allow the background connection. MqttEye only receives while it is open.';
+
+  @override
+  String backgroundReconnecting(Object name) {
+    return 'Reconnecting to $name';
+  }
+
+  @override
+  String backgroundConnectedOf(Object n, Object count) {
+    return 'Connected to $n of $count brokers';
+  }
+
+  @override
+  String get alertsOnlyWhileOpenIos =>
+      'Alerts only fire while MqttEye is open: iOS pauses apps in the background.';
+
+  @override
+  String get alertsOnlyWhileOpen => 'Alerts only fire while MqttEye is open.';
+
+  @override
+  String get stayConnectedAction => 'Stay connected';
+
+  @override
+  String get alertsNotificationsOff =>
+      'Notifications are off for MqttEye, so alerts only show inside the app. Allow them in the system settings.';
+
+  @override
   String get theDeviceKeyIsNotValid => 'The device key is not valid Base64';
 
   @override
@@ -3756,7 +3791,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get keepsReceivingWhileTheAppIs =>
-      'Keeps receiving while the app is in the background, with an ongoing notification. Uses more battery.';
+      'Keeps receiving while the app is in the background, with an ongoing notification. Uses more battery. From Android 15 on, at most 6 hours a day.';
 
   @override
   String get iosPausesAppsInTheBackground =>

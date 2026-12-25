@@ -772,6 +772,60 @@ abstract class AppLocalizations {
   /// **'in {time}'**
   String inTime(Object time);
 
+  /// No description provided for @backgroundEndedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Background connection ended'**
+  String get backgroundEndedTitle;
+
+  /// No description provided for @backgroundEndedByAndroid.
+  ///
+  /// In en, this message translates to:
+  /// **'Android ended it: from version 15 it allows 6 hours a day. Nothing is received and no alert fires until you open MqttEye.'**
+  String get backgroundEndedByAndroid;
+
+  /// No description provided for @backgroundNotStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'Android did not allow the background connection. MqttEye only receives while it is open.'**
+  String get backgroundNotStarted;
+
+  /// No description provided for @backgroundReconnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnecting to {name}'**
+  String backgroundReconnecting(Object name);
+
+  /// No description provided for @backgroundConnectedOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Connected to {n} of {count} brokers'**
+  String backgroundConnectedOf(Object n, Object count);
+
+  /// No description provided for @alertsOnlyWhileOpenIos.
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts only fire while MqttEye is open: iOS pauses apps in the background.'**
+  String get alertsOnlyWhileOpenIos;
+
+  /// No description provided for @alertsOnlyWhileOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Alerts only fire while MqttEye is open.'**
+  String get alertsOnlyWhileOpen;
+
+  /// No description provided for @stayConnectedAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Stay connected'**
+  String get stayConnectedAction;
+
+  /// No description provided for @alertsNotificationsOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications are off for MqttEye, so alerts only show inside the app. Allow them in the system settings.'**
+  String get alertsNotificationsOff;
+
   /// No description provided for @theDeviceKeyIsNotValid.
   ///
   /// In en, this message translates to:
@@ -5900,7 +5954,7 @@ abstract class AppLocalizations {
   /// No description provided for @keepsReceivingWhileTheAppIs.
   ///
   /// In en, this message translates to:
-  /// **'Keeps receiving while the app is in the background, with an ongoing notification. Uses more battery.'**
+  /// **'Keeps receiving while the app is in the background, with an ongoing notification. Uses more battery. From Android 15 on, at most 6 hours a day.'**
   String get keepsReceivingWhileTheAppIs;
 
   /// No description provided for @iosPausesAppsInTheBackground.

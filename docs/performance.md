@@ -33,6 +33,9 @@ Frame times are left out: this machine draws in software (40–70 ms a frame),
 which says nothing about a phone. Building a frame took 0.3–3 ms (median per
 second, 12.6 ms while 10,000 rows appeared).
 
+Preparing a redacted export of 50,000 messages (12 MB) took about 6 s in debug
+mode, in a second thread, so the app stays usable meanwhile.
+
 ## What the measurements changed
 
 **The app froze at 5,000 msg/s.** Both MQTT libraries keep received bytes in

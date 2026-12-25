@@ -390,6 +390,42 @@ class AppLocalizationsMs extends AppLocalizations {
   }
 
   @override
+  String get backgroundEndedTitle => 'Sambungan latar belakang telah tamat';
+
+  @override
+  String get backgroundEndedByAndroid =>
+      'Android menamatkannya: mulai versi 15, ia hanya membenarkan 6 jam sehari. Tiada apa-apa diterima dan tiada amaran dicetuskan sehingga anda membuka MqttEye.';
+
+  @override
+  String get backgroundNotStarted =>
+      'Android tidak membenarkan sambungan latar belakang. MqttEye hanya menerima semasa ia dibuka.';
+
+  @override
+  String backgroundReconnecting(Object name) {
+    return 'Menyambung semula ke $name';
+  }
+
+  @override
+  String backgroundConnectedOf(Object n, Object count) {
+    return 'Bersambung ke $n daripada $count broker';
+  }
+
+  @override
+  String get alertsOnlyWhileOpenIos =>
+      'Amaran hanya dicetuskan semasa MqttEye dibuka: iOS menjeda aplikasi di latar belakang.';
+
+  @override
+  String get alertsOnlyWhileOpen =>
+      'Amaran hanya dicetuskan semasa MqttEye dibuka.';
+
+  @override
+  String get stayConnectedAction => 'Kekal bersambung';
+
+  @override
+  String get alertsNotificationsOff =>
+      'Pemberitahuan dimatikan untuk MqttEye, jadi amaran hanya dipaparkan dalam aplikasi. Benarkannya dalam tetapan sistem.';
+
+  @override
   String get theDeviceKeyIsNotValid => 'Kunci peranti bukan Base64 yang sah';
 
   @override
@@ -3536,7 +3572,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get keepsReceivingWhileTheAppIs =>
-      'Terus menerima semasa aplikasi di latar belakang, dengan pemberitahuan berterusan. Menggunakan lebih banyak bateri.';
+      'Terus menerima semasa aplikasi di latar belakang, dengan pemberitahuan berterusan. Menggunakan lebih banyak bateri. Mulai Android 15, paling lama 6 jam sehari.';
 
   @override
   String get iosPausesAppsInTheBackground =>

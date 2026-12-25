@@ -32,8 +32,13 @@ lasts until the app is closed.
   (AES-256-GCM, key from PBKDF2-SHA256 with 150,000 rounds).
 - **Connection reports** leave out host, addresses, user, client ID and
   certificate names unless you choose to include them.
-- **Recordings and exported messages** contain payloads as received. Nothing
-  is removed from them.
+- **Exported messages, histories and recordings** can hide passwords, keys,
+  e-mail addresses, phone numbers, coordinates, network addresses, serial
+  numbers, anything binary and words you list. This is on by default. A
+  preview shows what will be hidden before anything leaves, and including the
+  original is a separate, deliberate choice. The data in the app is not
+  changed. **Hiding works by names and patterns: it can miss things**, for
+  example a secret in a field called `x1`. Look at the preview.
 - **The clipboard** can be read by other apps, and may be synchronised to your
   other devices. MqttEye does not clear it.
 - **Map images** come from openstreetmap.org, which sees the area you look at

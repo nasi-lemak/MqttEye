@@ -113,6 +113,30 @@ class SystemNotifications {
     }
   }
 
+  /// Whether the system shows notifications of this app; null if unknown.
+  Future<bool?> allowed() async {
+    if (!isSupported) return null;
+    try {
+      await _init();
+      if (Platform.isAndroid) {
+        return await _plugin
+            .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin
+            >()
+            ?.areNotificationsEnabled();
+      }
+      final p = await _plugin
+          .resolvePlatformSpecificImplementation<
+            IOSFlutterLocalNotificationsPlugin
+          >()
+          ?.checkPermissions();
+      return p?.isEnabled;
+    } catch (e) {
+      debugPrint('Notification permission unknown: $e');
+      return null;
+    }
+  }
+
   Future<void> show({required String title, required String body}) async {
     if (!isSupported) return;
     try {

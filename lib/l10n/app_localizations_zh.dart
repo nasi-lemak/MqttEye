@@ -384,6 +384,39 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
+  String get backgroundEndedTitle => '后台连接已结束';
+
+  @override
+  String get backgroundEndedByAndroid =>
+      'Android 已将其结束：从 Android 15 起每天只允许 6 小时。在您打开 MqttEye 之前，不会收到任何消息，也不会触发告警。';
+
+  @override
+  String get backgroundNotStarted => 'Android 不允许后台连接。MqttEye 只有在打开时才会接收消息。';
+
+  @override
+  String backgroundReconnecting(Object name) {
+    return '正在重新连接到 $name';
+  }
+
+  @override
+  String backgroundConnectedOf(Object n, Object count) {
+    return '已连接到 $count 个 Broker 中的 $n 个';
+  }
+
+  @override
+  String get alertsOnlyWhileOpenIos => '只有在打开 MqttEye 时才会触发告警：iOS 会暂停后台应用。';
+
+  @override
+  String get alertsOnlyWhileOpen => '只有在打开 MqttEye 时才会触发告警。';
+
+  @override
+  String get stayConnectedAction => '保持连接';
+
+  @override
+  String get alertsNotificationsOff =>
+      'MqttEye 的通知已关闭，因此告警只显示在应用内。请在系统设置中允许通知。';
+
+  @override
   String get theDeviceKeyIsNotValid => '设备密钥不是有效的 Base64';
 
   @override
@@ -3428,7 +3461,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get stayConnectedInBackground => '在后台保持连接';
 
   @override
-  String get keepsReceivingWhileTheAppIs => '应用在后台时继续接收，并显示常驻通知。耗电更多。';
+  String get keepsReceivingWhileTheAppIs =>
+      '应用在后台时继续接收，并显示常驻通知。耗电更多。从 Android 15 起每天最多 6 小时。';
 
   @override
   String get iosPausesAppsInTheBackground =>
