@@ -310,6 +310,19 @@ class _TopicTreeTabState extends State<TopicTreeTab> {
               ),
             ),
           ),
+          if (tree.messagesOnIgnoredTopics > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 4, left: 4, right: 8),
+              child: Text(
+                'Topic limit reached (${Fmt.compact(tree.maxTopics)}). '
+                '${Fmt.compact(tree.messagesOnIgnoredTopics)} messages on '
+                'other topics are only in the stream. Subscribe to fewer '
+                'topics to see them here.',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: context.colors.warning,
+                ),
+              ),
+            ),
         ],
       ),
     );

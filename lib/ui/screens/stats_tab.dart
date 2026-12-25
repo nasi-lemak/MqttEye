@@ -145,6 +145,18 @@ class _StatsTabState extends State<StatsTab> {
             ),
           ],
         ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+          child: Text(
+            'History in memory: '
+            '${PayloadCodec.formatBytes(session.tree.historyCost)} of at most '
+            '${PayloadCodec.formatBytes(session.tree.maxHistoryCost)}.'
+            '${session.tree.memoryTrims > 0 ? ' The limit was reached, so older messages were dropped. Every topic keeps its latest value.' : ''}',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
         const SizedBox(height: 12),
         Card(
           child: Padding(

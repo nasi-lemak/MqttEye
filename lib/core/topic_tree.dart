@@ -1,4 +1,5 @@
 import 'dart:collection';
+import 'dart:math';
 
 import '../models/mqtt_message.dart';
 
@@ -35,6 +36,9 @@ class TopicNode {
 
   /// Messages received on exactly this topic, newest last.
   final ListQueue<MqttMessageRecord> history = ListQueue<MqttMessageRecord>();
+
+  /// Memory used by [history], as counted by [messageCost].
+  int historyCost = 0;
 
   /// Number of messages received on exactly this topic.
   int messageCount = 0;
@@ -155,9 +159,41 @@ bool _isDigit(String chunk) {
 
 /// A tree of every topic seen during a session, similar to MQTT Explorer.
 class TopicTree {
-  TopicTree({this.maxHistoryPerTopic = 100});
+  TopicTree({
+    this.maxHistoryPerTopic = 100,
+    this.maxHistoryCost = 96 * 1024 * 1024,
+    this.maxTopics = 200000,
+  });
 
   int maxHistoryPerTopic;
+
+  /// Limit for all histories together, in bytes as counted by [messageCost].
+  /// Without it, 200 messages each on 50,000 topics, or a few cameras, would
+  /// use more memory than a phone gives an app.
+  final int maxHistoryCost;
+
+  /// Topics beyond this are not added: a client that puts a new number into
+  /// every topic would otherwise fill the memory.
+  final int maxTopics;
+
+  /// What keeping [m] costs: its payload plus about what the objects around
+  /// it take.
+  static int messageCost(MqttMessageRecord m) => m.size + 300;
+
+  /// When to trim next. Above [maxHistoryCost] if the latest values alone
+  /// need more, which can't be trimmed.
+  late int _trimAbove = maxHistoryCost;
+
+  int get historyCost => _historyCost;
+  int _historyCost = 0;
+
+  /// How often old messages were dropped to stay below [maxHistoryCost].
+  int get memoryTrims => _memoryTrims;
+  int _memoryTrims = 0;
+
+  /// Messages on topics that were not added because of [maxTopics].
+  int get messagesOnIgnoredTopics => _ignored;
+  int _ignored = 0;
 
   final TopicNode root = TopicNode.root();
   final Map<String, TopicNode> _index = {};
@@ -193,7 +229,8 @@ class TopicTree {
   TopicNode? find(String topic) => _index[topic];
 
   /// Adds [msg] to the tree. Returns the node the message was stored on, or
-  /// null when the message deleted a retained topic.
+  /// null when the message deleted a retained topic or [maxTopics] is
+  /// reached.
   TopicNode? add(MqttMessageRecord msg) {
     // An empty retained message deletes the retained value on the broker.
     if (msg.retain && msg.payload.isEmpty) {
@@ -202,7 +239,14 @@ class TopicTree {
     }
 
     // Fast path: known topics skip the (sorted, natural-compare) tree walk.
-    var node = _index[msg.topic] ?? _insert(msg.topic, msg.timestamp);
+    var node = _index[msg.topic];
+    if (node == null) {
+      if (_index.length >= maxTopics) {
+        _ignored++;
+        return null;
+      }
+      node = _insert(msg.topic, msg.timestamp);
+    }
 
     final isNewTopic = !node.hasValue;
     final wasRetained = node.last?.retain ?? false;
@@ -210,7 +254,11 @@ class TopicTree {
     // A level that gains a value of its own can't be folded away any more.
     if (isNewTopic && node.hasChildren) _structureVersion++;
     node.history.addLast(msg);
+    final cost = messageCost(msg);
+    node.historyCost += cost;
+    _historyCost += cost;
     _trim(node, msg.timestamp);
+    if (_historyCost > _trimAbove) _trimToBudget();
     node.messageCount++;
     _dataVersion++;
 
@@ -245,6 +293,8 @@ class TopicTree {
     if (node == null || !node.hasValue) return;
     if (node.last!.retain) _retained--;
     node.history.clear();
+    _historyCost -= node.historyCost;
+    node.historyCost = 0;
     TopicNode? n = node;
     while (n != null) {
       n.subtreeTopicCount--;
@@ -297,22 +347,56 @@ class TopicTree {
     final h = node.history;
     if (longHistoryAge > Duration.zero && _longTopics.contains(node.path)) {
       while (h.length > longHistoryMaxPoints) {
-        h.removeFirst();
+        _dropFirst(node);
       }
       final cutoff = now.subtract(longHistoryAge);
       // Keep at least the normal amount, however old.
       while (h.length > maxHistoryPerTopic &&
           h.first.timestamp.isBefore(cutoff)) {
-        h.removeFirst();
+        _dropFirst(node);
       }
       return;
     }
     while (h.length > maxHistoryPerTopic) {
-      h.removeFirst();
+      _dropFirst(node);
     }
   }
 
+  void _dropFirst(TopicNode node) {
+    final cost = messageCost(node.history.removeFirst());
+    node.historyCost -= cost;
+    _historyCost -= cost;
+  }
+
+  /// Drops old messages, from the topics using most memory first, until a
+  /// quarter of the budget is free. Every topic keeps its latest value.
+  void _trimToBudget() {
+    _memoryTrims++;
+    final goal = maxHistoryCost * 3 ~/ 4;
+    var limit = 0;
+    for (final n in _index.values) {
+      if (n.historyCost > limit) limit = n.historyCost;
+    }
+    while (_historyCost > goal && limit > 1) {
+      limit ~/= 2;
+      for (final n in _index.values) {
+        while (n.historyCost > limit && n.history.length > 1) {
+          _dropFirst(n);
+        }
+        if (_historyCost <= goal) {
+          _trimAbove = maxHistoryCost;
+          return;
+        }
+      }
+    }
+    _trimAbove = max(maxHistoryCost, _historyCost + maxHistoryCost ~/ 8);
+  }
+
   void clear() {
+    _historyCost = 0;
+    _trimAbove = maxHistoryCost;
+    _memoryTrims = 0;
+    _ignored = 0;
     root.children.clear();
     root.subtreeMessageCount = 0;
     root.subtreeTopicCount = 0;

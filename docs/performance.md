@@ -1,0 +1,74 @@
+# Performance measurements
+
+Measured on 25 December 2026 on a 4-core x86-64 Linux VM without a graphics
+card, with Mosquitto on the same machine. These are **not phone numbers**: a
+phone has a slower processor but a real GPU. They show how the app scales and
+that nothing grows without limit. Measure on your own devices before relying
+on a figure.
+
+How: `tool/load/main_load.dart` is the real app in a release build with a
+connection opened automatically; `tool/load/publish.py` sends the traffic.
+Once a second it prints what arrived, the longest time the UI thread was busy
+without a break ("stall"), and memory. A stall below about 100 ms is not felt
+as freezing.
+
+| Load | Received | Longest stall | Memory at the end |
+| --- | --- | --- | --- |
+| App idle, connected | | 20 ms | 322–333 MB¹ |
+| 100 msg/s, 500 topics | all | 41 ms | 346 MB |
+| 1,000 msg/s, 500 topics | all | 55 ms | 380 MB |
+| 5,000 msg/s, 10,000 topics, tree expanded | all 34,978 | 52 ms | 371 MB |
+| 5,000 msg/s into 50,000 topics, 12 levels deep | all 49,980 | 75 ms | 410 MB |
+| 5,000 msg/s, Stream tab, MQTT 5 | all 24,986 | 65 ms | 364 MB |
+| 50,000 retained messages on connect | all, in 2 s | 75 ms | 402 MB |
+| Two brokers connected, 2,500 msg/s on one² | all | 77 ms | 362 MB |
+| 25 payloads of 1 MB per second, 8 s | all 199 | 107 ms | 615 MB, level since second 5 |
+
+¹ Including the software renderer, which a phone doesn't need.
+² Measured before the change below; it does not concern this load.
+
+Frame times are left out: this machine draws in software (40–70 ms a frame),
+which says nothing about a phone. Building a frame took 0.3–3 ms (median per
+second, 12.6 ms while 10,000 rows appeared).
+
+## What the measurements changed
+
+**The app froze at 5,000 msg/s.** Both MQTT libraries keep received bytes in
+one list and re-read and move it for every message. When traffic arrived
+faster than that, the backlog slowed it further. With MQTT 5 the app did not
+respond for 30.6 s after 3 s of traffic; the app under full load never
+recovered while it was watched. Now the app cuts the input into packets itself
+and works in slices of at most 8 ms:
+
+| Transport alone, debug mode, 3 s of traffic | Before | After |
+| --- | --- | --- |
+| MQTT 5, 5,000 msg/s | 30,574 ms | 48 ms |
+| MQTT 3.1.1, about 34,000 msg/s | 13,860 ms³ | 72 ms |
+| MQTT 5, about 31,000 msg/s | 16,565 ms³ | 69 ms |
+
+³ With the first version of the fix, without slices.
+
+`test/flood_test.dart` keeps this from coming back: 40,000 messages in one go
+through the real libraries, on every test run.
+
+**History had no limit in bytes**, only 200 messages per topic. 50 kept
+camera pictures on a few topics would have been enough to end the app.
+
+## Limits
+
+| What | Limit | What the app does and says |
+| --- | --- | --- |
+| Messages per topic | 200 (Settings) | History tab says how many are gone |
+| All histories of a connection | 96 MB | Drops old messages of the biggest topics; every topic keeps its latest value; Statistics shows use and says when it happened |
+| Stream | 5,000 messages (Settings) or 64 MB | Says how many left the stream |
+| Topics in the tree | 200,000 | Says so above the tree; messages remain in the stream |
+| Received but not processed | 64 MB | Notice from 256 KB on; above the limit the connection is closed with the reason |
+
+To keep everything, record to a file.
+
+## Not measured
+
+- Real phones and tablets, battery use, and mobile networks.
+- Sessions longer than a few minutes. The limits above are tested to hold,
+  but no session of hours has been run.
+- Android and iOS stopping the app in the background.

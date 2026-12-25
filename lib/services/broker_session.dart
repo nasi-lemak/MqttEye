@@ -164,6 +164,11 @@ class BrokerSession extends ChangeNotifier {
 
   SessionState get state => _state;
   bool get isConnected => _state == SessionState.connected;
+
+  /// More arrives than this device can process, so what is on screen lags
+  /// behind.
+  bool get isBehind => (_transport?.backlog ?? 0) > 256 * 1024;
+
   bool get isBusy =>
       _state == SessionState.connecting || _state == SessionState.reconnecting;
   String? get error => _error;
@@ -238,6 +243,13 @@ class BrokerSession extends ChangeNotifier {
     t.readOnly = p.readOnly;
     t.onSubscribeResult = _onSubscribeResult;
     t.onPublishResult = _onPublishResult;
+    var unreadable = 0;
+    t.onUnreadablePacket = (error) {
+      // The first few are enough to investigate.
+      if (++unreadable <= 5) {
+        _log(EventLevel.warning, 'Skipped a packet that is not valid: $error');
+      }
+    };
     t.onPingLatency = (ms) {
       stats.latencyMs = ms;
       _markDirty();
@@ -404,7 +416,8 @@ class BrokerSession extends ChangeNotifier {
     }
     final rec = MqttMessageRecord(
       id: ++_seq,
-      topic: m.topic,
+      // One copy of the name for all messages of a topic.
+      topic: tree.find(m.topic)?.path ?? m.topic,
       payload: m.payload,
       qos: m.qos,
       retain: m.retain,
@@ -434,7 +447,7 @@ class BrokerSession extends ChangeNotifier {
     _record(rec);
     stats.recordIncoming(rec.size, rec.timestamp);
     tree.add(rec);
-    _stream.addLast(rec);
+    _addToStream(rec);
     _trimStream();
     _markDirty();
     if (_profile.responders.isNotEmpty && !_loadingRecording && !isReplay) {
@@ -804,7 +817,7 @@ class BrokerSession extends ChangeNotifier {
     try {
       await for (final m in RecordingReader.messages(file)) {
         if (m.outgoing) {
-          _stream.addLast(m);
+          _addToStream(m);
           stats.recordOutgoing(m.size, m.timestamp);
         } else {
           ingest(m);
@@ -987,9 +1000,19 @@ class BrokerSession extends ChangeNotifier {
     }
   }
 
+  /// Limit for the stream in bytes, on top of the number of messages.
+  static const maxStreamCost = 64 * 1024 * 1024;
+  int _streamCost = 0;
+
+  void _addToStream(MqttMessageRecord m) {
+    _stream.addLast(m);
+    _streamCost += TopicTree.messageCost(m);
+  }
+
   void _trimStream() {
-    while (_stream.length > _streamLimit) {
-      _stream.removeFirst();
+    while (_stream.length > _streamLimit ||
+        _streamCost > maxStreamCost && _stream.length > 1) {
+      _streamCost -= TopicTree.messageCost(_stream.removeFirst());
       _streamDropped++;
     }
   }
@@ -1073,7 +1096,7 @@ class BrokerSession extends ChangeNotifier {
     }
     stats.recordOutgoing(rec.size, now);
     _record(rec);
-    _stream.addLast(rec);
+    _addToStream(rec);
     _trimStream();
     _published.addFirst(rec);
     while (_published.length > 100) {
@@ -1367,6 +1390,7 @@ class BrokerSession extends ChangeNotifier {
     tree.clear();
     _sparkplugAliases.clear();
     _stream.clear();
+    _streamCost = 0;
     _streamDropped = 0;
     stats.reset();
     notifyListeners();
@@ -1374,6 +1398,7 @@ class BrokerSession extends ChangeNotifier {
 
   void clearStream() {
     _stream.clear();
+    _streamCost = 0;
     _streamDropped = 0;
     notifyListeners();
   }

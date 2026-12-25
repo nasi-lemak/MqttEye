@@ -266,8 +266,9 @@ class _StreamTabState extends State<StreamTab> {
     padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
     child: Text(
       '${Fmt.compact(dropped)} older message${dropped == 1 ? '' : 's'} left '
-      'the stream buffer (it holds ${Fmt.compact(session.streamLimit)}; change '
-      'this in Settings). To keep everything, record to a file.',
+      'the stream, which holds ${Fmt.compact(session.streamLimit)} messages '
+      'or ${PayloadCodec.formatBytes(BrokerSession.maxStreamCost)}. To keep '
+      'everything, record to a file.',
       style: Theme.of(context).textTheme.bodySmall
           ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
     ),

@@ -10,6 +10,7 @@ import 'package:mqtt_client/mqtt_client.dart' as m3;
 import 'package:mqtt_client/mqtt_server_client.dart' as m3s;
 import 'package:typed_data/typed_buffers.dart';
 
+import '../core/packet_framer.dart';
 import '../models/connection_profile.dart';
 import 'demo_transport.dart';
 
@@ -151,6 +152,17 @@ abstract class MqttTransport {
 
   /// Called when a keep-alive ping round trip completes.
   void Function(int latencyMs)? onPingLatency;
+
+  /// Called for a packet that could not be read. It is skipped.
+  void Function(String error)? onUnreadablePacket;
+
+  _Inflow? _inflow;
+
+  /// Bytes received but not processed yet.
+  int get backlog => _inflow?.framer.pending ?? 0;
+
+  /// The connection is closed when the backlog gets larger than this.
+  static const maxBacklog = 64 * 1024 * 1024;
 
   bool _closing = false;
 
@@ -319,7 +331,99 @@ abstract class MqttTransport {
 // MQTT 3.1.1
 // ---------------------------------------------------------------------------
 
+/// Feeds received packets to a client library, a slice at a time.
+///
+/// See [PacketFramer] for why the library doesn't get the bytes directly. The
+/// slices let the screen redraw and react while a backlog is worked off.
+class _Inflow {
+  _Inflow(this.transport, this.handle);
+
+  final MqttTransport transport;
+
+  /// Parses one packet and passes it on; throws when it can't be read.
+  final void Function(Uint8Buffer packet) handle;
+  final framer = PacketFramer();
+  bool _scheduled = false;
+
+  static const _sliceMs = 8;
+  static const _slicePackets = 250;
+
+  void add(List<int> data) {
+    framer.add(data);
+    if (framer.pending > MqttTransport.maxBacklog) {
+      transport
+        ..connectionLost(
+          'More arrives than this device can process. Subscribe to fewer '
+          'topics.',
+        )
+        ..disconnectClient();
+      return;
+    }
+    if (!_scheduled) _run();
+  }
+
+  void _run() {
+    _scheduled = false;
+    final clock = Stopwatch()..start();
+    for (var n = 0; !transport._closing; n++) {
+      if (n >= _slicePackets || clock.elapsedMilliseconds >= _sliceMs) {
+        _scheduled = true;
+        Timer.run(_run);
+        return;
+      }
+      final packet = framer.next();
+      if (packet == null) return;
+      try {
+        handle(Uint8Buffer()..addAll(packet));
+      } on Exception catch (e) {
+        transport.onUnreadablePacket?.call('$e');
+      }
+    }
+  }
+}
+
+/// Stands in for the libraries' receive buffer: takes the bytes, and never
+/// has a message for the libraries' own loop.
+class _InflowBuffer3 extends m3.MqttByteBuffer {
+  _InflowBuffer3(this.inflow) : super(Uint8Buffer());
+  final _Inflow inflow;
+
+  @override
+  void addAll(List<int> data) => inflow.add(data);
+
+  @override
+  bool isMessageAvailable() => false;
+}
+
+class _InflowBuffer5 extends m5.MqttByteBuffer {
+  _InflowBuffer5(this.inflow) : super(Uint8Buffer());
+  final _Inflow inflow;
+
+  @override
+  void addAll(List<int> data) => inflow.add(data);
+
+  @override
+  bool isMessageAvailable() => false;
+}
+
 class _Mqtt3Transport extends MqttTransport {
+  // The buffer is only meant for the library's own subclasses; there is no
+  // public way to replace it.
+  // ignore_for_file: invalid_use_of_protected_member
+  void _takeOverInput(m3s.MqttServerClient c) {
+    final connection = c.connectionHandler?.connection;
+    if (connection is! m3.MqttConnectionBase) return;
+    final old = connection.messageStream;
+    final inflow = _inflow = _Inflow(this, (packet) {
+      final msg = m3.MqttMessage.createFrom(m3.MqttByteBuffer(packet));
+      connection.clientEventBus?.fire(m3.MessageAvailable(msg));
+    });
+    connection.messageStream = _InflowBuffer3(inflow);
+    if (old.availableBytes > 0) {
+      inflow.add(old.buffer!.sublist(old.position));
+    }
+  }
+
   _Mqtt3Transport(super.profile);
 
   m3s.MqttServerClient? _client;
@@ -414,6 +518,7 @@ class _Mqtt3Transport extends MqttTransport {
           : _refused(code);
     }
 
+    _takeOverInput(c);
     c.published?.listen((m) {
       final id = m.variableHeader?.messageIdentifier;
       if (id != null) {
@@ -517,6 +622,22 @@ class _Mqtt3Transport extends MqttTransport {
 // ---------------------------------------------------------------------------
 
 class _Mqtt5Transport extends MqttTransport {
+  void _takeOverInput(_PatchedMqtt5Client c) {
+    final connection = c.connectionHandler?.connection;
+    if (connection is! m5.MqttConnectionBase) return;
+    final old = connection.messageStream;
+    final inflow = _inflow = _Inflow(this, (packet) {
+      final msg = m5.MqttMessage.createFrom(m5.MqttByteBuffer(packet));
+      final bus = connection.clientEventBus;
+      if (bus == null || bus.streamController.isClosed) return;
+      bus.fire(m5.MqttMessageAvailable(msg));
+    });
+    connection.messageStream = _InflowBuffer5(inflow);
+    if (old.availableBytes > 0) {
+      inflow.add(old.buffer!.sublist(old.position));
+    }
+  }
+
   _Mqtt5Transport(super.profile);
 
   _PatchedMqtt5Client? _client;
@@ -607,6 +728,7 @@ class _Mqtt5Transport extends MqttTransport {
       } catch (_) {}
       throw refused ?? MqttConnectError('Connection refused');
     }
+    _takeOverInput(c);
     _watchAcks(c);
 
     _updatesSub = c.updates?.listen((batch) {
@@ -662,7 +784,6 @@ class _Mqtt5Transport extends MqttTransport {
   void _watchAcks(_PatchedMqtt5Client c) {
     final handler = c.connectionHandler;
     if (handler is! m5s.MqttServerConnectionHandler) return;
-    // ignore: invalid_use_of_protected_member, the only place to see PUBREC
     final registry = handler.messageProcessorRegistry;
 
     void wrap(m5.MqttMessageType type, bool Function(m5.MqttMessage) before) {

@@ -702,6 +702,15 @@ class _ConnectionStripState extends State<_ConnectionStrip> {
         text: 'Recording with ${s.streamLength} messages. Not connected.',
       );
     }
+    if (s.isBehind) {
+      return StatusStrip(
+        icon: Icons.speed,
+        color: context.colors.warning,
+        text:
+            'More messages arrive than this device can process. Values are '
+            'shown late; fewer subscriptions would help.',
+      );
+    }
     if (s.state != SessionState.connected && s.keepsDropping) {
       return StatusStrip(
         icon: Icons.people_outline,
