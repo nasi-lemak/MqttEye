@@ -23,49 +23,51 @@ Future<void> showProfileQr(BuildContext context, ConnectionProfile profile) {
         title: Text(profile.name),
         content: SizedBox(
           width: 300,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: data.length > ProfileStore.qrMaxLength
-                    ? SizedBox(
-                        height: 120,
-                        child: Center(
-                          child: Text(
-                            l10n.tooMuchDataForAQr,
-                            style: const TextStyle(color: Colors.black),
-                          ),
-                        ),
-                      )
-                    : QrImageView(
-                        data: data,
-                        size: 260,
-                        backgroundColor: Colors.white,
-                        errorCorrectionLevel: QrErrorCorrectLevel.L,
-                      ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                l10n.scanWithMqtteyeMoreThenScan,
-                style: theme.textTheme.bodySmall,
-                textAlign: TextAlign.center,
-              ),
-              if (dropped.isNotEmpty) ...[
-                const SizedBox(height: 6),
-                Text(
-                  l10n.leftOutToFitUseCopy(dropped.join(', ')),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.error,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
                   ),
+                  child: data.length > ProfileStore.qrMaxLength
+                      ? SizedBox(
+                          height: 120,
+                          child: Center(
+                            child: Text(
+                              l10n.tooMuchDataForAQr,
+                              style: const TextStyle(color: Colors.black),
+                            ),
+                          ),
+                        )
+                      : QrImageView(
+                          data: data,
+                          size: 260,
+                          backgroundColor: Colors.white,
+                          errorCorrectionLevel: QrErrorCorrectLevel.L,
+                        ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  l10n.qrContents,
+                  style: theme.textTheme.bodySmall,
                   textAlign: TextAlign.center,
                 ),
+                if (dropped.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    l10n.leftOutToFitUseCopy(dropped.join(', ')),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.error,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
         actions: [
@@ -105,9 +107,9 @@ class _ScanProfileScreenState extends State<ScanProfileScreen> {
       }
       _handled = true;
       try {
-        final n = await context.read<ProfileStore>().importJson(raw);
+        final r = await context.read<ProfileStore>().import(raw);
         if (!mounted) return;
-        Navigator.pop(context, n);
+        Navigator.pop(context, r);
       } catch (e) {
         _handled = false;
         setState(() => _error = l10n.couldNotImport(e));

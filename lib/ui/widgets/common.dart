@@ -598,8 +598,7 @@ Future<void> deleteRetainedWithConfirm(
       ? node.descendants().where((d) => d.knownRetained).length
       : 1;
   final ask =
-      session.profile.production ||
-      context.read<AppSettings>().confirmDestructive;
+      session.production || context.read<AppSettings>().confirmDestructive;
   if (!await mayPublish(
         context,
         session,

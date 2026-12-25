@@ -416,7 +416,7 @@ class ConnectionProfile {
     return ConnectionProfile.fromJson({
       ...p.toJson(includeSecrets: true),
       'id': _newId(),
-      'name': '${p.name} (copy)',
+      'name': l10n.copyOf(p.name),
       'lastConnected': null,
       // Two connections with one client ID kick each other off the broker
       // forever; give copies of auto-generated IDs their own.

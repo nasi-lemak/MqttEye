@@ -51,18 +51,18 @@ class RespondersScreen extends StatelessWidget {
               SwitchListTile(
                 title: Text(l10n.sendReplies),
                 subtitle: Text(
-                  session.profile.readOnly
+                  session.readOnly
                       ? l10n.thisConnectionIsReadOnly
                       : l10n.onlyWhileThisConnectionIsOpen(
-                          session.profile.production ? 'yes' : 'no',
+                          session.production ? 'yes' : 'no',
                         ),
                 ),
-                value: !session.respondersPaused && !session.profile.readOnly,
-                onChanged: session.profile.readOnly
+                value: !session.respondersPaused && !session.readOnly,
+                onChanged: session.readOnly
                     ? null
                     : (v) async {
                         if (v &&
-                            session.profile.production &&
+                            session.production &&
                             !await mayPublish(
                               context,
                               session,

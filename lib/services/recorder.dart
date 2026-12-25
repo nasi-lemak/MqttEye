@@ -17,6 +17,7 @@ class RecordingInfo {
     required this.connection,
     required this.broker,
     required this.started,
+    this.profileId,
     this.filter = '#',
     this.messages = 0,
     this.bytes = 0,
@@ -26,6 +27,9 @@ class RecordingInfo {
   final File file;
   final String connection;
   final String broker;
+
+  /// The connection it was made with, whatever that is called now.
+  final String? profileId;
   final DateTime started;
   final String filter;
   int messages;
@@ -48,6 +52,7 @@ class SessionRecorder {
     Directory dir, {
     required String connection,
     required String broker,
+    String? profileId,
     String filter = '#',
     int maxBytes = 200 * 1024 * 1024,
   }) async {
@@ -63,6 +68,7 @@ class SessionRecorder {
       file: file,
       connection: connection,
       broker: broker,
+      profileId: profileId,
       started: now,
       filter: filter,
     );
@@ -71,6 +77,7 @@ class SessionRecorder {
       encodeHeader(
         connection: connection,
         broker: broker,
+        profileId: profileId,
         started: now,
         filter: filter,
       ),
@@ -161,12 +168,14 @@ class SessionRecorder {
     required String broker,
     required DateTime started,
     required String filter,
+    String? profileId,
     bool redacted = false,
   }) => jsonEncode({
     'format': 'mqtteye.recording',
     'version': 1,
     'connection': connection,
     'broker': broker,
+    'connectionId': ?profileId,
     'started': started.toIso8601String(),
     'filter': filter,
     if (redacted) 'redacted': true,
@@ -227,6 +236,7 @@ class RecordingReader {
       file: file,
       connection: header['connection'] as String? ?? '',
       broker: header['broker'] as String? ?? '',
+      profileId: header['connectionId'] as String?,
       started: started,
       filter: header['filter'] as String? ?? '#',
       messages: count,

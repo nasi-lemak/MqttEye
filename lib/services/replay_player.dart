@@ -58,6 +58,9 @@ class ReplayPlayer extends ChangeNotifier {
     sent = 0;
     notifyListeners();
     target.addReplay(automation);
+    // Agreed to for this connection, not for the next one.
+    final connection = target.connection;
+    bool gone() => !target.isConnected || target.connection != connection;
     try {
       final messages = await RecordingReader.messages(file)
           .where((m) => !m.outgoing)
@@ -66,11 +69,9 @@ class ReplayPlayer extends ChangeNotifier {
       notifyListeners();
       DateTime? prev;
       for (final m in messages) {
-        if (_stop) break;
         if (paused) {
           _resume = Completer<void>();
           await _resume!.future;
-          if (_stop) break;
         }
         if (prev != null && speed > 0) {
           var gap = m.timestamp.difference(prev);
@@ -79,10 +80,11 @@ class ReplayPlayer extends ChangeNotifier {
           if (wait > Duration.zero) await Future<void>.delayed(wait);
         }
         prev = m.timestamp;
-        if (!target.isConnected) {
+        if (gone()) {
           error = l10n.targetDisconnected;
           break;
         }
+        if (_stop) break;
         target.publish(_request(m), confirmed: confirmed);
         sent++;
         if (sent % 20 == 0 || sent == total) notifyListeners();

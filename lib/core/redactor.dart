@@ -159,6 +159,20 @@ class Redactor {
     );
   }
 
+  /// A message text the user wrote, e.g. of a saved message, sent to [topic].
+  String payloadText(String topic, String text) => utf8.decode(
+    redact(
+      MqttMessageRecord(
+        id: 0,
+        topic: topic,
+        payload: _bytes(text),
+        qos: 0,
+        retain: false,
+        timestamp: DateTime(2000),
+      ),
+    ).message.payload,
+  );
+
   /// Hides sensitive parts of a topic, level by level, so that its structure
   /// stays.
   String topic(String topic) {
@@ -180,13 +194,49 @@ class Redactor {
   final _topics = <String, (String, Map<Sensitive, int>)>{};
 
   String _topicLevels(String topic) {
-    final levels = topic.split('/');
+    final names = topic.split('/');
+    final levels = [...names];
     for (var i = 0; i < levels.length; i++) {
-      final kind = _exact(levels[i]);
+      final kind =
+          _exact(names[i]) ??
+          (i > 0 ? _afterLevel(names[i - 1], names[i], first: i == 1) : null);
       levels[i] = kind != null ? _mark(kind, levels[i]) : _text(levels[i]);
     }
     return levels.join('/');
   }
+
+  /// `users/siti`, `token/abc123`: the level before says what this one is.
+  Sensitive? _afterLevel(String before, String level, {required bool first}) {
+    if (level.length < 2 || _topicWord.hasMatch(level)) return null;
+    if (_on(Sensitive.personal) &&
+        (_personLevel.hasMatch(before) ||
+            first && before.toLowerCase() == 'owntracks')) {
+      return Sensitive.personal;
+    }
+    final kind = _kindOfName(before);
+    return (kind == Sensitive.secrets || kind == Sensitive.deviceIds) &&
+            level.length >= 4 &&
+            level.contains(RegExp(r'\d'))
+        ? kind
+        : null;
+  }
+
+  static final _personLevel = RegExp(
+    r'^(users?|persons?|people|owners?|drivers?|patients?|employees?|staff|'
+    r'customers?|members?|residents?|tenants?|guests?|visitors?|students?|'
+    r'workers?|phones?|mobiles?|e?mails?|pengguna|pesakit|pelanggan|用户|患者)$',
+    caseSensitive: false,
+  );
+
+  /// What stands in this place without naming anyone.
+  static final _topicWord = RegExp(
+    r'^(status|state|set|get|cmd|command|config|info|events?|list|count|'
+    r'online|offline|updates?|requests?|responses?|login|logout|settings|'
+    r'location|position|all|new|add|delete|remove|availability|available|data|'
+    r'raw|in|out|up|down|attributes|telemetry|changed?|errors?|results?|'
+    r'total|active|present|presence|home|refresh|renew|expired|valid|\+|#)$',
+    caseSensitive: false,
+  );
 
   /// Free text, e.g. a file name or a broker address.
   String text(String s) {
@@ -240,6 +290,8 @@ class Redactor {
     if (v is Map) {
       final all = _kindOfName(name, container: true);
       final pair = _on(Sensitive.location) && _isPosition(v);
+      final person = _on(Sensitive.personal) && _isPerson(name, v);
+      final named = _namedValue(v);
       final out = <String, Object?>{};
       v.forEach((k, value) {
         final key = '$k';
@@ -251,9 +303,16 @@ class Redactor {
         while (out.containsKey(shown)) {
           shown = '$shown\u200b';
         }
-        out[shown] = kind == null
-            ? _json(value, key, depth + 1)
-            : _hideAll(value, kind);
+        out[shown] = kind != null
+            ? _hideAll(value, kind)
+            // {"name":"password","value":"x"}
+            : named != null && _valueName.hasMatch(key)
+            ? (value is Map || value is List
+                  ? _json(value, named, depth + 1)
+                  : _json(value, _kindOfName(key) == null ? named : key, depth))
+            : person && value is String && _givenName.hasMatch(_normal(key))
+            ? _hideAll(value, Sensitive.personal)
+            : _json(value, key, depth + 1);
       });
       return out;
     }
@@ -292,6 +351,37 @@ class Redactor {
     return _text(s);
   }
 
+  /// The field a generic `value` belongs to, when its name is sensitive.
+  String? _namedValue(Map<Object?, Object?> v) {
+    for (final k in v.keys) {
+      if (!_nameName.hasMatch('$k')) continue;
+      final name = v[k];
+      if (name is String && _kindOfName(name) != null) return name;
+    }
+    return null;
+  }
+
+  static final _nameName = RegExp(
+    r'^(name|key|field|id|param|parameter|property|attribute|setting|label|n|k)$',
+    caseSensitive: false,
+  );
+  static final _valueName = RegExp(
+    r'^(value|val|v|data|content|(string|int|long|raw)_?value)$',
+    caseSensitive: false,
+  );
+
+  /// A name on its own is mostly that of a device. Next to a birthday or an
+  /// e-mail address it is that of a person.
+  bool _isPerson(String name, Map<Object?, Object?> v) =>
+      _personalName.hasMatch(_normal(name)) ||
+      // Not a door contact: {"contact":true}
+      v.entries.any(
+        (e) =>
+            e.value is! bool && _kindOfName('${e.key}') == Sensitive.personal,
+      );
+
+  static final _givenName = RegExp(r'^(name|nama|title|display_name|名字|名称)$');
+
   /// Hides every value below [v].
   Object? _hideAll(Object? v, Sensitive kind) => switch (v) {
     null || bool() || '' => v,
@@ -312,14 +402,33 @@ class Redactor {
     }
     final kind = _kindOfName(name);
     if (kind == null) return null;
-    // A pin is usually a connector, a key usually a button.
     final n = _normal(name);
-    if (n == 'pin' && v.length < 4) return null;
-    if ((n == 'key' || n == 'code') && v.length < 16) return null;
+    if (kind == Sensitive.secrets && !_isSecretValue(n, v, number)) return null;
     // Texts such as a whole JSON document or a sentence are searched instead.
     if (kind != Sensitive.secrets && v.length > 200) return null;
     return _mark(kind, v);
   }
+
+  /// Short names mean several things; the value decides.
+  static bool _isSecretValue(String name, String v, bool number) =>
+      switch (name) {
+        // A connector on a board, or what opens the door.
+        'pin' => v.length >= 3,
+        // An error code, or what disarms the alarm: four to eight digits are
+        // hidden. Better one error code too many.
+        'code' => v.length >= 16 || RegExp(r'^\d{4,8}$').hasMatch(v),
+        // A button, or a key.
+        'key' =>
+          v.length >= 16 ||
+              v.length >= 6 &&
+                  RegExp(r'^[^\s_\-.]*$').hasMatch(v) &&
+                  RegExp(r'\d').hasMatch(v) &&
+                  RegExp(r'[A-Za-z]').hasMatch(v) &&
+                  (v.length >= 10 || RegExp(r'[^\w]').hasMatch(v)),
+        // A pulse width, or a password.
+        'pw' => !number,
+        _ => true,
+      };
 
   static final _harmless = RegExp(
     r'^(true|false|on|off|yes|no|null|none|unknown|n/?a|\*+|\[[a-z]+(-\d+)?\])$',
@@ -353,7 +462,18 @@ class Redactor {
     r'nwks|apps|joineu_app)_?s?_?key(_?\d+)?$'
     r'|(^|_)(apikey|appkey|nwkkey|appskey|nwkskey|privatekey|secretkey|'
     r'accesskey|networkkey|install_?code|network_?key)$'
-    r'|^(key|code)$|(^|_)(password|passwd|secret|token)_',
+    r'|^(key|code)$'
+    // Wherever they stand, also numbered or glued on: wifi_pw, password2.
+    r'|(^|_)([a-z]{0,12}(password|passwd|passwort|kennwort|passphrase|passcode)|'
+    r'pwd|pw|(wifi|wlan|user|mqtt|admin|root|login|ap|sta|web)pw|psk|secrets?|'
+    r'tokens?|jwt|credentials?|creds|otp|totp|mfa|twofa|cvv|cvc|pin_?code)'
+    r'\d*(_|$)'
+    r'|(^|_)(wifi|wlan|ssh|tls|ssl|hmac|signing|user|admin|hook|enc|aes|ota|'
+    r'mqtt|broker|pre_?shared|security|login)_?key\d*$'
+    r'|(^|_)(door|access|unlock|lock|user|alarm|security|entry|gate|disarm|arm|'
+    r'verification|confirmation|pairing|setup|master|reset|auth|sms|login)_?'
+    r'(code|pin)\d*$'
+    r'|密码|口令|密钥|验证码',
     caseSensitive: false,
   );
 
@@ -362,7 +482,13 @@ class Redactor {
     r'login|first_?name|last_?name|full_?name|surname|owner|driver|patient|'
     r'customer|person|contact|birthday|birth_?date|dob|ssn|nric|passport|'
     r'licen[sc]e_?plate|plate|vin|iban|card_?number|nama|telefon|emel|'
-    r'姓名|手机|电话|邮箱|用户名|身份证)$',
+    r'date_of_birth|birth|geburtsdatum|tarikh_lahir|my_?kad|ic_?(no|number)|'
+    r'no_?(ic|kp)|number_?plate|plate_?(no|number)|reg_?(no|number)|'
+    r'registration|rfid|badge|badge_?(no|id|number)|card_?(no|id|uid)|pan|'
+    r'姓名|手机|手机号|电话|邮箱|用户名|身份证|身份证号|车牌|车牌号)$'
+    r'|(^|_)(user|owner|driver|patient|customer|person|employee|staff|member|'
+    r'visitor|guest|tenant|resident|student|worker|child|parent|contact)'
+    r'(_(first|last|full))?_?(name|id|no|nr|number|code|e_?mail|phone|address)$',
     caseSensitive: false,
   );
 
@@ -454,7 +580,7 @@ class Redactor {
   static final _bareMac = RegExp(r'^(?=.*\d)(?=.*[A-Fa-f])[0-9A-Fa-f]{12}$');
 
   static const _value =
-      r'''("(?:[^"\\]|\\.){0,2000}"|'(?:[^'\\]|\\.){0,2000}'|[^\s"',;&}\]]+)''';
+      r'''(\[[a-z]+(?:-\d+)?\]|"(?:[^"\\]|\\.){0,2000}"|'(?:[^'\\]|\\.){0,2000}'|[^\s"',;&}\]]+)''';
 
   /// `password=x`, `"token": "x"`, `Authorization: Bearer x`.
   static final _assignment = RegExp(
@@ -561,6 +687,103 @@ class Redactor {
     ),
   ];
 
+  /// `password hunter2`, `kata laluan ialah abc123`, `密码是8812`.
+  static final _said = RegExp(
+    r'((?:password|passwd|passwort|passphrase|passcode|pwd|pin|otp|token|'
+    r'kata ?laluan|密码|口令|验证码)(?:\s{1,4}(?:is|was|ialah|adalah|ist)|是|为)?'
+    r'[\s：]{0,4})([^\s"'
+    "'"
+    r',;:=&}\[\]<>/]{3,100})',
+    caseSensitive: false,
+  );
+
+  /// `<password>x</password>`
+  static final _element = RegExp(
+    r'<([A-Za-z_][\w:.\-]{0,60})((?:\s[^<>]{0,500})?)>([^<>]{1,2000})</\1\s{0,8}>',
+  );
+
+  /// Numbers that only count when their check digits or dates are right.
+  static final _checked = <(Sensitive, RegExp, bool Function(String))>[
+    // Payment cards. Not a leading 1: that is a time in microseconds.
+    (
+      Sensitive.personal,
+      RegExp(r'(?<![\w.\-])[3-6](?:[ \-]?\d){14,15}(?![\w\-])'),
+      _luhn,
+    ),
+    (
+      Sensitive.personal,
+      RegExp(r'\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?\b'),
+      _iban,
+    ),
+    // Malaysian and Chinese identity numbers begin with or contain a birthday.
+    (
+      Sensitive.personal,
+      RegExp(r'(?<![\w\-])\d{6}-\d{2}-\d{4}(?![\w\-])'),
+      (s) => _date(s.substring(2, 4), s.substring(4, 6)),
+    ),
+    (
+      Sensitive.personal,
+      RegExp(r'(?<!\w)[1-9]\d{5}(?:19|20)\d{9}[\dXx](?!\w)'),
+      (s) => _date(s.substring(10, 12), s.substring(12, 14)),
+    ),
+    // National phone numbers: China, Malaysia, North America; and the
+    // American social security number.
+    (
+      Sensitive.personal,
+      RegExp(
+        r'(?<![\w.\-+])(?:1[3-9]\d{9}|(?:6?01)\d[ \-]?\d{3,4}[ \-]?\d{4}'
+        r'|(?:\(\d{3}\) ?|\d{3}-)\d{3}-\d{4}|\d{3}-\d{2}-\d{4})(?![\w.\-])',
+      ),
+      (_) => true,
+    ),
+  ];
+
+  static bool _date(String month, String day) {
+    final m = int.parse(month), d = int.parse(day);
+    return m >= 1 && m <= 12 && d >= 1 && d <= 31;
+  }
+
+  static bool _luhn(String s) {
+    var sum = 0;
+    final digits = s.replaceAll(RegExp(r'\D'), '');
+    for (var i = 0; i < digits.length; i++) {
+      var d = digits.codeUnitAt(digits.length - 1 - i) - 48;
+      if (i.isOdd) d = d > 4 ? d * 2 - 9 : d * 2;
+      sum += d;
+    }
+    return sum % 10 == 0;
+  }
+
+  static bool _iban(String s) {
+    final t = s.replaceAll(' ', '');
+    var rest = 0;
+    for (final c in (t.substring(4) + t.substring(0, 4)).codeUnits) {
+      rest = c <= 57 ? rest * 10 + c - 48 : rest * 100 + c - 55;
+      rest %= 97;
+    }
+    return rest == 1;
+  }
+
+  static final _base64 = RegExp(r'^[A-Za-z0-9+/_\-]+={0,2}$');
+
+  /// JSON packed as base64, as LoRaWAN servers and cloud bridges send it.
+  String? _packedJson(String s) {
+    // What `{"`, `{ `, `{\n` and `[{` look like.
+    if (s.length < 16 || !s.startsWith(RegExp('ey|ew|W3|Ww'))) return null;
+    if (!_base64.hasMatch(s)) return null;
+    try {
+      final inner = jsonDecode(utf8.decode(base64Decode(base64.normalize(s))));
+      if (inner is! Map && inner is! List) return null;
+      final before = _hidden.values.fold(0, (a, b) => a + b);
+      final out = _json(inner, '', 1);
+      return _hidden.values.fold(0, (a, b) => a + b) == before
+          ? s
+          : base64Encode(utf8.encode(jsonEncode(out)));
+    } on FormatException {
+      return null;
+    }
+  }
+
   /// Long mixed codes are more often keys than anything else.
   static final _code = RegExp(
     r'(?<![\w+/=\-\[])[A-Za-z0-9+/_\-]{32,}={0,2}(?![\w+/])',
@@ -571,9 +794,25 @@ class Redactor {
     var out = _applyWords(s);
     // Shorter than anything the patterns can find.
     if (out.length < 5) return out;
+    if (_packedJson(out) case final packed?) return packed;
+    if (out.contains('</')) {
+      out = out.replaceAllMapped(_element, (m) {
+        final hidden = _byName(m[1]!, m[3]!);
+        return hidden == null ? m[0]! : '<${m[1]}${m[2]}>$hidden</${m[1]}>';
+      });
+    }
     for (final (kind, needle, pattern) in _patterns) {
       if (!_on(kind) || !out.contains(needle)) continue;
       out = out.replaceAllMapped(pattern, (m) => _mark(kind, m[0]!));
+    }
+    if (out.length >= 10) {
+      for (final (kind, pattern, valid) in _checked) {
+        if (!_on(kind)) continue;
+        out = out.replaceAllMapped(
+          pattern,
+          (m) => valid(m[0]!) ? _mark(kind, m[0]!) : m[0]!,
+        );
+      }
     }
     if (_on(Sensitive.secrets) && out.contains(':')) {
       out = out.replaceAllMapped(
@@ -588,11 +827,25 @@ class Redactor {
         final raw = m[4]!;
         final quote = raw.startsWith('"') || raw.startsWith("'") ? raw[0] : '';
         final value = quote.isEmpty ? raw : raw.substring(1, raw.length - 1);
-        final hidden = _byName(m[2]!, value);
+        final hidden = _byName(
+          m[2]!,
+          value,
+          // `"pw":120` in JSON, unlike `pw=120`.
+          number: m[1] == '"' && quote.isEmpty,
+        );
         return hidden == null
             ? m[0]!
             : '${m[1]}${m[2]}${m[1]}${m[3]}$quote$hidden$quote';
       });
+    }
+    if (_on(Sensitive.secrets)) {
+      // Not in "password changed": only what doesn't look like a word.
+      out = out.replaceAllMapped(
+        _said,
+        (m) => RegExp(r'[\d!@#$%^*?]').hasMatch(m[2]!)
+            ? '${m[1]}${_mark(Sensitive.secrets, m[2]!)}'
+            : m[0]!,
+      );
     }
     if (_on(Sensitive.secrets) && out.length >= 32) {
       out = out.replaceAllMapped(_code, (m) {

@@ -470,6 +470,92 @@ class AppLocalizationsEn extends AppLocalizations {
       'Notifications are off for MqttEye, so alerts only show inside the app. Allow them in the system settings.';
 
   @override
+  String get automationStoppedBySettings =>
+      'Automated publishing was stopped because the connection\'s settings changed.';
+
+  @override
+  String get brokerDoesNotAnswer => 'The broker no longer answers';
+
+  @override
+  String get checkUsedOwnClientId =>
+      'Checked with a client ID of its own, so that your connection and its stored messages are left alone.';
+
+  @override
+  String get checkUsedOwnClientIdRefused =>
+      'The check used a client ID of its own to leave your connection alone, and the broker refused it. Some brokers only accept registered client IDs. This says nothing about your own connection. To check with its client ID, disconnect first.';
+
+  @override
+  String get checkInconclusive => 'Login not checked';
+
+  @override
+  String get checkInconclusiveDetail =>
+      'The broker can be reached. The login was not checked, to leave your open connection alone.';
+
+  @override
+  String get passwordsAndKeysAreKept =>
+      'The backup has no passwords or keys; those on this device stay as they are.';
+
+  @override
+  String get passphraseTooShort =>
+      'Use at least 10 characters, for example several words.';
+
+  @override
+  String get importedRepliesAreOff =>
+      'The connection has auto-responders, which publish by themselves. They are switched off; check them before switching them on.';
+
+  @override
+  String connectionsUnreadable(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count saved connections',
+      one: '1 saved connection',
+    );
+    return '$_temp0 could not be read. Nothing was deleted: the data is kept in case a newer version can read it. If you have a backup, restore it in Settings.';
+  }
+
+  @override
+  String copyOf(Object name) {
+    return '$name (copy)';
+  }
+
+  @override
+  String get qrContents =>
+      'Scan with MqttEye (More, then Scan QR code). It contains the address, the user name and saved messages. Passwords and private keys are left out, also where they were found in saved messages.';
+
+  @override
+  String get exportContents =>
+      'Copies JSON to the clipboard: addresses, user names, dashboards and saved messages. No passwords or keys, also where they were found in saved messages.';
+
+  @override
+  String get backupContents =>
+      'Passwords and keys are included only encrypted with a passphrase. You need it to restore them; it can\'t be recovered. Everything else, such as addresses, user names and saved messages, is readable in the file either way.';
+
+  @override
+  String get discard => 'Discard';
+
+  @override
+  String get discardUnreadable => 'Discard the unreadable connections?';
+
+  @override
+  String get discardUnreadableDetail =>
+      'They are deleted from this device for good.';
+
+  @override
+  String get connectionLostNoAlerts => 'Connection lost';
+
+  @override
+  String connectionLostNoAlertsDetail(Object name) {
+    return 'No alerts from $name until it is connected again.';
+  }
+
+  @override
+  String get alertHiddenContent => 'An alert fired. Open MqttEye to see it.';
+
+  @override
+  String get checkingPassphrase => 'Checking the passphrase…';
+
+  @override
   String get theDeviceKeyIsNotValid => 'The device key is not valid Base64';
 
   @override
@@ -2686,7 +2772,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get whatYouEnteredHereIsNot => 'What you entered here is not saved.';
 
   @override
-  String get discard => 'Discard';
+  String get discard2 => 'Discard';
 
   @override
   String get signIn => 'Sign-in';
@@ -3791,7 +3877,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get keepsReceivingWhileTheAppIs =>
-      'Keeps receiving while the app is in the background, with an ongoing notification. Uses more battery. From Android 15 on, at most 6 hours a day.';
+      'Keeps receiving while the app is in the background, with an ongoing notification. Uses more battery. From Android 15 on, at most 6 hours a day. Ends when you swipe the app away.';
 
   @override
   String get iosPausesAppsInTheBackground =>

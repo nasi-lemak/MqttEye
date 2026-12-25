@@ -67,6 +67,10 @@ class _MqttEyeAppState extends State<MqttEyeApp> with WidgetsBindingObserver {
     _alerts = AlertNotifier(
       sessions,
       messengerKey: _messenger,
+      discreet: () {
+        final settings = context.read<AppSettings>();
+        return settings.appLock || settings.hideContent;
+      },
       onOpen: (profileId) {
         final s = sessions.existing(profileId);
         if (s == null) return;

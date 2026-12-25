@@ -242,7 +242,7 @@ class SettingsScreen extends StatelessWidget {
           ListTile(
             leading: const Icon(Icons.upload_outlined),
             title: Text(l10n.exportAllConnections),
-            subtitle: Text(l10n.copiesJsonToTheClipboardNo),
+            subtitle: Text(l10n.exportContents),
             onTap: () {
               final store = context.read<ProfileStore>();
               copyToClipboard(

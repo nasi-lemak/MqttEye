@@ -16,7 +16,11 @@ class Backup {
   Backup._();
 
   static const format = 'mqtteye.backup';
-  static const iterations = 150000;
+  // OWASP's recommendation for this function. Older files name their own.
+  static const iterations = 600000;
+
+  /// More than this is a broken or hostile file that would keep the phone busy.
+  static const _maxIterations = 5000000;
 
   static Future<String> create({
     required List<ConnectionProfile> profiles,
@@ -95,6 +99,9 @@ class Backup {
     List<int> salt, {
     int rounds = iterations,
   }) async {
+    if (rounds < 1 || rounds > _maxIterations) {
+      throw const FormatException('Unexpected number of iterations');
+    }
     final bytes = await Isolate.run(() async {
       final k = await Pbkdf2(
         macAlgorithm: Hmac.sha256(),

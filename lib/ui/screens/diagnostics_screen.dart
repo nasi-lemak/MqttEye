@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../models/connection_profile.dart';
 import '../../services/diagnostics.dart';
+import '../../services/session_manager.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../../l10n/l10n.dart';
@@ -21,7 +23,14 @@ class DiagnosticsScreen extends StatefulWidget {
 
 class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
   late final ConnectionDiagnostics _diag =
-      widget.diagnostics ?? ConnectionDiagnostics(widget.profile);
+      widget.diagnostics ??
+      ConnectionDiagnostics(
+        widget.profile,
+        clientIdInUse: () => context.read<SessionManager>().usesClientId(
+          widget.profile.host,
+          widget.profile.clientId,
+        ),
+      );
 
   @override
   void initState() {
@@ -87,7 +96,8 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            if (_diag.finished) _Summary(passed: _diag.passed),
+            if (_diag.finished)
+              _Summary(passed: _diag.passed, inconclusive: _diag.inconclusive),
             for (final s in _diag.steps) _StepTile(step: s),
             const SizedBox(height: 16),
             FilledButton.icon(
@@ -103,23 +113,40 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
 }
 
 class _Summary extends StatelessWidget {
-  const _Summary({required this.passed});
+  const _Summary({required this.passed, required this.inconclusive});
   final bool passed;
+  final bool inconclusive;
 
   @override
   Widget build(BuildContext context) {
-    final color = passed ? context.colors.success : context.colors.danger;
+    final color = inconclusive
+        ? context.colors.warning
+        : passed
+        ? context.colors.success
+        : context.colors.danger;
     return Card(
       color: color.withValues(alpha: 0.12),
       margin: const EdgeInsets.only(bottom: 12),
       child: ListTile(
         leading: Icon(
-          passed ? Icons.check_circle : Icons.error_outline,
+          inconclusive
+              ? Icons.warning_amber_rounded
+              : passed
+              ? Icons.check_circle
+              : Icons.error_outline,
           color: color,
         ),
-        title: Text(passed ? l10n.connectionWorks : l10n.connectionFailed),
+        title: Text(
+          inconclusive
+              ? l10n.checkInconclusive
+              : passed
+              ? l10n.connectionWorks
+              : l10n.connectionFailed,
+        ),
         subtitle: Text(
-          passed
+          inconclusive
+              ? l10n.checkInconclusiveDetail
+              : passed
               ? l10n.allChecksPassedWarningsIfAny
               : l10n.seeTheFailedStepBelowFor,
         ),

@@ -426,6 +426,92 @@ class AppLocalizationsMs extends AppLocalizations {
       'Pemberitahuan dimatikan untuk MqttEye, jadi amaran hanya dipaparkan dalam aplikasi. Benarkannya dalam tetapan sistem.';
 
   @override
+  String get automationStoppedBySettings =>
+      'Penerbitan automatik dihentikan kerana tetapan sambungan telah berubah.';
+
+  @override
+  String get brokerDoesNotAnswer => 'Broker tidak lagi menjawab';
+
+  @override
+  String get checkUsedOwnClientId =>
+      'Disemak dengan Client ID tersendiri supaya sambungan anda dan mesej yang tersimpan tidak terganggu.';
+
+  @override
+  String get checkUsedOwnClientIdRefused =>
+      'Semakan menggunakan Client ID tersendiri supaya sambungan anda tidak terganggu, tetapi broker menolaknya. Sesetengah broker hanya menerima Client ID yang berdaftar. Ini tidak bermakna sambungan anda bermasalah. Untuk menyemak dengan Client ID sambungan itu, putuskan sambungan dahulu.';
+
+  @override
+  String get checkInconclusive => 'Log masuk tidak disemak';
+
+  @override
+  String get checkInconclusiveDetail =>
+      'Broker boleh dihubungi. Log masuk tidak disemak supaya sambungan anda yang sedang dibuka tidak terganggu.';
+
+  @override
+  String get passwordsAndKeysAreKept =>
+      'Sandaran ini tidak mengandungi kata laluan atau kunci; yang ada pada peranti ini dikekalkan.';
+
+  @override
+  String get passphraseTooShort =>
+      'Gunakan sekurang-kurangnya 10 aksara, misalnya beberapa patah perkataan.';
+
+  @override
+  String get importedRepliesAreOff =>
+      'Sambungan ini mempunyai penjawab automatik yang menerbitkan mesej sendiri. Ia dimatikan; semak dahulu sebelum menghidupkannya.';
+
+  @override
+  String connectionsUnreadable(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sambungan yang disimpan',
+    );
+    return '$_temp0 tidak dapat dibaca. Tiada apa-apa dipadamkan: data disimpan sekiranya versi yang lebih baharu dapat membacanya. Jika anda ada sandaran, pulihkannya dalam Tetapan.';
+  }
+
+  @override
+  String copyOf(Object name) {
+    return '$name (salinan)';
+  }
+
+  @override
+  String get qrContents =>
+      'Imbas dengan MqttEye (Lagi, kemudian Imbas kod QR). Ia mengandungi alamat, nama pengguna dan mesej yang disimpan. Kata laluan dan kunci peribadi tidak disertakan, termasuk yang ditemui dalam mesej yang disimpan.';
+
+  @override
+  String get exportContents =>
+      'Menyalin JSON ke papan klip: alamat, nama pengguna, papan pemuka dan mesej yang disimpan. Tanpa kata laluan atau kunci, termasuk yang ditemui dalam mesej yang disimpan.';
+
+  @override
+  String get backupContents =>
+      'Kata laluan dan kunci hanya disertakan jika disulitkan dengan frasa laluan. Anda memerlukannya untuk memulihkannya; ia tidak boleh didapatkan semula. Selebihnya, seperti alamat, nama pengguna dan mesej yang disimpan, boleh dibaca dalam fail itu.';
+
+  @override
+  String get discard => 'Buang';
+
+  @override
+  String get discardUnreadable => 'Buang sambungan yang tidak dapat dibaca?';
+
+  @override
+  String get discardUnreadableDetail =>
+      'Ia akan dipadamkan daripada peranti ini selama-lamanya.';
+
+  @override
+  String get connectionLostNoAlerts => 'Sambungan terputus';
+
+  @override
+  String connectionLostNoAlertsDetail(Object name) {
+    return 'Tiada amaran daripada $name sehingga ia bersambung semula.';
+  }
+
+  @override
+  String get alertHiddenContent =>
+      'Satu amaran telah dicetuskan. Buka MqttEye untuk melihatnya.';
+
+  @override
+  String get checkingPassphrase => 'Menyemak frasa laluan…';
+
+  @override
   String get theDeviceKeyIsNotValid => 'Kunci peranti bukan Base64 yang sah';
 
   @override
@@ -2512,7 +2598,7 @@ class AppLocalizationsMs extends AppLocalizations {
       'Apa yang anda masukkan di sini belum disimpan.';
 
   @override
-  String get discard => 'Buang';
+  String get discard2 => 'Buang';
 
   @override
   String get signIn => 'Log masuk';
@@ -3572,7 +3658,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get keepsReceivingWhileTheAppIs =>
-      'Terus menerima semasa aplikasi di latar belakang, dengan pemberitahuan berterusan. Menggunakan lebih banyak bateri. Mulai Android 15, paling lama 6 jam sehari.';
+      'Terus menerima semasa aplikasi di latar belakang, dengan pemberitahuan berterusan. Menggunakan lebih banyak bateri. Mulai Android 15, paling lama 6 jam sehari. Berakhir apabila aplikasi dileret keluar daripada senarai aplikasi terkini.';
 
   @override
   String get iosPausesAppsInTheBackground =>

@@ -73,6 +73,10 @@ Future<String?> _askPassphrase(
                   setLocal(() => error = l10n.enterAPassphrase);
                   return;
                 }
+                if (confirm && a.text.length < 10) {
+                  setLocal(() => error = l10n.passphraseTooShort);
+                  return;
+                }
                 if (confirm && a.text != b.text) {
                   setLocal(() => error = l10n.thePassphrasesDiffer);
                   return;
@@ -88,6 +92,39 @@ Future<String?> _askPassphrase(
   );
 }
 
+/// Deriving the key takes some seconds on a phone.
+Future<T> _busy<T>(
+  BuildContext context,
+  String text,
+  Future<T> Function() work,
+) async {
+  final navigator = Navigator.of(context, rootNavigator: true);
+  showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => PopScope(
+      canPop: false,
+      child: AlertDialog(
+        content: Row(
+          children: [
+            const SizedBox.square(
+              dimension: 24,
+              child: CircularProgressIndicator(strokeWidth: 3),
+            ),
+            const SizedBox(width: 16),
+            Expanded(child: Text(text)),
+          ],
+        ),
+      ),
+    ),
+  );
+  try {
+    return await work();
+  } finally {
+    if (navigator.mounted) navigator.pop();
+  }
+}
+
 /// Creates a backup file and opens the share sheet to save it.
 Future<void> createBackup(BuildContext context) async {
   final store = context.read<ProfileStore>();
@@ -95,17 +132,20 @@ Future<void> createBackup(BuildContext context) async {
   final pass = await _askPassphrase(
     context,
     title: l10n.backUpEverything,
-    message: l10n.passwordsAndKeysAreIncludedOnly,
+    message: l10n.backupContents,
     confirm: true,
     allowEmpty: true,
   );
   if (pass == null || !context.mounted) return;
-  showSnack(context, l10n.creatingBackup);
   try {
-    final text = await Backup.create(
-      profiles: store.profiles,
-      settings: settings.toBackup(),
-      passphrase: pass,
+    final text = await _busy(
+      context,
+      l10n.creatingBackup,
+      () => Backup.create(
+        profiles: store.profiles,
+        settings: settings.toBackup(),
+        passphrase: pass,
+      ),
     );
     final dir = await Exporter.directory();
     final now = DateTime.now();
@@ -152,7 +192,11 @@ Future<void> restoreBackup(BuildContext context) async {
       if (pass == null || !context.mounted) return;
       if (pass.isEmpty) break; // restore without secrets
       try {
-        secrets = await backup.decryptSecrets(pass);
+        secrets = await _busy(
+          context,
+          l10n.checkingPassphrase,
+          () => backup.decryptSecrets(pass),
+        );
         break;
       } on FormatException catch (e) {
         if (!context.mounted) return;
@@ -176,15 +220,17 @@ Future<void> restoreBackup(BuildContext context) async {
             : Fmt.dateTime(backup.created!.toLocal()).substring(0, 16),
       ),
       if (replaced > 0) l10n.withTheSameIdWillBe(replaced),
-      if (backup.hasSecrets && secrets.isEmpty)
-        l10n.passwordsAndKeysAreNotRestored,
+      if (secrets.isEmpty)
+        replaced > 0
+            ? l10n.passwordsAndKeysAreKept
+            : l10n.passwordsAndKeysAreNotRestored,
       if (backup.settings.isNotEmpty) l10n.appSettingsAreRestoredToo,
     ].join(' '),
     confirmLabel: l10n.restore,
   );
   if (!ok || !context.mounted) return;
   for (final p in connections) {
-    await store.save(p);
+    await store.restore(p, withSecrets: secrets.containsKey(p.id));
   }
   await settings.restoreBackup(backup.settings);
   if (context.mounted) {

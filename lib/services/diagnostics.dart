@@ -31,10 +31,24 @@ class DiagStep {
 /// Runs DNS → TCP → TLS → WebSocket → MQTT → round-trip checks for a
 /// profile and explains what fails.
 class ConnectionDiagnostics extends ChangeNotifier {
-  ConnectionDiagnostics(this.profile, {TransportFactory? transportFactory})
-    : _transportFactory = transportFactory ?? MqttTransport.forProfile;
+  ConnectionDiagnostics(
+    ConnectionProfile profile, {
+    TransportFactory? transportFactory,
+    this.clientIdInUse,
+  }) : profile = _harmless(profile),
+       _transportFactory = transportFactory ?? MqttTransport.forProfile;
 
+  /// The connection as it is checked: without its last will, which the broker
+  /// would publish if the check broke off.
   final ConnectionProfile profile;
+
+  static ConnectionProfile _harmless(ConnectionProfile p) =>
+      p.copy()..will = LastWill();
+
+  /// Whether this app is connected with the client ID right now. The broker
+  /// would end that connection and publish its last will, so the check then
+  /// uses a client ID of its own. Asked at the start of each check.
+  final bool Function()? clientIdInUse;
   final MqttTransport Function(ConnectionProfile) _transportFactory;
 
   final dns = DiagStep(l10n.dnsLookup);
@@ -62,6 +76,10 @@ class ConnectionDiagnostics extends ChangeNotifier {
 
   bool get finished =>
       !running && steps.any((s) => s.status != StepStatus.pending);
+
+  /// The login could not be checked without disturbing the open connection.
+  bool get inconclusive => mqtt.status == StepStatus.warning;
+
   bool get passed => steps.every(
     (s) =>
         s.status == StepStatus.ok ||
@@ -293,12 +311,36 @@ class ConnectionDiagnostics extends ChangeNotifier {
   }
 
   Future<MqttTransport?> _mqtt() async {
-    final t = _transportFactory(profile);
-    final id = _clientId = profile.effectiveClientId();
-    await t.connect(id);
+    // A stored session belongs to the client ID; the check would take the
+    // messages waiting in it.
+    final own =
+        !profile.appendRandomSuffix &&
+        ((clientIdInUse?.call() ?? false) || !profile.cleanSession);
+    final checked = own ? (profile.copy()..cleanSession = true) : profile;
+    if (own) checked.sessionExpiry = 0;
+    final t = _transportFactory(checked);
+    final id = _clientId = own
+        ? ConnectionProfile.generateClientId()
+        : profile.effectiveClientId();
+    try {
+      await t.connect(id);
+    } on MqttConnectError catch (e) {
+      if (!own ||
+          e.kind != ConnectFailure.clientId &&
+              e.kind != ConnectFailure.authentication) {
+        rethrow;
+      }
+      t.dispose();
+      mqtt
+        ..status = StepStatus.warning
+        ..details.add(e.message)
+        ..hint = l10n.checkUsedOwnClientIdRefused;
+      return null;
+    }
     mqtt.details
       ..add(l10n.connackAcceptedMqtt(profile.version.label))
       ..add('Client ID: $id');
+    if (own) mqtt.details.add(l10n.checkUsedOwnClientId);
     return t;
   }
 

@@ -110,19 +110,71 @@ class BrokerSession extends ChangeNotifier {
   ConnectionProfile _profile;
   ConnectionProfile get profile => _profile;
 
-  /// Replaces the profile (after it was edited). Takes effect on the next
-  /// connect for connection parameters.
+  /// Replaces the profile (after it was edited). Protection and subscriptions
+  /// apply at once, connection parameters on the next connect.
   set profile(ConnectionProfile p) {
-    if (p.production && !_profile.production) {
-      _respondersPaused = true;
+    final old = _profile;
+    final wasProduction = production;
+    final moved = _addressOf(old) != _addressOf(p);
+    _profile = p;
+    if (_live case final l? when l.address == _addressOf(p)) {
+      _live = (
+        address: l.address,
+        production: p.production,
+        readOnly: p.readOnly,
+      );
+    }
+    _transport?.readOnly = readOnly;
+    // What was agreed to for one broker says nothing about another one.
+    if (readOnly || moved || production && !wasProduction) {
+      if (_repeat != null || _running != null || _replays.isNotEmpty) {
+        _stopSending();
+        showNotice(l10n.automationStoppedBySettings);
+      }
+      if (production) respondersPaused = true;
       lockProduction();
     }
-    _profile = p;
-    _transport?.readOnly = p.readOnly;
-    if (p.readOnly) stopAutomation();
+    if (isConnected && !moved) _syncSubscriptions(old, p);
     _syncLongHistory();
     _syncSilenceTimer();
     notifyListeners();
+  }
+
+  /// Where the open connection leads, and how that broker is protected.
+  ({String address, bool production, bool readOnly})? _live;
+
+  static String _addressOf(ConnectionProfile p) =>
+      '${p.protocol.name}|${p.host.trim()}|${p.port}|${p.wsPath}';
+
+  /// The address was edited, but the connection still leads to the old broker.
+  bool get _movedAway =>
+      isConnected && _live != null && _live!.address != _addressOf(_profile);
+
+  /// Publishing asks first. Until a changed address applies, the protection of
+  /// the broker still connected counts too.
+  bool get production => _profile.production || _movedAway && _live!.production;
+
+  /// Nothing is published; see [production].
+  bool get readOnly => _profile.readOnly || _movedAway && _live!.readOnly;
+
+  /// Applies edited subscriptions to the open connection.
+  void _syncSubscriptions(ConnectionProfile old, ConnectionProfile p) {
+    final before = {
+      for (final s in old.subscriptions)
+        if (s.enabled) s.filter: jsonEncode(s.toJson()),
+    };
+    final after = {
+      for (final s in p.subscriptions)
+        if (s.enabled) s.filter: s,
+    };
+    for (final filter in before.keys) {
+      if (after.containsKey(filter)) continue;
+      _unsubscribe(filter);
+      _subStatus.remove(filter);
+    }
+    for (final s in after.values) {
+      if (before[s.filter] != jsonEncode(s.toJson())) _subscribe(s);
+    }
   }
 
   /// Called whenever this session mutates its profile (subscriptions, pins,
@@ -178,10 +230,14 @@ class BrokerSession extends ChangeNotifier {
   String? get connectedClientId => _connectedClientId;
   DateTime? get nextReconnectAt => _nextReconnectAt;
 
-  /// Live message stream, oldest first.
-  /// Connected, and allowed to publish at all.
-  bool get canPublish => isConnected && !isReplay && !_profile.readOnly;
+  /// Changes with every connection, so that something started on one doesn't
+  /// go on with the next.
+  int get connection => _connectGeneration;
 
+  /// Connected, and allowed to publish at all.
+  bool get canPublish => isConnected && !isReplay && !readOnly;
+
+  /// Live message stream, oldest first.
   Iterable<MqttMessageRecord> get stream => _stream;
   int get streamLength => _stream.length;
 
@@ -212,7 +268,7 @@ class BrokerSession extends ChangeNotifier {
   bool receives(String topic) => _profile.subscriptions.any(
     (s) =>
         s.enabled &&
-        _subStatus[s.filter] != SubscriptionStatus.failed &&
+        _subStatus[s.filter] == SubscriptionStatus.active &&
         TopicMatcher.matches(s.filter, topic),
   );
 
@@ -223,9 +279,31 @@ class BrokerSession extends ChangeNotifier {
     if (!isConnected || since == null || !receives(topic)) {
       return Duration.zero;
     }
-    final from = last == null || last.isBefore(since) ? since : last;
-    final d = (at ?? DateTime.now()).difference(from);
-    return d.isNegative ? Duration.zero : d;
+    Duration listened(DateTime from, DateTime to) {
+      if (last != null && last.isAfter(from)) from = last;
+      return to.isAfter(from) ? to.difference(from) : Duration.zero;
+    }
+
+    var d = listened(since, at ?? DateTime.now());
+    for (final (from, to) in _listened) {
+      d += listened(from, to);
+    }
+    return d;
+  }
+
+  /// Earlier connections, as long as only [_shortBreak]s lie between them.
+  /// A connection that drops often must not hide a silent device, but after a
+  /// longer break its message may simply have been missed.
+  final List<(DateTime, DateTime)> _listened = [];
+  static const _shortBreak = Duration(seconds: 30);
+
+  void _stopListening() {
+    final since = stats.connectedAt;
+    final now = DateTime.now();
+    if (since != null) _listened.add((since, now));
+    if (_listened.length > 200) _listened.removeAt(0);
+    _offlineSince = now;
+    stats.connectedAt = null;
   }
 
   /// The settings the current connection was made with differ from the saved
@@ -275,6 +353,12 @@ class BrokerSession extends ChangeNotifier {
     _cancelReconnect();
     _shortConnections = 0;
     await _open(isReconnect: false);
+  }
+
+  /// Finds out soon, instead of at the next keep-alive, whether the broker can
+  /// still be reached.
+  void checkAlive() {
+    if (isConnected) _transport?.checkAlive();
   }
 
   /// Skips the reconnect back-off and tries immediately.
@@ -355,8 +439,17 @@ class BrokerSession extends ChangeNotifier {
     _state = SessionState.connected;
     _connectedClientId = clientId;
     _connectedWith = _connectionKey(p);
+    _live = (
+      address: _addressOf(p),
+      production: _profile.production,
+      readOnly: _profile.readOnly,
+    );
+    final now = DateTime.now();
+    if (_offlineSince case final o? when now.difference(o) > _shortBreak) {
+      _listened.clear();
+    }
     _offlineSince = null;
-    stats.connectedAt = DateTime.now();
+    stats.connectedAt = now;
     if (isReconnect) stats.reconnects++;
     _log(EventLevel.success, l10n.connected);
     p.lastConnected = DateTime.now();
@@ -382,14 +475,17 @@ class BrokerSession extends ChangeNotifier {
       _reconnectAttempt = 0;
     }
     _clientIdTaken = t.sessionTakenOver;
-    _offlineSince = DateTime.now();
+    _stopListening();
     if (_repeat case final r?) {
       showNotice(
         l10n.repeatingStoppedAfterMessageMessagesThe(r.job.topic, r.job.sent),
       );
     }
+    if (_running case final r?) {
+      sequenceError = l10n.notConnected;
+      showNotice(l10n.sequenceStopped2(r.name, sequenceError!));
+    }
     _closeTransport();
-    stats.connectedAt = null;
     stats.latencyMs = null;
     _markSubscriptionsInactive();
     if (_profile.autoReconnect) {
@@ -426,8 +522,14 @@ class BrokerSession extends ChangeNotifier {
 
   void _scheduleReconnect() {
     _state = SessionState.reconnecting;
-    // 1, 2, 4, 8, 16, then 30 s (no pow: it overflows after ~63 tries).
-    final delay = _reconnectAttempt >= 5 ? 30 : 1 << _reconnectAttempt;
+    // 1, 2, 4, 8, 16, then 30 s. After about a quarter of an hour less often,
+    // to spare the battery; opening the app tries at once.
+    final delay = switch (_reconnectAttempt) {
+      < 5 => 1 << _reconnectAttempt,
+      < 30 => 30,
+      < 60 => 60,
+      _ => 300,
+    };
     _reconnectAttempt++;
     _nextReconnectAt = DateTime.now().add(Duration(seconds: delay));
     _log(EventLevel.info, l10n.reconnectingInS(delay));
@@ -453,11 +555,10 @@ class BrokerSession extends ChangeNotifier {
     _shortConnections = 0;
     _clientIdTaken = false;
     final wasActive = _state != SessionState.disconnected;
-    if (isConnected) _offlineSince = DateTime.now();
+    if (isConnected) _stopListening();
     _closeTransport();
     _state = SessionState.disconnected;
     _error = null;
-    stats.connectedAt = null;
     stats.latencyMs = null;
     _markSubscriptionsInactive();
     if (wasActive) _log(EventLevel.info, l10n.disconnected);
@@ -466,7 +567,7 @@ class BrokerSession extends ChangeNotifier {
 
   void _closeTransport() {
     _loseWaiting();
-    stopRepeat();
+    _stopSending();
     _messageSub?.cancel();
     _messageSub = null;
     final t = _transport;
@@ -475,6 +576,24 @@ class BrokerSession extends ChangeNotifier {
       t.onConnectionLost = null;
       t.dispose();
     }
+  }
+
+  /// Ends everything that would go on publishing. It was started for this
+  /// connection; the next one may lead to another broker.
+  void _stopSending() {
+    stopRepeat();
+    stopSequence();
+    for (final r in List.of(_replays)) {
+      r.stop();
+    }
+    _cancelReplies();
+  }
+
+  void _cancelReplies() {
+    for (final t in _responderTimers) {
+      t.cancel();
+    }
+    _responderTimers.clear();
   }
 
   void _markSubscriptionsInactive() {
@@ -671,7 +790,7 @@ class BrokerSession extends ChangeNotifier {
     if (rec.outgoing || rec.restored || !isConnected || _respondersPaused) {
       return;
     }
-    if (_profile.readOnly) return;
+    if (readOnly) return;
     final now = DateTime.now();
     _ownReplies.removeWhere(
       (_, t) => now.difference(t) > const Duration(seconds: 10),
@@ -784,6 +903,7 @@ class BrokerSession extends ChangeNotifier {
                   TopicMatcher.matches(s.filter, responseTopic))),
     );
     final pending = _PendingRequest(responseTopic, r.correlationData);
+    final startedOn = connection;
     _requests.add(pending);
     // Temporary subscriptions are shared by concurrent requests.
     final temporary = !covered;
@@ -801,6 +921,8 @@ class BrokerSession extends ChangeNotifier {
         if (!ok) {
           throw StateError(l10n.theBrokerRefusedASubscriptionTo(responseTopic));
         }
+        if (connection != startedOn) throw StateError(l10n.notConnected);
+        _checkMayPublish(confirmed);
       }
       publish(r, confirmed: true);
       return await pending.completer.future.timeout(timeout);
@@ -855,6 +977,7 @@ class BrokerSession extends ChangeNotifier {
         dir,
         connection: _profile.name,
         broker: _profile.uri,
+        profileId: _profile.id,
         filter: filter,
       );
       if (_disposed) {
@@ -1209,13 +1332,11 @@ class BrokerSession extends ChangeNotifier {
   /// Until when single messages go to this production broker without asking,
   /// or null while it asks.
   DateTime? get productionUnlockedUntil =>
-      _profile.production && !needsConfirmation
-      ? _productionUnlockedUntil
-      : null;
+      production && !needsConfirmation ? _productionUnlockedUntil : null;
 
   /// Whether publishing to a production broker still needs a confirmation.
   bool get needsConfirmation {
-    if (!_profile.production) return false;
+    if (!production) return false;
     final until = _productionUnlockedUntil;
     return until == null || DateTime.now().isAfter(until);
   }
@@ -1240,7 +1361,7 @@ class BrokerSession extends ChangeNotifier {
   /// Every way of publishing passes through here: read-only connections never
   /// publish, production ones only after somebody [confirmed].
   void _checkMayPublish(bool confirmed) {
-    if (_profile.readOnly) throw PublishBlocked.readOnly;
+    if (readOnly) throw PublishBlocked.readOnly;
     if (!confirmed && needsConfirmation) throw PublishNeedsConfirmation();
   }
 
@@ -1450,12 +1571,7 @@ class BrokerSession extends ChangeNotifier {
   late bool _respondersPaused = _profile.production;
   set respondersPaused(bool v) {
     _respondersPaused = v;
-    if (v) {
-      for (final t in _responderTimers) {
-        t.cancel();
-      }
-      _responderTimers.clear();
-    }
+    if (v) _cancelReplies();
     notifyListeners();
   }
 
@@ -1476,7 +1592,7 @@ class BrokerSession extends ChangeNotifier {
     ..._replays,
     if (isConnected &&
         !_respondersPaused &&
-        !_profile.readOnly &&
+        !readOnly &&
         _profile.responders.any((r) => r.enabled))
       Automation(
         kind: AutomationKind.responders,
@@ -1641,6 +1757,11 @@ class BrokerSession extends ChangeNotifier {
   void _onSubscribeResult(String filter, bool ok) {
     final waiter = _subWaiters.remove(filter);
     if (waiter != null && !waiter.isCompleted) waiter.complete(ok);
+    // Switched off or removed before the broker answered.
+    if (waiter == null &&
+        !_profile.subscriptions.any((s) => s.enabled && s.filter == filter)) {
+      return;
+    }
     _subStatus[filter] = ok
         ? SubscriptionStatus.active
         : SubscriptionStatus.failed;
@@ -2093,16 +2214,9 @@ class BrokerSession extends ChangeNotifier {
 
   @override
   void dispose() {
-    for (final t in _responderTimers) {
-      t.cancel();
-    }
-    _runTimer?.cancel();
     _lockTimer?.cancel();
     _silenceTimer?.cancel();
     _disposed = true;
-    for (final r in List.of(_replays)) {
-      r.stop();
-    }
     _recorder?.stop();
     _notifyTimer?.cancel();
     _cancelReconnect();

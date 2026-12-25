@@ -89,7 +89,7 @@ class _PublishTabState extends State<PublishTab> {
         message: l10n.toPublishItsMessagesOpenRecordings,
       );
     }
-    if (session.profile.readOnly) {
+    if (session.readOnly) {
       return EmptyState(
         icon: Icons.lock_outline,
         title: l10n.readOnlyConnection,

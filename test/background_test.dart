@@ -1,8 +1,12 @@
 // What the app tells about going on in the background. The system side runs
 // only on a phone; docs/device-acceptance.md lists what to check there.
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mqtteye/models/alert_rule.dart';
 import 'package:mqtteye/models/connection_profile.dart';
+import 'package:mqtteye/models/mqtt_message.dart';
 import 'package:mqtteye/services/alert_notifier.dart';
 import 'package:mqtteye/services/app_settings.dart';
 import 'package:mqtteye/services/keep_alive.dart';
@@ -25,13 +29,20 @@ class FakeService extends BackgroundService {
   @override
   Future<bool> start(String text) async {
     log.add('start $text');
-    return allowed;
+    return running = allowed;
   }
 
   @override
   Future<void> update(String text) async => log.add('update $text');
   @override
-  Future<void> stop() async => log.add('stop');
+  Future<void> stop() async {
+    running = false;
+    log.add('stop');
+  }
+
+  bool running = false;
+  @override
+  Future<bool> isRunning() async => running;
 }
 
 class FakeNotifications extends SystemNotifications {
@@ -106,6 +117,94 @@ void main() {
     background.didChangeAppLifecycleState(AppLifecycleState.resumed);
     await t.pump(const Duration(milliseconds: 100));
     expect(service.log, ['start Connected to Plant']);
+    sessions.dispose();
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('if it ended without a word, it starts when the app is opened', (
+    t,
+  ) async {
+    await setUpWith(t);
+    sessions.sessionFor(ConnectionProfile(name: 'Plant', host: 'p')).connect();
+    await t.pump(const Duration(seconds: 1));
+    service.log.clear();
+    background.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    await t.pump(const Duration(milliseconds: 100));
+    expect(service.log, isEmpty);
+    service.running = false;
+    background.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    await t.pump(const Duration(milliseconds: 100));
+    expect(service.log, ['start Connected to Plant']);
+    sessions.dispose();
+    await t.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('losing the connection is reported when alerts depend on it', (
+    t,
+  ) async {
+    await setUpWith(t);
+    final shown = FakeNotifications();
+    var discreet = false;
+    final notifier = AlertNotifier(
+      sessions,
+      messengerKey: GlobalKey(),
+      system: shown,
+      discreet: () => discreet,
+    );
+    addTearDown(notifier.dispose);
+    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    addTearDown(
+      () => t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed),
+    );
+    final s = sessions.sessionFor(
+      ConnectionProfile(
+        name: 'Plant',
+        host: 'p',
+        alerts: [
+          AlertRule(
+            topicFilter: 'pump',
+            condition: AlertCondition.any,
+            notify: true,
+          ),
+        ],
+      ),
+    );
+    s.connect();
+    await t.pump(const Duration(seconds: 1));
+
+    // Back within two minutes: nothing to report.
+    FakeTransport.created.last.drop();
+    await t.pump(const Duration(minutes: 3));
+    expect(shown.shown, isEmpty);
+
+    FakeTransport.nextFailure = 'gone';
+    FakeTransport.created.last.drop();
+    await t.pump(const Duration(minutes: 3));
+    expect(shown.shown, ['Connection lost']);
+    await t.pump(const Duration(minutes: 30));
+    expect(shown.shown, hasLength(1));
+
+    // With the app lock on, an alert doesn't say what happened.
+    FakeTransport.nextFailure = null;
+    shown.shown.clear();
+    await s.reconnectNow();
+    await t.pump(const Duration(seconds: 1));
+    FakeTransport.created.last.deliver('pump', '1');
+    await t.pump(const Duration(seconds: 1));
+    discreet = true;
+    await t.pump(const Duration(minutes: 2));
+    s.ingest(
+      MqttMessageRecord(
+        id: 9,
+        topic: 'pump',
+        payload: Uint8List.fromList([50]),
+        qos: 0,
+        retain: false,
+        timestamp: DateTime.now().add(const Duration(hours: 1)),
+      ),
+    );
+    await t.pump(const Duration(seconds: 1));
+    expect(shown.shown, [contains('Plant'), 'MqttEye']);
     sessions.dispose();
     await t.pump(const Duration(seconds: 1));
   });

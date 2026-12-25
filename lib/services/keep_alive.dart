@@ -32,6 +32,8 @@ class BackgroundService {
         channelName: l10n.backgroundConnection,
         channelDescription: l10n.shownWhileMqtteyeKeepsBrokerConnections,
         onlyAlertOnce: true,
+        // Names the connection.
+        visibility: NotificationVisibility.VISIBILITY_PRIVATE,
       ),
       iosNotificationOptions: const IOSNotificationOptions(
         showNotification: false,
@@ -63,6 +65,8 @@ class BackgroundService {
       FlutterForegroundTask.updateService(notificationText: text);
 
   Future<void> stop() => FlutterForegroundTask.stopService();
+
+  Future<bool> isRunning() => FlutterForegroundTask.isRunningService;
 }
 
 const _endedBySystem = 'ended by system';
@@ -115,9 +119,19 @@ class BackgroundConnection with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed || problem.value == null) return;
+    if (state == AppLifecycleState.resumed) _onResumed();
+  }
+
+  Future<void> _onResumed() async {
+    // The system may have ended it without a word.
+    if (_running && !await service.isRunning()) {
+      _running = false;
+      _lastText = null;
+    } else if (problem.value == null) {
+      return;
+    }
     problem.value = null;
-    _sync();
+    await _sync();
   }
 
   void _onEnded() {

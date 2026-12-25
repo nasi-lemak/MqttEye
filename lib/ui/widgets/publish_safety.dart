@@ -35,7 +35,7 @@ Future<bool> mayPublish(
     showSnack(context, l10n.thisIsARecordingNotA, error: true);
     return false;
   }
-  if (session.profile.readOnly) {
+  if (session.readOnly) {
     showSnack(context, '${PublishBlocked.readOnly}', error: true);
     return false;
   }
@@ -43,7 +43,7 @@ Future<bool> mayPublish(
     showSnack(context, l10n.notConnectedNothingWasSent, error: true);
     return false;
   }
-  final production = session.profile.production;
+  final production = session.production;
   final always = danger != null || note != null || production && automated;
   if (!always && !session.needsConfirmation) return true;
 

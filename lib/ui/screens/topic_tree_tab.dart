@@ -398,7 +398,7 @@ class _TopicTreeTabState extends State<TopicTreeTab> {
 
   Future<void> _showActions(TopicNode n) async {
     final retainedBelow = n.descendants().where((d) => d.knownRetained).length;
-    final canPublish = !session.isReplay && !session.profile.readOnly;
+    final canPublish = !session.isReplay && !session.readOnly;
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,

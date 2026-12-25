@@ -283,8 +283,8 @@ class BrokerTitle extends StatelessWidget {
         final p = session.profile;
         final notes = [
           if (session.isReplay) l10n.recording else stateLabel(session.state),
-          if (p.production) l10n.production,
-          if (p.readOnly) l10n.readOnly,
+          if (session.production) l10n.production,
+          if (session.readOnly) l10n.readOnly,
           if (p.isDemo) l10n.simulated,
         ];
         final column = Column(
@@ -321,10 +321,10 @@ class BrokerTitle extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: p.production
+                      color: session.production
                           ? context.colors.danger
                           : theme.colorScheme.onSurfaceVariant,
-                      fontWeight: p.production ? FontWeight.w600 : null,
+                      fontWeight: session.production ? FontWeight.w600 : null,
                     ),
                   ),
                 ),

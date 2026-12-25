@@ -92,7 +92,7 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
         final name =
             session.displayName(widget.topic) ?? widget.topic.split('/').last;
         final theme = Theme.of(context);
-        final canPublish = !session.isReplay && !session.profile.readOnly;
+        final canPublish = !session.isReplay && !session.readOnly;
         return DefaultTabController(
           length: 4,
           initialIndex: widget.initialTab,

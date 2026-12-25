@@ -276,6 +276,48 @@
   "alertsOnlyWhileOpen": "Alerts only fire while MqttEye is open.",
   "stayConnectedAction": "Stay connected",
   "alertsNotificationsOff": "Notifications are off for MqttEye, so alerts only show inside the app. Allow them in the system settings.",
+  "automationStoppedBySettings": "Automated publishing was stopped because the connection's settings changed.",
+  "brokerDoesNotAnswer": "The broker no longer answers",
+  "checkUsedOwnClientId": "Checked with a client ID of its own, so that your connection and its stored messages are left alone.",
+  "checkUsedOwnClientIdRefused": "The check used a client ID of its own to leave your connection alone, and the broker refused it. Some brokers only accept registered client IDs. This says nothing about your own connection. To check with its client ID, disconnect first.",
+  "checkInconclusive": "Login not checked",
+  "checkInconclusiveDetail": "The broker can be reached. The login was not checked, to leave your open connection alone.",
+  "passwordsAndKeysAreKept": "The backup has no passwords or keys; those on this device stay as they are.",
+  "passphraseTooShort": "Use at least 10 characters, for example several words.",
+  "importedRepliesAreOff": "The connection has auto-responders, which publish by themselves. They are switched off; check them before switching them on.",
+  "connectionsUnreadable": "{count, plural, =1{1 saved connection} other{{count} saved connections}} could not be read. Nothing was deleted: the data is kept in case a newer version can read it. If you have a backup, restore it in Settings.",
+  "@connectionsUnreadable": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "copyOf": "{name} (copy)",
+  "@copyOf": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "qrContents": "Scan with MqttEye (More, then Scan QR code). It contains the address, the user name and saved messages. Passwords and private keys are left out, also where they were found in saved messages.",
+  "exportContents": "Copies JSON to the clipboard: addresses, user names, dashboards and saved messages. No passwords or keys, also where they were found in saved messages.",
+  "backupContents": "Passwords and keys are included only encrypted with a passphrase. You need it to restore them; it can't be recovered. Everything else, such as addresses, user names and saved messages, is readable in the file either way.",
+  "discard": "Discard",
+  "discardUnreadable": "Discard the unreadable connections?",
+  "discardUnreadableDetail": "They are deleted from this device for good.",
+  "connectionLostNoAlerts": "Connection lost",
+  "connectionLostNoAlertsDetail": "No alerts from {name} until it is connected again.",
+  "@connectionLostNoAlertsDetail": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "alertHiddenContent": "An alert fired. Open MqttEye to see it.",
+  "checkingPassphrase": "Checking the passphrase…",
   "theDeviceKeyIsNotValid": "The device key is not valid Base64",
   "version": "Version",
   "uptime": "Uptime",
@@ -1951,7 +1993,7 @@
   "theSecureStorageOfThisDevice": "The secure storage of this device refused the password or keys. The connection works for now, but you will have to enter them again after closing the app.",
   "discardChanges": "Discard changes?",
   "whatYouEnteredHereIsNot": "What you entered here is not saved.",
-  "discard": "Discard",
+  "discard2": "Discard",
   "signIn": "Sign-in",
   "safety": "Safety",
   "readOnly": "Read-only",
@@ -2664,7 +2706,7 @@
   "keepScreenOn": "Keep screen on",
   "whileABrokerSessionIsOpen": "While a broker session is open",
   "stayConnectedInBackground": "Stay connected in background",
-  "keepsReceivingWhileTheAppIs": "Keeps receiving while the app is in the background, with an ongoing notification. Uses more battery. From Android 15 on, at most 6 hours a day.",
+  "keepsReceivingWhileTheAppIs": "Keeps receiving while the app is in the background, with an ongoing notification. Uses more battery. From Android 15 on, at most 6 hours a day. Ends when you swipe the app away.",
   "iosPausesAppsInTheBackground": "iOS pauses apps in the background, so connections close and reconnect automatically when you return.",
   "privacy": "Privacy",
   "appLock": "App lock",

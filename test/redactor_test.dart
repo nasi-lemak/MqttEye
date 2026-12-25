@@ -137,6 +137,91 @@ void main() {
         },
         ['356938035643809', '00158d', '123e4567'],
       ),
+      'alarm and lock codes': (
+        [
+          {'command': 'DISARM', 'code': '1234'},
+          {'pin_code': 9876, 'pin': 123, 'user_code': '55512'},
+        ],
+        ['1234', '9876', '123', '55512'],
+      ),
+      'passwords under other names': (
+        {
+          'wifi_pw': 'aa1',
+          'pw': 'bb2',
+          'userpw': 'cc3',
+          'mqtt_pw': 'dd4',
+          'password2': 'ee5',
+          'passwort1': 'ff6',
+          'WifiKey': 'gg7',
+          'key': 'hunter2!',
+          'mfa': 'hh8',
+          'otpCode': 'ii9',
+          'psk_hex': 'jj0',
+          'wifi密码': 'kk1',
+          'currentPassword': 'll2',
+          'newpassword': 'mm3',
+        },
+        [
+          'aa1',
+          'bb2',
+          'cc3',
+          'dd4',
+          'ee5',
+          'ff6',
+          'gg7',
+          'hunter2',
+          'hh8',
+          'ii9',
+          'jj0',
+          'kk1',
+          'll2',
+          'mm3',
+        ],
+      ),
+      'XML': (
+        '<cfg><ssid>Home</ssid><password>hunter2</password></cfg>',
+        ['hunter2', 'Home'],
+      ),
+      'name and value pairs': (
+        {
+          'metrics': [
+            {'name': 'Node/password', 'value': 'aa1'},
+            {'name': 'password', 'value': 'hunter2'},
+            {'key': 'token', 'val': 'zz9'},
+          ],
+        },
+        ['hunter2', 'zz9'],
+      ),
+      'passwords in sentences': (
+        'password hunter2, PIN is 4711; 密码是8812 kata laluan ialah rahsia1',
+        ['hunter2', '4711', '8812', 'rahsia1'],
+      ),
+      'a signed address': (
+        'https://b.example/x?X-Amz-Date=2026&X-Amz-Signature=fe5f80',
+        ['fe5f80'],
+      ),
+      'JSON packed as base64': (
+        {'data': base64Encode(utf8.encode('{"password":"hunter2","t":1}'))},
+        [base64Encode(utf8.encode('{"password":"hunter2","t":1}'))],
+      ),
+      'people under other names': (
+        {
+          'patient_name': 'Siti Aminah',
+          'patientId': 'P-77',
+          'dateOfBirth': '1990-01-01',
+          'name': 'Aminah',
+          'plate_no': 'WXY1234',
+          'rfid': '04A1B2',
+          'badge_no': 5512,
+        },
+        ['Siti', 'P-77', '1990', 'Aminah', 'WXY1234', '04A1B2', '5512'],
+      ),
+      'numbers of people': (
+        'card 4111 1111 1111 1111 iban DE89370400440532013000 ic 900101-14-5678 '
+            'tel 012-345 6789 or 13812345678 or (555) 123-4567 '
+            'id 11010519491231002X',
+        ['4111', 'DE89', '900101', '6789', '13812345678', '4567', '110105'],
+      ),
       'Chinese field names': ({'密码': '开门', '温度': 21}, ['开门']),
     };
     cases.forEach((name, c) {
@@ -160,6 +245,11 @@ void main() {
       '{"version":"1.2.3","fw":"2026.10.1","time":"12:30:45"}',
       '{"pass":true,"location":"kitchen","code":12}',
       'home/livingroom/lamp-ceiling/brightness/set/state/value',
+      '{"contact":true,"name":"Front door","label":"Hall"}',
+      '{"pw":120,"pass_rate":0.98,"status_code":200}',
+      '{"name":"temperature","value":21.5}',
+      'password changed by the user, PIN required',
+      '{"counter":1700000000000000,"order":"900101-1","ratio":"3-4"}',
       '',
     ]) {
       final r = Redactor(const RedactionOptions()).redact(msg(p));
@@ -176,6 +266,27 @@ void main() {
     expect(run('hunter2', topic: 'dev/1/wifi/password'), '[secret]');
     expect(run('3.139', topic: 'car/latitude'), '[location-1]');
     expect(run('21.5', topic: 'car/temperature'), '21.5');
+  });
+
+  test('a topic level can say what the next one is', () {
+    final r = Redactor(const RedactionOptions());
+    expect(r.topic('users/john.smith/state'), 'users/[personal-1]/state');
+    expect(r.topic('owntracks/john/phone'), 'owntracks/[personal-2]/phone');
+    expect(r.topic('token/abc123secret'), 'token/[secret]');
+    for (final t in [
+      'user/status',
+      'driver/state',
+      'token/refresh',
+      'zigbee/contact/front_door',
+      'homeassistant/binary_sensor/hall/state',
+    ]) {
+      expect(r.topic(t), t);
+    }
+  });
+
+  test('something hidden is not hidden twice', () {
+    expect(run('token=Bearer abcdefgh12345'), isNot(contains(']]')));
+    expect(run({'a': 'password=[secret]'}), '{"a":"password=[secret]"}');
   });
 
   test('topics keep their structure and devices stay distinguishable', () {

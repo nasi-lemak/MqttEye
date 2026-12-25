@@ -85,10 +85,31 @@ class ConnectionsScreen extends StatelessWidget {
               icon: const Icon(Icons.add),
               label: Text(context.l10n.newConnection),
             ),
-      body: profiles.isEmpty
+      body: profiles.isEmpty && store.unreadableProfiles == 0
           ? _Welcome(onAdd: () => _edit(context, null))
           : ReorderableListView.builder(
               padding: EdgeInsets.fromLTRB(12 + side, 8, 12 + side, 96),
+              header: store.unreadableProfiles == 0
+                  ? null
+                  : StatusStrip(
+                      icon: Icons.report_gmailerrorred,
+                      color: context.colors.danger,
+                      text: context.l10n.connectionsUnreadable(
+                        store.unreadableProfiles,
+                      ),
+                      action: TextButton(
+                        onPressed: () async {
+                          final ok = await confirm(
+                            context,
+                            title: l10n.discardUnreadable,
+                            message: l10n.discardUnreadableDetail,
+                            confirmLabel: l10n.discard,
+                          );
+                          if (ok) await store.discardUnreadable();
+                        },
+                        child: Text(l10n.discard),
+                      ),
+                    ),
               itemCount: profiles.length,
               onReorderItem: store.reorder,
               footer: const _MoreWays(),
@@ -108,13 +129,11 @@ class ConnectionsScreen extends StatelessWidget {
       );
 
   static Future<void> _scan(BuildContext context) async {
-    final n = await Navigator.push<int>(
+    final r = await Navigator.push<ImportSummary>(
       context,
       MaterialPageRoute(builder: (_) => const ScanProfileScreen()),
     );
-    if (n != null && context.mounted) {
-      showSnack(context, context.l10n.importedCount(n));
-    }
+    if (r != null && context.mounted) await _showImported(context, r);
   }
 
   static Future<void> _import(BuildContext context) async {
@@ -175,44 +194,50 @@ class ConnectionsScreen extends StatelessWidget {
   static Future<void> _importText(BuildContext context, String json) async {
     try {
       final r = await context.read<ProfileStore>().import(json);
-      if (!context.mounted) return;
-      final what = r.source == 'MqttEye'
-          ? context.l10n.importedCount(r.count)
-          : context.l10n.importedCountFrom(r.count, r.source);
-      if (r.notes.isEmpty) {
-        showSnack(context, what);
-        return;
-      }
-      await showDialog<void>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(what),
-          content: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (final n in r.notes)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Text('• $n'),
-                  ),
-              ],
-            ),
-          ),
-          actions: [
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: Text(ctx.l10n.ok),
-            ),
-          ],
-        ),
-      );
+      if (context.mounted) await _showImported(context, r);
     } catch (e) {
       if (context.mounted) {
         showSnack(context, l10n.importFailed(e), error: true);
       }
     }
+  }
+
+  static Future<void> _showImported(
+    BuildContext context,
+    ImportSummary r,
+  ) async {
+    final what = r.source == 'MqttEye'
+        ? context.l10n.importedCount(r.count)
+        : context.l10n.importedCountFrom(r.count, r.source);
+    if (r.notes.isEmpty) {
+      showSnack(context, what);
+      return;
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(what),
+        content: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final n in r.notes)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text('• $n'),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(ctx.l10n.ok),
+          ),
+        ],
+      ),
+    );
   }
 }
 

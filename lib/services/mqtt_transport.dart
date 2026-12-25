@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show protected;
+import 'package:flutter/foundation.dart' show protected, visibleForTesting;
 import 'package:mqtt5_client/mqtt5_client.dart' as m5;
 import 'package:mqtt5_client/mqtt5_server_client.dart' as m5s;
 import 'package:mqtt_client/mqtt_client.dart' as m3;
@@ -167,6 +167,40 @@ abstract class MqttTransport {
 
   _Inflow? _inflow;
 
+  Timer? _probe;
+
+  /// Finds out whether the broker can still be reached: asks it, and calls
+  /// the connection lost when nothing at all arrives within [probeTimeout].
+  /// Without this, a connection cut off by a network change looks alive for up
+  /// to twice the keep-alive time.
+  void checkAlive() {
+    final inflow = _inflow;
+    if (inflow == null || _closing || (_probe?.isActive ?? false)) return;
+    final before = inflow.received;
+    _ownPing = Stopwatch()..start();
+    try {
+      sendPing();
+    } catch (_) {
+      // The timer decides.
+    }
+    _probe = Timer(probeTimeout, () {
+      if (!_closing && inflow.received == before) {
+        connectionLost(l10n.brokerDoesNotAnswer);
+        disconnect();
+      }
+    });
+  }
+
+  Stopwatch? _ownPing;
+
+  /// Long enough for a slow mobile connection.
+  @visibleForTesting
+  static Duration probeTimeout = const Duration(seconds: 10);
+
+  /// Sends a PINGREQ.
+  @protected
+  void sendPing() {}
+
   /// Bytes received but not processed yet.
   int get backlog => _inflow?.framer.pending ?? 0;
 
@@ -216,7 +250,12 @@ abstract class MqttTransport {
   /// connection is down (the client libraries would drop it silently).
   int? publish(PublishRequest request) {
     if (readOnly) throw PublishBlocked.readOnly;
-    return doPublish(request);
+    final id = doPublish(request);
+    // Nothing heard for a while: don't let the user send into a dead line.
+    if (_inflow case final i? when i.quietFor > const Duration(seconds: 10)) {
+      checkAlive();
+    }
+    return id;
   }
 
   @protected
@@ -228,6 +267,7 @@ abstract class MqttTransport {
 
   Future<void> disconnect() async {
     _closing = true;
+    _probe?.cancel();
     try {
       disconnectClient();
     } catch (_) {
@@ -363,10 +403,17 @@ class _Inflow {
   final framer = PacketFramer();
   bool _scheduled = false;
 
+  /// Bytes received so far.
+  int received = 0;
+  final _sinceLast = Stopwatch()..start();
+  Duration get quietFor => _sinceLast.elapsed;
+
   static const _sliceMs = 8;
   static const _slicePackets = 250;
 
   void add(List<int> data) {
+    received += data.length;
+    _sinceLast.reset();
     framer.add(data);
     if (framer.pending > MqttTransport.maxBacklog) {
       transport
@@ -445,6 +492,10 @@ class _Mqtt3Transport extends MqttTransport {
   StreamSubscription? _updatesSub;
 
   @override
+  void sendPing() =>
+      _client?.connectionHandler?.sendMessage(m3.MqttPingRequestMessage());
+
+  @override
   Future<void> doConnect(String clientId) async {
     _closing = false;
     final p = profile;
@@ -500,7 +551,10 @@ class _Mqtt3Transport extends MqttTransport {
     c.onSubscribed = (t) => onSubscribeResult?.call(t, true);
     c.onSubscribeFail = (t) => onSubscribeResult?.call(t, false);
     c.pongCallback = () {
-      final l = c.lastCycleLatency;
+      // The library measures from its own last ping.
+      final own = _ownPing;
+      _ownPing = null;
+      final l = own?.elapsedMilliseconds ?? c.lastCycleLatency;
       if (l != null) onPingLatency?.call(l);
     };
 
@@ -599,11 +653,26 @@ class _Mqtt3Transport extends MqttTransport {
 
   @override
   void subscribe(SubscriptionSpec spec) {
+    // The library sends nothing for a filter it knows, so a changed QoS would
+    // be ignored. A second SUBSCRIBE replaces the first at the broker.
+    final known = _client?.subscriptionsManager;
+    known?.subscriptions.removeWhere((_, s) => s.topic.rawTopic == spec.filter);
+    known?.pendingSubscriptions.removeWhere(
+      (_, s) => s.topic.rawTopic == spec.filter,
+    );
     _client?.subscribe(spec.filter, m3.MqttQos.values[spec.qos.clamp(0, 2)]);
   }
 
   @override
   void unsubscribe(String filter) {
+    // The library only unsubscribes what the broker has confirmed.
+    if (_client?.subscriptionsManager case final known?) {
+      known.pendingSubscriptions.removeWhere((id, s) {
+        if (s.topic.rawTopic != filter) return false;
+        known.subscriptions[id] = s;
+        return true;
+      });
+    }
     _client?.unsubscribe(filter);
   }
 
@@ -642,6 +711,7 @@ class _Mqtt5Transport extends MqttTransport {
     if (connection is! m5.MqttConnectionBase) return;
     final old = connection.messageStream;
     final inflow = _inflow = _Inflow(this, (packet) {
+      _readDisconnect(packet);
       final msg = m5.MqttMessage.createFrom(m5.MqttByteBuffer(packet));
       final bus = connection.clientEventBus;
       if (bus == null || bus.streamController.isClosed) return;
@@ -657,6 +727,22 @@ class _Mqtt5Transport extends MqttTransport {
 
   _PatchedMqtt5Client? _client;
   StreamSubscription? _updatesSub;
+
+  @override
+  void sendPing() =>
+      _client?.connectionHandler?.sendMessage(m5.MqttPingRequestMessage());
+
+  /// The library loses the reason of a DISCONNECT without properties, which is
+  /// how Mosquitto says that another client took the client ID.
+  void _readDisconnect(Uint8Buffer packet) {
+    if (packet.length < 3 || packet[0] >> 4 != 14) return;
+    final reason = m5
+        .MqttDisconnectReasonCodeSupport
+        .mqttDisconnectReasonCodeValues[packet[2]];
+    if (reason == null) return;
+    _brokerDisconnect = reason;
+    sessionTakenOver = reason == m5.MqttDisconnectReasonCode.sessionTakenOver;
+  }
 
   @override
   Future<void> doConnect(String clientId) async {
@@ -855,12 +941,6 @@ class _Mqtt5Transport extends MqttTransport {
       }
       return known;
     });
-    wrap(m5.MqttMessageType.disconnect, (m) {
-      _brokerDisconnect = (m as m5.MqttDisconnectMessage).reasonCode;
-      sessionTakenOver =
-          _brokerDisconnect == m5.MqttDisconnectReasonCode.sessionTakenOver;
-      return true;
-    });
   }
 
   static MqttConnectError? _refused(m5.MqttConnectionStatus? status) {
@@ -897,6 +977,7 @@ class _Mqtt5Transport extends MqttTransport {
 
   @override
   void subscribe(SubscriptionSpec spec) {
+    _forget(spec.filter);
     final option = m5.MqttSubscriptionOption()
       ..maximumQos = m5.MqttQos.values[spec.qos.clamp(0, 2)]
       ..noLocal = spec.noLocal
@@ -910,7 +991,18 @@ class _Mqtt5Transport extends MqttTransport {
 
   @override
   void unsubscribe(String filter) {
+    _forget(filter);
     _client?.unsubscribeStringTopic(filter);
+  }
+
+  /// The library sends nothing for a filter it knows, so changed options would
+  /// be ignored. A second SUBSCRIBE replaces the first at the broker.
+  void _forget(String filter) {
+    final known = _client?.subscriptionsManager;
+    known?.subscriptions.remove(filter);
+    known?.pendingSubscriptions.removeWhere(
+      (_, list) => list.any((s) => s.topic.rawTopic == filter),
+    );
   }
 
   @override

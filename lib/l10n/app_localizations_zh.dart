@@ -417,6 +417,84 @@ class AppLocalizationsZh extends AppLocalizations {
       'MqttEye 的通知已关闭，因此告警只显示在应用内。请在系统设置中允许通知。';
 
   @override
+  String get automationStoppedBySettings => '由于连接设置已更改，自动发布已停止。';
+
+  @override
+  String get brokerDoesNotAnswer => 'Broker 不再响应';
+
+  @override
+  String get checkUsedOwnClientId => '检查时使用了单独的 Client ID，因此不影响您的连接及其存储的消息。';
+
+  @override
+  String get checkUsedOwnClientIdRefused =>
+      '为了不影响您的连接，检查使用了单独的 Client ID，但被 Broker 拒绝。有些 Broker 只接受已注册的 Client ID。这并不说明您自己的连接有问题。要使用它的 Client ID 进行检查，请先断开连接。';
+
+  @override
+  String get checkInconclusive => '未检查登录';
+
+  @override
+  String get checkInconclusiveDetail => '可以连接到 Broker。为了不影响您当前的连接，未检查登录。';
+
+  @override
+  String get passwordsAndKeysAreKept => '备份中没有密码或密钥；此设备上已有的保持不变。';
+
+  @override
+  String get passphraseTooShort => '请至少使用 10 个字符，例如几个单词。';
+
+  @override
+  String get importedRepliesAreOff => '该连接带有自动应答，会自行发布消息。它们已被关闭；请先检查再启用。';
+
+  @override
+  String connectionsUnreadable(num count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '有 $count 个已保存的连接',
+    );
+    return '$_temp0无法读取。没有删除任何内容：数据会保留，以便新版本可能读取。如果有备份，请在设置中恢复。';
+  }
+
+  @override
+  String copyOf(Object name) {
+    return '$name（副本）';
+  }
+
+  @override
+  String get qrContents =>
+      '用 MqttEye 扫描（更多，然后扫描二维码）。其中包含地址、用户名和已保存的消息。密码和私钥不包含在内；在已保存消息中发现的密码也已去除。';
+
+  @override
+  String get exportContents =>
+      '将 JSON 复制到剪贴板：地址、用户名、仪表板和已保存的消息。不含密码或密钥；在已保存消息中发现的也已去除。';
+
+  @override
+  String get backupContents =>
+      '密码和密钥只有在使用口令加密后才会包含在内。恢复时需要该口令，且无法找回。其他内容（如地址、用户名和已保存的消息）在文件中始终可读。';
+
+  @override
+  String get discard => '丢弃';
+
+  @override
+  String get discardUnreadable => '要丢弃无法读取的连接吗？';
+
+  @override
+  String get discardUnreadableDetail => '它们将从此设备上永久删除。';
+
+  @override
+  String get connectionLostNoAlerts => '连接已断开';
+
+  @override
+  String connectionLostNoAlertsDetail(Object name) {
+    return '在重新连接之前，$name 不会发出告警。';
+  }
+
+  @override
+  String get alertHiddenContent => '有告警触发。请打开 MqttEye 查看。';
+
+  @override
+  String get checkingPassphrase => '正在验证口令…';
+
+  @override
   String get theDeviceKeyIsNotValid => '设备密钥不是有效的 Base64';
 
   @override
@@ -2433,7 +2511,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get whatYouEnteredHereIsNot => '您在此输入的内容尚未保存。';
 
   @override
-  String get discard => '放弃';
+  String get discard2 => '放弃';
 
   @override
   String get signIn => '登录';
@@ -3462,7 +3540,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get keepsReceivingWhileTheAppIs =>
-      '应用在后台时继续接收，并显示常驻通知。耗电更多。从 Android 15 起每天最多 6 小时。';
+      '应用在后台时继续接收，并显示常驻通知。耗电更多。从 Android 15 起每天最多 6 小时。将应用从最近任务中划掉后即停止。';
 
   @override
   String get iosPausesAppsInTheBackground =>

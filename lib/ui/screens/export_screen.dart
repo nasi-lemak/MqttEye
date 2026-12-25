@@ -309,13 +309,22 @@ class _ExportScreenState extends State<ExportScreen> {
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-              child: Text(
-                [
-                  if (_hide) l10n.theSearchCanMissThingsLook,
-                  l10n.messagesInTheAppAndRecordings,
-                  ?widget.note,
-                ].join(' '),
-                style: muted,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (_hide) ...[
+                    // As important as the result above it.
+                    Text(l10n.theSearchCanMissThingsLook),
+                    const SizedBox(height: 6),
+                  ],
+                  Text(
+                    [
+                      l10n.messagesInTheAppAndRecordings,
+                      ?widget.note,
+                    ].join(' '),
+                    style: muted,
+                  ),
+                ],
               ),
             ),
           ),
@@ -326,12 +335,12 @@ class _ExportScreenState extends State<ExportScreen> {
                 child: Wrap(
                   spacing: 8,
                   children: [
-                    for (final (others, label) in [
-                      (false, l10n.withFindings),
-                      (true, l10n.withoutFindings),
+                    for (final (others, label, n) in [
+                      (false, l10n.withFindings, e.changed),
+                      (true, l10n.withoutFindings, e.messages - e.changed),
                     ])
                       ChoiceChip(
-                        label: Text(label),
+                        label: Text('$label ($n)'),
                         showCheckmark: false,
                         selected: _showOthers == others,
                         onSelected: (_) => setState(() => _showOthers = others),

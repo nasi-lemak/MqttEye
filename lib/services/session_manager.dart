@@ -27,7 +27,10 @@ class SessionManager extends ChangeNotifier {
     _settings.addListener(_syncSettings);
     _known = {for (final p in _store.profiles) p.id};
     if (snapshots != null) {
-      _autosave = Timer.periodic(const Duration(minutes: 1), (_) => saveAll());
+      _autosave = Timer.periodic(
+        const Duration(minutes: 1),
+        (_) => saveAll(all: false),
+      );
     }
   }
 
@@ -55,6 +58,15 @@ class SessionManager extends ChangeNotifier {
   Stream<AlertEvent> get alerts => _alerts.stream;
 
   int get connectedCount => _sessions.values.where((s) => s.isConnected).length;
+
+  /// Whether a connection of this app holds, or is trying to get, [clientId]
+  /// at the broker [host].
+  bool usesClientId(String host, String clientId) => _sessions.values.any(
+    (s) =>
+        s.state != SessionState.disconnected &&
+        s.profile.host.trim() == host.trim() &&
+        (s.connectedClientId == clientId || s.profile.clientId == clientId),
+  );
 
   BrokerSession? existing(String profileId) => _sessions[profileId];
 
@@ -94,19 +106,31 @@ class SessionManager extends ChangeNotifier {
 
   String _stateSummary = '';
 
-  /// Saves the latest topic values of every session that changed.
-  Future<void> saveAll() async {
+  /// Chart history is written at most this often, and when the app is left.
+  static const _historyEvery = Duration(minutes: 10);
+  final Map<String, ({DateTime at, int version})> _historySaved = {};
+
+  /// Saves the latest topic values of every session that changed. [all]
+  /// includes the chart history whatever its age.
+  Future<void> saveAll({bool all = true}) async {
     final snap = snapshots;
     if (snap == null || !_settings.rememberValues) return;
     for (final e in _sessions.entries.toList()) {
       final version = e.value.dataVersion;
-      if (_savedVersion[e.key] == version) continue;
-      _savedVersion[e.key] = version;
-      await snap.save(
+      final now = DateTime.now();
+      final saved = _historySaved[e.key];
+      final history =
+          saved?.version != version &&
+          (all || saved == null || now.difference(saved.at) >= _historyEvery);
+      if (!history && _savedVersion[e.key] == version) continue;
+      final ok = await snap.save(
         e.key,
         e.value.latestValues.toList(),
-        history: e.value.chartHistoryToSave,
+        history: history ? e.value.chartHistoryToSave : null,
       );
+      if (!ok) continue;
+      _savedVersion[e.key] = version;
+      if (history) _historySaved[e.key] = (at: now, version: version);
     }
   }
 
@@ -128,6 +152,7 @@ class SessionManager extends ChangeNotifier {
     _known.remove(profileId);
     await close(profileId);
     _savedVersion.remove(profileId);
+    _historySaved.remove(profileId);
     await snapshots?.delete(profileId);
     await baselines?.deleteAll(profileId);
   }
@@ -168,6 +193,7 @@ class SessionManager extends ChangeNotifier {
 
   Future<void> deleteSavedValues() async {
     _savedVersion.clear();
+    _historySaved.clear();
     await snapshots?.deleteExcept(const {});
   }
 
@@ -192,15 +218,21 @@ class SessionManager extends ChangeNotifier {
     if (dir == null) return const [];
     return [
       for (final r in await RecordingReader.list(dir))
-        if (r.broker == profile.uri && r.connection == profile.name) r,
+        if (r.profileId == profile.id ||
+            // Recorded by an earlier version.
+            r.profileId == null &&
+                r.broker == profile.uri &&
+                r.connection == profile.name)
+          r,
     ];
   }
 
-  /// Retries any session waiting to reconnect (e.g. when the app returns to
-  /// the foreground and the network is likely back).
+  /// When the app returns to the foreground: retries sessions waiting to
+  /// reconnect, and checks that the others are still connected.
   void resumeAll() {
     for (final s in _sessions.values) {
       if (s.state == SessionState.reconnecting) s.reconnectNow();
+      s.checkAlive();
     }
   }
 
@@ -223,6 +255,7 @@ class SessionManager extends ChangeNotifier {
       // Of every connection, open or not.
       snapshots?.deleteExcept(const {});
       _savedVersion.clear();
+      _historySaved.clear();
     }
     for (final s in _sessions.values) {
       s.tree.applyHistoryLimit(_settings.historyPerTopic);

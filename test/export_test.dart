@@ -169,7 +169,7 @@ void main() {
     expect(find.text('Hidden in 3 of 4 messages.'), findsOneWidget);
     expect(find.textContaining('letmein99'), findsOneWidget); // before
     expect(find.textContaining('[secret]'), findsOneWidget); // after
-    await tester.tap(find.text('Without findings'));
+    await tester.tap(find.textContaining('Without findings'));
     await tester.pump();
     expect(find.text('home/temp'), findsOneWidget);
     await tester.tap(find.text('Share redacted copy'));

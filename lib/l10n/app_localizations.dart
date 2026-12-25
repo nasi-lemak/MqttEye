@@ -826,6 +826,132 @@ abstract class AppLocalizations {
   /// **'Notifications are off for MqttEye, so alerts only show inside the app. Allow them in the system settings.'**
   String get alertsNotificationsOff;
 
+  /// No description provided for @automationStoppedBySettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Automated publishing was stopped because the connection\'s settings changed.'**
+  String get automationStoppedBySettings;
+
+  /// No description provided for @brokerDoesNotAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'The broker no longer answers'**
+  String get brokerDoesNotAnswer;
+
+  /// No description provided for @checkUsedOwnClientId.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked with a client ID of its own, so that your connection and its stored messages are left alone.'**
+  String get checkUsedOwnClientId;
+
+  /// No description provided for @checkUsedOwnClientIdRefused.
+  ///
+  /// In en, this message translates to:
+  /// **'The check used a client ID of its own to leave your connection alone, and the broker refused it. Some brokers only accept registered client IDs. This says nothing about your own connection. To check with its client ID, disconnect first.'**
+  String get checkUsedOwnClientIdRefused;
+
+  /// No description provided for @checkInconclusive.
+  ///
+  /// In en, this message translates to:
+  /// **'Login not checked'**
+  String get checkInconclusive;
+
+  /// No description provided for @checkInconclusiveDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'The broker can be reached. The login was not checked, to leave your open connection alone.'**
+  String get checkInconclusiveDetail;
+
+  /// No description provided for @passwordsAndKeysAreKept.
+  ///
+  /// In en, this message translates to:
+  /// **'The backup has no passwords or keys; those on this device stay as they are.'**
+  String get passwordsAndKeysAreKept;
+
+  /// No description provided for @passphraseTooShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Use at least 10 characters, for example several words.'**
+  String get passphraseTooShort;
+
+  /// No description provided for @importedRepliesAreOff.
+  ///
+  /// In en, this message translates to:
+  /// **'The connection has auto-responders, which publish by themselves. They are switched off; check them before switching them on.'**
+  String get importedRepliesAreOff;
+
+  /// No description provided for @connectionsUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 saved connection} other{{count} saved connections}} could not be read. Nothing was deleted: the data is kept in case a newer version can read it. If you have a backup, restore it in Settings.'**
+  String connectionsUnreadable(num count);
+
+  /// No description provided for @copyOf.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} (copy)'**
+  String copyOf(Object name);
+
+  /// No description provided for @qrContents.
+  ///
+  /// In en, this message translates to:
+  /// **'Scan with MqttEye (More, then Scan QR code). It contains the address, the user name and saved messages. Passwords and private keys are left out, also where they were found in saved messages.'**
+  String get qrContents;
+
+  /// No description provided for @exportContents.
+  ///
+  /// In en, this message translates to:
+  /// **'Copies JSON to the clipboard: addresses, user names, dashboards and saved messages. No passwords or keys, also where they were found in saved messages.'**
+  String get exportContents;
+
+  /// No description provided for @backupContents.
+  ///
+  /// In en, this message translates to:
+  /// **'Passwords and keys are included only encrypted with a passphrase. You need it to restore them; it can\'t be recovered. Everything else, such as addresses, user names and saved messages, is readable in the file either way.'**
+  String get backupContents;
+
+  /// No description provided for @discard.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get discard;
+
+  /// No description provided for @discardUnreadable.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard the unreadable connections?'**
+  String get discardUnreadable;
+
+  /// No description provided for @discardUnreadableDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'They are deleted from this device for good.'**
+  String get discardUnreadableDetail;
+
+  /// No description provided for @connectionLostNoAlerts.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection lost'**
+  String get connectionLostNoAlerts;
+
+  /// No description provided for @connectionLostNoAlertsDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'No alerts from {name} until it is connected again.'**
+  String connectionLostNoAlertsDetail(Object name);
+
+  /// No description provided for @alertHiddenContent.
+  ///
+  /// In en, this message translates to:
+  /// **'An alert fired. Open MqttEye to see it.'**
+  String get alertHiddenContent;
+
+  /// No description provided for @checkingPassphrase.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking the passphrase…'**
+  String get checkingPassphrase;
+
   /// No description provided for @theDeviceKeyIsNotValid.
   ///
   /// In en, this message translates to:
@@ -4175,11 +4301,11 @@ abstract class AppLocalizations {
   /// **'What you entered here is not saved.'**
   String get whatYouEnteredHereIsNot;
 
-  /// No description provided for @discard.
+  /// No description provided for @discard2.
   ///
   /// In en, this message translates to:
   /// **'Discard'**
-  String get discard;
+  String get discard2;
 
   /// No description provided for @signIn.
   ///
@@ -5954,7 +6080,7 @@ abstract class AppLocalizations {
   /// No description provided for @keepsReceivingWhileTheAppIs.
   ///
   /// In en, this message translates to:
-  /// **'Keeps receiving while the app is in the background, with an ongoing notification. Uses more battery. From Android 15 on, at most 6 hours a day.'**
+  /// **'Keeps receiving while the app is in the background, with an ongoing notification. Uses more battery. From Android 15 on, at most 6 hours a day. Ends when you swipe the app away.'**
   String get keepsReceivingWhileTheAppIs;
 
   /// No description provided for @iosPausesAppsInTheBackground.
