@@ -24,6 +24,7 @@ import 'message_sheet.dart';
 import 'alerts_screen.dart';
 import 'compare_screen.dart';
 import 'decoders_screen.dart';
+import 'export_screen.dart';
 import 'publish_tab.dart';
 import 'session_screen.dart';
 import 'tile_editor.dart';
@@ -302,11 +303,19 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
         ),
         if (node != null && node.hasValue)
           item(
-            'Export history (CSV)',
-            () => Exporter.share(
-              node.history,
-              format: ExportFormat.csv,
-              name: widget.topic,
+            'Export history…',
+            () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => ExportScreen(
+                  source: ExportSource.messages(
+                    node.history,
+                    name: widget.topic,
+                    nameIsTopic: true,
+                  ),
+                  formats: const [ExportFormat.csv, ExportFormat.json],
+                ),
+              ),
             ),
           ),
         if (canPublish) ...[

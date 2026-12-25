@@ -9,12 +9,13 @@ import '../../core/quiet_topics.dart';
 import '../../core/sparkplug.dart';
 import '../../core/topic_table.dart';
 import '../../core/topic_tree.dart';
-import '../../core/tree_export.dart';
 import '../../models/mqtt_message.dart';
 import '../../services/app_settings.dart';
 import '../../services/broker_session.dart';
+import '../../services/exporter.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'export_screen.dart';
 import 'publish_tab.dart';
 import 'session_screen.dart';
 import 'subscriptions_screen.dart';
@@ -505,11 +506,18 @@ class _TopicTreeTabState extends State<TopicTreeTab> {
                 ),
                 item(
                   Icons.data_object,
-                  'Copy branch as JSON',
-                  () => copyToClipboard(
+                  'Copy branch as JSON…',
+                  () => Navigator.push(
                     context,
-                    TreeExport.toText(n),
-                    what: 'Copied ${n.subtreeTopicCount} topics as JSON',
+                    MaterialPageRoute<void>(
+                      builder: (_) => ExportScreen(
+                        source: ExportSource.branch([
+                          for (final t in n.descendants()) ?t.last,
+                        ], topic: n.path),
+                        formats: const [ExportFormat.branch],
+                        copy: true,
+                      ),
+                    ),
                   ),
                 ),
                 item(
@@ -745,9 +753,9 @@ class _TopicRowState extends State<_TopicRow>
                 Padding(
                   padding: const EdgeInsets.only(left: 6),
                   child: Text(
-                    Fmt.compact(n.subtreeTopicCount - (n.hasValue ? 1 : 0)),
+                    // With its unit: ages stand in the same column.
+                    _topicCount(n.subtreeTopicCount - (n.hasValue ? 1 : 0)),
                     style: small,
-                    semanticsLabel: '${n.subtreeTopicCount} topics',
                   ),
                 ),
             ],
@@ -839,3 +847,5 @@ class TopicAge extends StatelessWidget {
     );
   }
 }
+
+String _topicCount(int n) => n == 1 ? '1 topic' : '${Fmt.compact(n)} topics';

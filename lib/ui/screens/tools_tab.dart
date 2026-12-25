@@ -9,6 +9,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import 'alerts_screen.dart';
 import 'baselines_screen.dart';
+import 'export_screen.dart';
 import 'checks_screen.dart';
 import 'compare_screen.dart';
 import 'decoders_screen.dart';
@@ -317,41 +318,20 @@ Future<void> exportStream(BuildContext context, BrokerSession session) async {
     showSnack(context, 'No messages to export');
     return;
   }
-  final format = await showModalBottomSheet<ExportFormat>(
-    context: context,
-    showDragHandle: true,
-    builder: (ctx) => SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Text(
-              'The file contains topics and full payloads'
-              '${session.streamDropped > 0 ? '. ${Fmt.compact(session.streamDropped)} older messages are no longer in memory and are not included' : ''}.',
-              style: Theme.of(ctx).textTheme.bodyMedium,
-            ),
-          ),
-          ListTile(
-            leading: const Icon(Icons.data_object),
-            title: const Text('JSON'),
-            subtitle: const Text('Everything, including MQTT 5 properties'),
-            onTap: () => Navigator.pop(ctx, ExportFormat.json),
-          ),
-          ListTile(
-            leading: const Icon(Icons.table_rows_outlined),
-            title: const Text('CSV'),
-            subtitle: const Text('For spreadsheets'),
-            onTap: () => Navigator.pop(ctx, ExportFormat.csv),
-          ),
-        ],
+  await Navigator.push(
+    context,
+    MaterialPageRoute<void>(
+      builder: (_) => ExportScreen(
+        source: ExportSource.messages(
+          session.stream.toList(),
+          name: session.profile.name,
+        ),
+        formats: const [ExportFormat.json, ExportFormat.csv],
+        note: session.streamDropped > 0
+            ? '${Fmt.compact(session.streamDropped)} older messages are no '
+                  'longer in memory and are not included.'
+            : null,
       ),
     ),
-  );
-  if (format == null) return;
-  await Exporter.share(
-    session.stream.toList(),
-    format: format,
-    name: session.profile.name,
   );
 }

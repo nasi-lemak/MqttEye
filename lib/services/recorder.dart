@@ -67,14 +67,12 @@ class SessionRecorder {
     );
     final recorder = SessionRecorder._(info, out, maxBytes);
     recorder._append(
-      jsonEncode({
-        'format': 'mqtteye.recording',
-        'version': 1,
-        'connection': connection,
-        'broker': broker,
-        'started': now.toIso8601String(),
-        'filter': filter,
-      }),
+      encodeHeader(
+        connection: connection,
+        broker: broker,
+        started: now,
+        filter: filter,
+      ),
     );
     await recorder._writing;
     if (recorder.failure case final e?) {
@@ -143,20 +141,41 @@ class SessionRecorder {
   /// True once [maxBytes] was reached (recording stops automatically).
   bool get isFull => info.bytes >= maxBytes;
 
+  /// One message as a line of the file.
+  static String encodeLine(MqttMessageRecord m, {bool redacted = false}) =>
+      jsonEncode({
+        't': m.timestamp.millisecondsSinceEpoch,
+        'topic': m.topic,
+        'q': m.qos,
+        'r': m.retain,
+        'd': m.outgoing ? 'out' : 'in',
+        'p': base64Encode(m.payload),
+        if (m.userProperties.isNotEmpty) 'up': m.userProperties,
+        if (m.contentType != null) 'ct': m.contentType,
+        if (redacted) 'redacted': true,
+      });
+
+  static String encodeHeader({
+    required String connection,
+    required String broker,
+    required DateTime started,
+    required String filter,
+    bool redacted = false,
+  }) => jsonEncode({
+    'format': 'mqtteye.recording',
+    'version': 1,
+    'connection': connection,
+    'broker': broker,
+    'started': started.toIso8601String(),
+    'filter': filter,
+    if (redacted) 'redacted': true,
+  });
+
   /// Appends [m] if it matches the filter. Returns false once full/closed.
   bool write(MqttMessageRecord m) {
     if (_closed || isFull) return false;
     if (!TopicMatcher.matches(info.filter, m.topic)) return true;
-    final line = jsonEncode({
-      't': m.timestamp.millisecondsSinceEpoch,
-      'topic': m.topic,
-      'q': m.qos,
-      'r': m.retain,
-      'd': m.outgoing ? 'out' : 'in',
-      'p': base64Encode(m.payload),
-      if (m.userProperties.isNotEmpty) 'up': m.userProperties,
-      if (m.contentType != null) 'ct': m.contentType,
-    });
+    final line = encodeLine(m);
     _pendingMessages++;
     _append(line);
     info.messages++;

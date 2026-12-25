@@ -12,6 +12,7 @@ import 'services/app_settings.dart';
 import 'services/baseline_store.dart';
 import 'services/keep_alive.dart';
 import 'services/profile_store.dart';
+import 'services/exporter.dart';
 import 'services/session_manager.dart';
 import 'services/snapshot_store.dart';
 
@@ -30,6 +31,7 @@ Future<void> main() async {
     baselines: BaselineStore(Directory('${support.path}/baselines')),
   );
   unawaited(sessions.purgeOrphans());
+  unawaited(Exporter.cleanUp());
   BackgroundConnection(sessions, settings);
   final appLock = AppLock(settings)..attach();
 

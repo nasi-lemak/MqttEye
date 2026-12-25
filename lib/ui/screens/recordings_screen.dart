@@ -1,18 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../core/formatters.dart';
 import '../../core/payload_codec.dart';
 import '../../models/connection_profile.dart';
 import '../../services/app_settings.dart';
 import '../../services/broker_session.dart';
+import '../../services/exporter.dart';
 import '../../services/recorder.dart';
 import '../../services/replay_player.dart';
 import '../../services/session_manager.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/publish_safety.dart';
+import 'export_screen.dart';
 import 'session_screen.dart';
 
 /// Lists recorded sessions.
@@ -195,12 +196,13 @@ class _RecordingDetailScreenState extends State<RecordingDetailScreen> {
           IconButton(
             tooltip: 'Share',
             icon: const Icon(Icons.ios_share),
-            onPressed: () => SharePlus.instance.share(
-              ShareParams(
-                files: [
-                  XFile(info.file.path, mimeType: 'application/x-ndjson'),
-                ],
-                subject: 'MqttEye recording – ${info.connection}',
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => ExportScreen(
+                  source: ExportSource.recording(info),
+                  formats: const [ExportFormat.recording],
+                ),
               ),
             ),
           ),

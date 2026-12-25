@@ -52,6 +52,9 @@ class SnapshotStore {
     }
     var total = 0;
     for (final m in latest) {
+      // An empty message is how a stored value is cleared, by anyone. There is
+      // no value to bring back.
+      if (m.size == 0) continue;
       // Its latest value is the last point of its history.
       if (hist.containsKey(m.topic) && m.size <= maxHistoryPayloadBytes) {
         continue;

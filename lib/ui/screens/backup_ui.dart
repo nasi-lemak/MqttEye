@@ -3,13 +3,13 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/formatters.dart';
 import '../../services/app_settings.dart';
 import '../../services/backup.dart';
+import '../../services/exporter.dart';
 import '../../services/profile_store.dart';
 import '../widgets/common.dart';
 
@@ -106,7 +106,7 @@ Future<void> createBackup(BuildContext context) async {
       settings: settings.toBackup(),
       passphrase: pass,
     );
-    final dir = await getTemporaryDirectory();
+    final dir = await Exporter.directory();
     final now = DateTime.now();
     final file = File('${dir.path}/mqtteye-backup-${Fmt.fileStamp(now)}.json');
     await file.writeAsString(text);

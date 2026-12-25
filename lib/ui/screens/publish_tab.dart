@@ -966,7 +966,19 @@ class PublishFormState extends State<PublishForm> {
             color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
-        if (_isV5) _v5Section(context),
+        if (_isV5)
+          _v5Section(context)
+        else
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              'Properties, response topic and requests need MQTT 5. This '
+              'connection uses MQTT 3.1.1; the version is in its settings.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
         const SizedBox(height: 14),
         Row(
           children: [
