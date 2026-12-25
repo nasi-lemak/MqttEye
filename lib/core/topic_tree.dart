@@ -52,6 +52,12 @@ class TopicNode {
   /// Last time any message arrived in this subtree.
   DateTime? subtreeUpdatedAt;
 
+  /// The broker delivered a stored message for this topic. Later live messages
+  /// don't change that: they come without the retain flag even when they
+  /// replaced the stored one.
+  bool get knownRetained => _knownRetained;
+  bool _knownRetained = false;
+
   /// When this level first appeared, to hide newcomers while paused.
   DateTime? firstSeen;
 
@@ -249,8 +255,10 @@ class TopicTree {
     }
 
     final isNewTopic = !node.hasValue;
-    final wasRetained = node.last?.retain ?? false;
-    if (wasRetained != msg.retain) _retained += msg.retain ? 1 : -1;
+    if (msg.retain && !node.knownRetained) {
+      node._knownRetained = true;
+      _retained++;
+    }
     // A level that gains a value of its own can't be folded away any more.
     if (isNewTopic && node.hasChildren) _structureVersion++;
     node.history.addLast(msg);
@@ -291,7 +299,8 @@ class TopicTree {
     at ??= DateTime.now();
     final node = _index[topic];
     if (node == null || !node.hasValue) return;
-    if (node.last!.retain) _retained--;
+    if (node.knownRetained) _retained--;
+    node._knownRetained = false;
     node.history.clear();
     _historyCost -= node.historyCost;
     node.historyCost = 0;

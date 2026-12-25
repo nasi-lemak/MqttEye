@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import '../core/formatters.dart';
 import '../core/payload_codec.dart';
 import '../core/placeholders.dart';
 import '../core/reply_template.dart';
@@ -113,12 +114,13 @@ class BrokerSession extends ChangeNotifier {
   set profile(ConnectionProfile p) {
     if (p.production && !_profile.production) {
       _respondersPaused = true;
-      _productionUnlockedUntil = null;
+      lockProduction();
     }
     _profile = p;
     _transport?.readOnly = p.readOnly;
     if (p.readOnly) stopAutomation();
     _syncLongHistory();
+    _syncSilenceTimer();
     notifyListeners();
   }
 
@@ -201,6 +203,66 @@ class BrokerSession extends ChangeNotifier {
   SubscriptionStatus subscriptionStatus(String filter) =>
       _subStatus[filter] ?? SubscriptionStatus.inactive;
 
+  /// When the connection ended, while there is none.
+  DateTime? get offlineSince => _offlineSince;
+  DateTime? _offlineSince;
+
+  /// Whether an active subscription delivers [topic].
+  bool receives(String topic) => _profile.subscriptions.any(
+    (s) =>
+        s.enabled &&
+        _subStatus[s.filter] != SubscriptionStatus.failed &&
+        TopicMatcher.matches(s.filter, topic),
+  );
+
+  /// How long [topic] has been silent while this app was listening. Time
+  /// without a connection doesn't count: nothing could arrive.
+  Duration observedSilence(String topic, DateTime? last, {DateTime? at}) {
+    final since = stats.connectedAt;
+    if (!isConnected || since == null || !receives(topic)) {
+      return Duration.zero;
+    }
+    final from = last == null || last.isBefore(since) ? since : last;
+    final d = (at ?? DateTime.now()).difference(from);
+    return d.isNegative ? Duration.zero : d;
+  }
+
+  /// The settings the current connection was made with differ from the saved
+  /// ones, so they only apply after reconnecting.
+  bool get connectionOutdated =>
+      isConnected && !isReplay && _connectedWith != _connectionKey(_profile);
+  String? _connectedWith;
+
+  static String _connectionKey(ConnectionProfile p) => jsonEncode([
+    p.host,
+    p.port,
+    p.protocol.name,
+    p.wsPath,
+    p.version.name,
+    p.clientId,
+    p.appendRandomSuffix,
+    p.username,
+    p.password,
+    p.authMode.name,
+    p.sasKey,
+    p.keepAlive,
+    p.cleanSession,
+    p.sessionExpiry,
+    p.allowUntrusted,
+    p.alpn,
+    p.caCertPem,
+    p.clientCertPem,
+    p.clientKeyPem,
+    p.clientKeyPassword,
+    p.clientP12,
+    if (p.effectiveWill.enabled) p.effectiveWill.toJson(),
+  ]);
+
+  Future<void> reconnectWithNewSettings() async {
+    await disconnect();
+    await connect();
+  }
+
   // ---------------------------------------------------------------------------
   // Connection lifecycle
   // ---------------------------------------------------------------------------
@@ -265,10 +327,13 @@ class BrokerSession extends ChangeNotifier {
       _error = msg;
       _failure = e is MqttConnectError ? e.kind : ConnectFailure.other;
       _log(EventLevel.error, msg);
-      // Retrying wrong credentials can lock the account on some brokers.
-      if (isReconnect &&
-          p.autoReconnect &&
-          _failure != ConnectFailure.authentication) {
+      // Retrying wrong credentials can lock the account on some brokers. A
+      // connection that worked before is worth waiting for (no signal yet);
+      // a new one more likely has a mistake in it.
+      final retry = isReconnect
+          ? _failure != ConnectFailure.authentication
+          : _failure == ConnectFailure.other && p.lastConnected != null;
+      if (p.autoReconnect && retry) {
         _scheduleReconnect();
       } else {
         _state = SessionState.disconnected;
@@ -283,6 +348,8 @@ class BrokerSession extends ChangeNotifier {
 
     _state = SessionState.connected;
     _connectedClientId = clientId;
+    _connectedWith = _connectionKey(p);
+    _offlineSince = null;
     stats.connectedAt = DateTime.now();
     if (isReconnect) stats.reconnects++;
     _log(EventLevel.success, 'Connected');
@@ -293,6 +360,7 @@ class BrokerSession extends ChangeNotifier {
     for (final s in p.subscriptions.where((s) => s.enabled)) {
       _subscribe(s);
     }
+    _syncSilenceTimer();
     notifyListeners();
   }
 
@@ -308,6 +376,13 @@ class BrokerSession extends ChangeNotifier {
       _reconnectAttempt = 0;
     }
     _clientIdTaken = t.sessionTakenOver;
+    _offlineSince = DateTime.now();
+    if (_repeat case final r?) {
+      showNotice(
+        'Repeating ${r.job.topic} stopped after ${r.job.sent} messages: the '
+        'connection was lost. It does not start again by itself.',
+      );
+    }
     _closeTransport();
     stats.connectedAt = null;
     stats.latencyMs = null;
@@ -373,6 +448,7 @@ class BrokerSession extends ChangeNotifier {
     _shortConnections = 0;
     _clientIdTaken = false;
     final wasActive = _state != SessionState.disconnected;
+    if (isConnected) _offlineSince = DateTime.now();
     _closeTransport();
     _state = SessionState.disconnected;
     _error = null;
@@ -444,6 +520,7 @@ class BrokerSession extends ChangeNotifier {
     final previous = _profile.responders.isEmpty
         ? null
         : tree.find(rec.topic)?.last;
+    if (rec.retain && rec.payload.isEmpty) _deleted.add(rec.topic);
     _record(rec);
     stats.recordIncoming(rec.size, rec.timestamp);
     tree.add(rec);
@@ -781,8 +858,8 @@ class BrokerSession extends ChangeNotifier {
         return;
       }
       _recorder = rec;
-      recordingEnded = null;
-      rec.onFailure = () => _recordingEndedEarly(
+      notice = null;
+      rec.onFailure = () => showNotice(
         'Recording stopped: the device could not store more '
         '(${rec.failure?.osError?.message ?? 'write error'}). '
         '${rec.info.messages} messages are saved.',
@@ -806,18 +883,20 @@ class BrokerSession extends ChangeNotifier {
     return info;
   }
 
-  /// Why the last recording ended without the user stopping it.
-  String? recordingEnded;
+  /// Something this session was doing ended without the user stopping it.
+  /// Stays on screen until dismissed.
+  String? notice;
 
-  void dismissRecordingEnded() {
-    recordingEnded = null;
+  void dismissNotice() {
+    notice = null;
     notifyListeners();
   }
 
-  void _recordingEndedEarly(String why) {
+  /// Shows [text] in the workspace, and logs it.
+  void showNotice(String text) {
     if (_disposed) return;
-    recordingEnded = why;
-    _log(EventLevel.warning, why);
+    notice = text;
+    _log(EventLevel.warning, text);
     notifyListeners();
   }
 
@@ -825,7 +904,7 @@ class BrokerSession extends ChangeNotifier {
     final r = _recorder;
     if (r == null || !r.isActive) return;
     if (!r.write(rec)) {
-      _recordingEndedEarly(
+      showNotice(
         'Recording stopped at its size limit. '
         '${r.info.messages} messages are saved.',
       );
@@ -960,12 +1039,15 @@ class BrokerSession extends ChangeNotifier {
     } else {
       _profile.alerts.add(rule);
     }
+    _silent.removeWhere((k) => k.startsWith('${rule.id}|'));
+    _syncSilenceTimer();
     onProfileChanged?.call(_profile);
     notifyListeners();
   }
 
   void removeAlertRule(String id) {
     _profile.alerts.removeWhere((r) => r.id == id);
+    _syncSilenceTimer();
     onProfileChanged?.call(_profile);
     notifyListeners();
   }
@@ -991,22 +1073,89 @@ class BrokerSession extends ChangeNotifier {
       }
       _lastAlert[key] = rec.timestamp;
       final text = v is String ? v : jsonEncode(v);
-      final event = AlertEvent(
-        rule: rule,
-        topic: rec.topic,
-        topicLabel: label(rec.topic),
-        value: text.length > 200 ? '${text.substring(0, 200)}…' : text,
-        time: rec.timestamp,
-        connection: _profile.name,
-        profileId: _profile.id,
+      _fire(
+        rule,
+        rec.topic,
+        text.length > 200 ? '${text.substring(0, 200)}…' : text,
+        rec.timestamp,
       );
-      _alertLog.addFirst(event);
-      while (_alertLog.length > 200) {
-        _alertLog.removeLast();
-      }
-      _log(EventLevel.warning, 'Alert: ${rule.displayName} (${event.value})');
-      onAlert?.call(event);
     }
+  }
+
+  void _fire(AlertRule rule, String topic, String value, DateTime at) {
+    final event = AlertEvent(
+      rule: rule,
+      topic: topic,
+      topicLabel: label(topic),
+      value: value,
+      time: at,
+      connection: _profile.name,
+      profileId: _profile.id,
+    );
+    _alertLog.addFirst(event);
+    while (_alertLog.length > 200) {
+      _alertLog.removeLast();
+    }
+    _log(EventLevel.warning, 'Alert: ${rule.displayName} (${event.value})');
+    onAlert?.call(event);
+  }
+
+  Timer? _silenceTimer;
+
+  /// Rule and topic pairs already reported as silent.
+  final Set<String> _silent = {};
+
+  void _syncSilenceTimer() {
+    final needed =
+        isConnected &&
+        !_disposed &&
+        _profile.alerts.any((r) => r.enabled && r.silence != null);
+    if (!needed) {
+      _silenceTimer?.cancel();
+      _silenceTimer = null;
+      return;
+    }
+    _silenceTimer ??= Timer.periodic(
+      const Duration(seconds: 5),
+      (_) => _checkSilence(),
+    );
+  }
+
+  void _checkSilence() {
+    if (!isConnected) {
+      _syncSilenceTimer();
+      return;
+    }
+    final now = DateTime.now();
+    var fired = false;
+    for (final rule in _profile.alerts) {
+      final limit = rule.silence;
+      if (!rule.enabled || limit == null) continue;
+      // Without wildcards also a topic that was never heard at all.
+      final topics = TopicMatcher.isWildcard(rule.topicFilter)
+          ? tree.allTopicNames.where(
+              (t) => TopicMatcher.matches(rule.topicFilter, t),
+            )
+          : [rule.topicFilter];
+      for (final topic in topics) {
+        final key = '${rule.id}|$topic';
+        final last = tree.find(topic)?.last?.timestamp;
+        if (observedSilence(topic, last, at: now) < limit) {
+          _silent.remove(key);
+        } else if (_silent.add(key)) {
+          _fire(
+            rule,
+            topic,
+            last == null
+                ? 'nothing received since connecting'
+                : 'silent since ${Fmt.time(last, millis: false)}',
+            now,
+          );
+          fired = true;
+        }
+      }
+    }
+    if (fired) notifyListeners();
   }
 
   final _sparkplugAliases = SparkplugAliasRegistry();
@@ -1044,6 +1193,14 @@ class BrokerSession extends ChangeNotifier {
   // Publishing ----------------------------------------------------------------
 
   DateTime? _productionUnlockedUntil;
+  Timer? _lockTimer;
+
+  /// Until when single messages go to this production broker without asking,
+  /// or null while it asks.
+  DateTime? get productionUnlockedUntil =>
+      _profile.production && !needsConfirmation
+      ? _productionUnlockedUntil
+      : null;
 
   /// Whether publishing to a production broker still needs a confirmation.
   bool get needsConfirmation {
@@ -1052,14 +1209,19 @@ class BrokerSession extends ChangeNotifier {
     return until == null || DateTime.now().isAfter(until);
   }
 
-  /// Lets the user publish to a production broker without being asked again
+  /// Lets the user publish single messages to a production broker without
+  /// being asked again
   /// for [d].
   void unlockProduction(Duration d) {
     _productionUnlockedUntil = DateTime.now().add(d);
+    _lockTimer?.cancel();
+    _lockTimer = Timer(d, lockProduction);
     notifyListeners();
   }
 
   void lockProduction() {
+    _lockTimer?.cancel();
+    _lockTimer = null;
     _productionUnlockedUntil = null;
     notifyListeners();
   }
@@ -1169,7 +1331,12 @@ class BrokerSession extends ChangeNotifier {
         EventLevel.error,
         'Broker refused the message to ${w.record.topic}: ${ack.reason}',
       );
-      if (_repeat?.job.topic == w.record.topic) stopRepeat();
+      if (_repeat?.job.topic == w.record.topic) {
+        showNotice(
+          'Repeating ${w.record.topic} stopped: the broker refused the message.',
+        );
+        stopRepeat();
+      }
     }
     w.onAnswer?.call(d);
     if (_waiting.isEmpty) _stopAckTimer();
@@ -1232,7 +1399,7 @@ class BrokerSession extends ChangeNotifier {
         publish(build(job.sent), confirmed: true);
         job.sent++;
       } catch (e) {
-        _log(EventLevel.error, 'Repeating stopped: $e');
+        showNotice('Repeating ${job.topic} stopped: $e');
         stopRepeat();
       }
     });
@@ -1345,18 +1512,25 @@ class BrokerSession extends ChangeNotifier {
       onAnswer: (d) {
         if (d.state != DeliveryState.acknowledged) return;
         _cleared[topic] = DateTime.now();
+        _deleted.add(topic);
         tree.remove(topic);
         _log(EventLevel.info, 'Cleared retained message on $topic');
       },
     );
   }
 
+  final Set<String> _deleted = {};
+
+  /// Whether [topic] left the tree because its retained message was deleted,
+  /// here or by someone else. Otherwise it was only cleared from view.
+  bool wasDeleted(String topic) => _deleted.contains(topic);
+
   /// Clears every retained message below (and including) [node]. Returns the
   /// number of requests sent.
   int deleteRetainedSubtree(TopicNode node, {bool confirmed = false}) {
     final topics = node
         .descendants()
-        .where((n) => n.last?.retain ?? false)
+        .where((n) => n.knownRetained)
         .map((n) => n.path)
         .toList();
     for (final t in topics) {
@@ -1410,9 +1584,10 @@ class BrokerSession extends ChangeNotifier {
   int get dataVersion => tree.totalMessages * 31 + tree.structureVersion;
 
   /// Removes all received data (tree, stream, stats) but stays connected.
+  /// Sparkplug metric names stay: devices only send them when they (re)start.
   void clearData() {
     tree.clear();
-    _sparkplugAliases.clear();
+    _deleted.clear();
     _stream.clear();
     _streamCost = 0;
     _streamDropped = 0;
@@ -1618,7 +1793,7 @@ class BrokerSession extends ChangeNotifier {
       );
     } catch (e) {
       sequenceError = e is StateError ? 'Not connected' : '$e';
-      _log(EventLevel.error, 'Sequence "${seq.name}" stopped: $sequenceError');
+      showNotice('Sequence "${seq.name}" stopped: $sequenceError');
       _running = null;
       notifyListeners();
       return;
@@ -1911,6 +2086,8 @@ class BrokerSession extends ChangeNotifier {
       t.cancel();
     }
     _runTimer?.cancel();
+    _lockTimer?.cancel();
+    _silenceTimer?.cancel();
     _disposed = true;
     for (final r in List.of(_replays)) {
       r.stop();

@@ -132,7 +132,7 @@ void main() {
             isA<MqttConnectError>().having(
               (e) => e.message.toLowerCase(),
               'message',
-              contains('tls'),
+              contains('certificate of the broker is not trusted'),
             ),
           ),
         );

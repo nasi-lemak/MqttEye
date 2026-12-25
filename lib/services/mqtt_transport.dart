@@ -319,7 +319,18 @@ abstract class MqttTransport {
       final os = e.osError?.message;
       return 'Network error: ${os != null && os.isNotEmpty ? os : e.message}';
     }
-    if (e is HandshakeException) return 'TLS handshake failed: ${e.message}';
+    if (e is HandshakeException) {
+      final why = '${e.message} ${e.osError?.message ?? ''}';
+      if (why.contains('CERTIFICATE_VERIFY_FAILED')) {
+        return 'The certificate of the broker is not trusted by this device. '
+            'Diagnose shows the certificate and what to do.';
+      }
+      if (why.contains('WRONG_VERSION_NUMBER')) {
+        return 'This port does not use TLS. Check the port and the transport.';
+      }
+      return 'The secure connection could not be set up (TLS handshake '
+          'failed). Diagnose shows the details.';
+    }
     if (e is TlsException) return 'TLS error: ${e.message}';
     if (e is WebSocketException) return 'WebSocket error: ${e.message}';
     final s = e.toString();

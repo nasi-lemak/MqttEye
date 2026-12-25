@@ -7,6 +7,7 @@ import '../../core/formatters.dart';
 import '../../services/broker_session.dart';
 import '../../services/keep_alive.dart';
 import '../theme.dart';
+import '../widgets/publish_safety.dart';
 import 'dashboard_tab.dart';
 
 /// Full-screen dashboard for a wall-mounted tablet or a workbench: no
@@ -69,10 +70,16 @@ class _KioskScreenState extends State<KioskScreen> {
                   child: Row(
                     children: [
                       Expanded(
-                        child: Text(
-                          widget.session.profile.name,
-                          style: theme.textTheme.titleMedium,
-                          overflow: TextOverflow.ellipsis,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              widget.session.profile.name,
+                              style: theme.textTheme.titleMedium,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            ConnectionFlags(session: widget.session),
+                          ],
                         ),
                       ),
                       ListenableBuilder(

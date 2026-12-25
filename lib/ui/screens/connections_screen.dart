@@ -289,7 +289,7 @@ class _ProfileCard extends StatelessWidget {
                                 stateLabel(state),
                                 if (session != null &&
                                     session.tree.topicCount > 0)
-                                  '${Fmt.compact(session.tree.topicCount)} topics'
+                                  Fmt.count(session.tree.topicCount, 'topic')
                                 else if (profile.lastConnected != null &&
                                     state == SessionState.disconnected)
                                   'last used ${Fmt.ago(profile.lastConnected!, DateTime.now())}',
@@ -303,6 +303,19 @@ class _ProfileCard extends StatelessWidget {
                           ),
                         ],
                       ),
+                      if (session?.error case final error?
+                          when state == SessionState.disconnected)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            error,
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                            style: muted?.copyWith(
+                              color: context.colors.danger,
+                            ),
+                          ),
+                        ),
                       if (noSecret)
                         Padding(
                           padding: const EdgeInsets.only(top: 6),
@@ -526,12 +539,14 @@ class _MoreWays extends StatelessWidget {
 
   Future<void> _demo(BuildContext context) async {
     final manager = context.read<SessionManager>();
+    // This tile leaves the screen as soon as the demo is in the list.
+    final navigator = Navigator.of(context);
     final demo = ConnectionProfile.demo();
     await context.read<ProfileStore>().save(demo);
-    if (!context.mounted) return;
+    if (!navigator.mounted) return;
     final session = manager.sessionFor(demo);
     session.connect();
-    await openWorkspace(context, session);
+    await openWorkspace(navigator.context, session);
   }
 
   Future<void> _public(BuildContext context) async {

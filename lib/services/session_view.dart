@@ -58,6 +58,15 @@ class SessionView extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Shows stream messages containing [text] in topic or payload.
+  void searchPayloads(String text, int streamTab) {
+    streamPayloads = true;
+    showInStream(text, streamTab);
+  }
+
+  /// Text typed into the publish sheet of a topic and not sent.
+  final Map<String, PublishDraft> sheetDrafts = {};
+
   /// Opens the tree at [topic]. The Topics tab clears [reveal] once done.
   void showInTree(String topic, int topicsTab) {
     reveal = topic;

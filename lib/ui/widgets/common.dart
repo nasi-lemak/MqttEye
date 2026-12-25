@@ -217,7 +217,7 @@ class StatusStrip extends StatelessWidget {
             Expanded(
               child: Text(
                 text,
-                maxLines: 4,
+                maxLines: 6,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodyMedium,
               ),
@@ -574,21 +574,13 @@ Future<void> requestRebirth(
         session,
         action: 'Request rebirth from $edge?',
         topic: SparkplugTopic.ncmdTopic(group, edge),
+        note:
+            'This is a command to the device: "Node Control/Rebirth = true". '
+            'It is expected to resend its birth certificates with all metric '
+            'names and values.',
+        confirmLabel: 'Send command',
       ) ||
       !context.mounted) {
-    return;
-  }
-  if (!session.profile.production &&
-      !await confirm(
-        context,
-        title: 'Request rebirth from $edge?',
-        message:
-            'Publishes "Node Control/Rebirth = true" to '
-            '${SparkplugTopic.ncmdTopic(group, edge)}. The edge node is '
-            'expected to resend its birth certificates with all metric names '
-            'and values.',
-        confirmLabel: 'Send',
-      )) {
     return;
   }
   try {
@@ -613,9 +605,11 @@ Future<void> deleteRetainedWithConfirm(
   bool subtree = false,
 }) async {
   final n = subtree
-      ? node.descendants().where((d) => d.last?.retain ?? false).length
+      ? node.descendants().where((d) => d.knownRetained).length
       : 1;
-  final ask = context.read<AppSettings>().confirmDestructive;
+  final ask =
+      session.profile.production ||
+      context.read<AppSettings>().confirmDestructive;
   if (!await mayPublish(
         context,
         session,
@@ -628,6 +622,7 @@ Future<void> deleteRetainedWithConfirm(
                   '${n == 1 ? 'a message for this topic, it' : 'messages for these topics, they'} '
                   'will be gone for everyone, and new subscribers get nothing '
                   'until something is published again.'
+                  '${subtree ? '\n\nThese are the topics known to have one. There may be more: brokers do not mark live messages as stored.' : ''}'
             : null,
       ) ||
       !context.mounted) {
@@ -667,6 +662,52 @@ Future<void> renameTopic(
         'Leave empty to remove.',
   );
   if (name != null) session.setTopicName(topic, name);
+}
+
+/// A topic on one line. When it doesn't fit, the start is shortened: the last
+/// levels tell topics apart.
+class TopicText extends StatelessWidget {
+  const TopicText(this.topic, {super.key, this.style});
+  final String topic;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget text(String s) =>
+        Text(s, maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
+    final cut = topic.lastIndexOf('/');
+    if (cut <= 0) return text(topic);
+    return LayoutBuilder(
+      builder: (context, box) {
+        final painter = TextPainter(
+          text: TextSpan(
+            text: topic,
+            style: DefaultTextStyle.of(context).style.merge(style),
+          ),
+          maxLines: 1,
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+        )..layout();
+        final fits = painter.width <= box.maxWidth;
+        painter.dispose();
+        if (fits) return text(topic);
+        return Semantics(
+          label: topic,
+          excludeSemantics: true,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(child: text(topic.substring(0, cut))),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: box.maxWidth * 0.75),
+                child: text(topic.substring(cut)),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
 }
 
 /// Section header used in forms and detail screens.

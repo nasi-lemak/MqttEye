@@ -221,6 +221,41 @@ class PayloadCodec {
   static Map<String, Object?>? protobufFields(Uint8List bytes) =>
       RawProtobuf.tryDecode(bytes);
 
+  static final _bookkeeping = RegExp(
+    r'^(timestamp|time|ts|t|date|datetime|seq|sequence|bdseq|uuid|id|msg_?id|'
+    r'last_?seen)$',
+    caseSensitive: false,
+  );
+
+  /// Like [preview], for a single line in a list: what was measured comes
+  /// first, timestamps and sequence numbers last.
+  static String summary(
+    DecodedPayload d,
+    Uint8List bytes, {
+    int maxLength = 120,
+  }) {
+    final json = d.isJson && (d.text?.length ?? 0) < 16 * 1024 ? d.json : null;
+    if (json is Map) {
+      final metrics = json['metrics'];
+      if (d.decoder == 'Sparkplug B' && metrics is Map && metrics.isNotEmpty) {
+        final s = metrics.entries
+            .map((e) => '${e.key}: ${jsonEncode(e.value)}')
+            .join(', ');
+        return s.length > maxLength ? '${s.substring(0, maxLength)}…' : s;
+      }
+      if (json.length > 1 && _bookkeeping.hasMatch('${json.keys.first}')) {
+        final s = jsonEncode({
+          for (final e in json.entries)
+            if (!_bookkeeping.hasMatch('${e.key}')) e.key: e.value,
+          for (final e in json.entries)
+            if (_bookkeeping.hasMatch('${e.key}')) e.key: e.value,
+        });
+        return s.length > maxLength ? '${s.substring(0, maxLength)}…' : s;
+      }
+    }
+    return preview(d, bytes, maxLength: maxLength);
+  }
+
   /// Single line preview for lists.
   static String preview(
     DecodedPayload d,

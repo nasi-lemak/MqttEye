@@ -2,10 +2,14 @@ import 'topic_tree.dart';
 
 /// A topic and how long it has been silent.
 class QuietTopic {
-  QuietTopic(this.node, this.silentFor, this.usualInterval);
+  QuietTopic(this.node, this.silentFor, this.usualInterval, {this.observed});
 
   final TopicNode node;
   final Duration silentFor;
+
+  /// The part of [silentFor] in which a message could have reached this app.
+  /// While it was not connected, silence says nothing about the device.
+  final Duration? observed;
 
   /// Typical time between messages (median gap), when there is enough
   /// history to tell.
@@ -22,7 +26,7 @@ class QuietTopic {
     final usual = usualInterval;
     if (usual == null) return false;
     final limit = usual * QuietTopics.overdueFactor;
-    return silentFor >
+    return (observed ?? silentFor) >
         (limit < QuietTopics.minOverdue ? QuietTopics.minOverdue : limit);
   }
 }
@@ -38,13 +42,25 @@ class QuietTopics {
   static const minOverdue = Duration(seconds: 30);
 
   /// Topics sorted by how long they have been silent, longest first.
-  static List<QuietTopic> find(TopicTree tree, {DateTime? now}) {
+  /// See [QuietTopic.observed].
+  static List<QuietTopic> find(
+    TopicTree tree, {
+    DateTime? now,
+    Duration Function(TopicNode node)? observed,
+  }) {
     final t = now ?? DateTime.now();
     final out = <QuietTopic>[];
     for (final n in tree.allTopics) {
       final last = n.last;
       if (last == null || last.outgoing) continue;
-      out.add(QuietTopic(n, t.difference(last.timestamp), usualInterval(n)));
+      out.add(
+        QuietTopic(
+          n,
+          t.difference(last.timestamp),
+          usualInterval(n),
+          observed: observed?.call(n),
+        ),
+      );
     }
     out.sort((a, b) => b.silentFor.compareTo(a.silentFor));
     return out;

@@ -34,6 +34,10 @@ class Fmt {
     return shortDuration(d);
   }
 
+  /// `1 topic`, `12.4k topics`
+  static String count(int n, String noun) =>
+      '${compact(n)} $noun${n == 1 ? '' : 's'}';
+
   /// `45s`, `12m`, `3h 05m`, `2d 4h`
   static String shortDuration(Duration d) {
     if (d.inSeconds < 60) return '${d.inSeconds < 0 ? 0 : d.inSeconds}s';

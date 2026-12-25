@@ -28,6 +28,9 @@ Future<void> showPublishSheet(
   String? payload,
   MqttMessageRecord? fromMessage,
   MqttMessageRecord? replyTo,
+
+  /// Offer text typed here earlier and not sent.
+  bool keepDraft = false,
 }) {
   return showModalBottomSheet(
     context: context,
@@ -45,6 +48,7 @@ Future<void> showPublishSheet(
           initialMessage: fromMessage,
           replyTo: replyTo,
           compact: true,
+          draftKey: keepDraft ? topic : null,
         ),
       ),
     ),
@@ -194,7 +198,7 @@ Future<bool> _mayPublishRequest(
   action: r.retain && r.payload.isEmpty
       ? 'Delete the retained message?'
       : 'Publish to a production broker?',
-  topic: r.topic,
+  request: r,
   automated: automated,
   danger: r.retain && r.payload.isEmpty
       ? 'An empty retained message removes the value the broker has stored '
@@ -212,7 +216,11 @@ class PublishForm extends StatefulWidget {
     this.initialMessage,
     this.replyTo,
     this.compact = false,
+    this.draftKey,
   });
+
+  /// Where a sheet keeps text that was typed but not sent.
+  final String? draftKey;
 
   final BrokerSession session;
   final String? initialTopic;
@@ -273,6 +281,35 @@ class PublishFormState extends State<PublishForm> {
 
   /// What is typed, kept with the session (not for sheets).
   PublishDraft? get _draft => widget.compact ? null : session.view.draft;
+
+  /// The payload a sheet opened with, to tell whether something was typed.
+  String _opened = '';
+  bool _restoredDraft = false;
+
+  void _restoreSheetDraft() {
+    _opened = _payload.text;
+    final d = session.view.sheetDrafts[widget.draftKey];
+    if (d == null) return;
+    _payload.text = d.payload;
+    _encoding = PayloadEncoding.values[d.encoding];
+    _qos = d.qos;
+    _retain = d.retain;
+    _restoredDraft = true;
+  }
+
+  void _keepSheetDraft() {
+    final key = widget.draftKey;
+    if (key == null) return;
+    if (_sent != null || _payload.text == _opened || _payload.text.isEmpty) {
+      session.view.sheetDrafts.remove(key);
+      return;
+    }
+    session.view.sheetDrafts[key] = PublishDraft()
+      ..payload = _payload.text
+      ..encoding = _encoding.index
+      ..qos = _qos
+      ..retain = _retain;
+  }
 
   void _restoreDraft() {
     final d = _draft;
@@ -351,11 +388,13 @@ class PublishFormState extends State<PublishForm> {
         _encoding = PayloadEncoding.json;
       }
     }
+    if (widget.draftKey != null) _restoreSheetDraft();
   }
 
   @override
   void dispose() {
     _saveDraft();
+    _keepSheetDraft();
     _cooldown?.cancel();
     _topicFocus.dispose();
     for (final c in [
@@ -801,6 +840,19 @@ class PublishFormState extends State<PublishForm> {
           ),
         ),
         _topicField(context),
+        if (_restoredDraft)
+          Row(
+            children: [
+              const Expanded(child: Text('Your unsent text from before.')),
+              TextButton(
+                onPressed: () => setState(() {
+                  _payload.text = _opened;
+                  _restoredDraft = false;
+                }),
+                child: const Text('Use latest value'),
+              ),
+            ],
+          ),
         const SizedBox(height: 12),
         TextField(
           controller: _payload,
@@ -1298,6 +1350,7 @@ class _Library extends StatelessWidget {
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
+          persist: false,
           content: Text('Deleted "${t.name}"'),
           action: SnackBarAction(
             label: 'Undo',

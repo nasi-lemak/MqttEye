@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import '../../core/payload_codec.dart';
 import '../../models/mqtt_message.dart';
 import '../../services/broker_session.dart';
 import '../../services/mqtt_transport.dart';
@@ -11,15 +14,20 @@ import 'common.dart';
 /// `confirmed: true` to the session then.
 ///
 /// * Not connected or read-only: explains and refuses.
-/// * Production connection: asks, naming broker and topic, unless recently
-///   unlocked.
-/// * [danger] set: always asks, with that text (retained deletes).
+/// * Production connection: asks, showing what goes where. Single messages can
+///   be let through for a few minutes; nothing else can.
+/// * [danger] or [note] set: always asks, with that text. For deletes, and for
+///   whatever sends many messages or commands a device.
+/// * [automated]: always asks on a production connection.
 Future<bool> mayPublish(
   BuildContext context,
   BrokerSession session, {
   required String action,
   String? topic,
+  PublishRequest? request,
   String? danger,
+  String? note,
+  String? confirmLabel,
   bool automated = false,
 }) async {
   if (session.isReplay) {
@@ -34,8 +42,9 @@ Future<bool> mayPublish(
     showSnack(context, 'Not connected. Nothing was sent.', error: true);
     return false;
   }
-  final production = session.needsConfirmation;
-  if (!production && danger == null) return true;
+  final production = session.profile.production;
+  final always = danger != null || note != null || production && automated;
+  if (!always && !session.needsConfirmation) return true;
 
   var unlock = false;
   final ok = await showDialog<bool>(
@@ -49,17 +58,41 @@ Future<bool> mayPublish(
             mainAxisSize: MainAxisSize.min,
             children: [
               _Target('Broker', session.profile.name, session: session),
-              if (topic != null) _Target('Topic', topic, mono: true),
-              if (danger != null) ...[const SizedBox(height: 12), Text(danger)],
+              if (topic ?? request?.topic case final t?)
+                _Target('Topic', t, mono: true),
+              if (request != null && danger == null) ...[
+                _Target(
+                  'Payload',
+                  request.payload.isEmpty
+                      ? '(empty)'
+                      : PayloadCodec.preview(
+                          PayloadCodec.decode(request.payload),
+                          request.payload,
+                          maxLength: 300,
+                        ),
+                  mono: true,
+                ),
+                _Target(
+                  'Sent with',
+                  'QoS ${request.qos}, '
+                      '${request.retain ? 'retained: the broker keeps it for new subscribers' : 'not retained'}',
+                ),
+              ],
+              if (danger ?? note case final text?) ...[
+                const SizedBox(height: 12),
+                Text(text),
+              ],
               if (automated) ...[
                 const SizedBox(height: 12),
                 const Text('Keeps publishing until you stop it.'),
               ],
-              if (production && danger == null)
+              if (production && !always)
                 CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
                   controlAffinity: ListTileControlAffinity.leading,
-                  title: const Text("Don't ask again for 5 minutes"),
+                  title: const Text(
+                    "Don't ask for single messages for 5 minutes",
+                  ),
                   value: unlock,
                   onChanged: (v) => setState(() => unlock = v!),
                 ),
@@ -73,11 +106,17 @@ Future<bool> mayPublish(
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(ctx).colorScheme.error,
-              foregroundColor: Theme.of(ctx).colorScheme.onError,
+              backgroundColor: production || danger != null
+                  ? Theme.of(ctx).colorScheme.error
+                  : null,
+              foregroundColor: production || danger != null
+                  ? Theme.of(ctx).colorScheme.onError
+                  : null,
             ),
             onPressed: () => Navigator.pop(ctx, true),
-            child: Text(danger != null ? 'Delete' : 'Publish'),
+            child: Text(
+              confirmLabel ?? (danger != null ? 'Delete' : 'Publish'),
+            ),
           ),
         ],
       ),
@@ -265,6 +304,53 @@ void showDeliverySnack(
         ),
       ),
     );
+}
+
+/// Shown while a production connection lets single messages through unasked.
+class UnlockedBar extends StatefulWidget {
+  const UnlockedBar({super.key, required this.session});
+  final BrokerSession session;
+
+  @override
+  State<UnlockedBar> createState() => _UnlockedBarState();
+}
+
+class _UnlockedBarState extends State<UnlockedBar> {
+  Timer? _tick;
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: widget.session,
+    builder: (context, _) {
+      final until = widget.session.productionUnlockedUntil;
+      if (until == null) {
+        _tick?.cancel();
+        _tick = null;
+        return const SizedBox.shrink();
+      }
+      _tick ??= Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) setState(() {});
+      });
+      final left = until.difference(DateTime.now()).inSeconds.clamp(0, 3600);
+      return StatusStrip(
+        icon: Icons.lock_open,
+        color: context.colors.danger,
+        text:
+            'Publishing to production without asking, '
+            '${left ~/ 60}:${(left % 60).toString().padLeft(2, '0')} left',
+        action: TextButton(
+          onPressed: widget.session.lockProduction,
+          child: const Text('Ask again'),
+        ),
+      );
+    },
+  );
 }
 
 /// Shown on every workspace tab while something publishes by itself.

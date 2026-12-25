@@ -72,7 +72,10 @@ class _QuietTopicsScreenState extends State<QuietTopicsScreen> {
       body: ListenableBuilder(
         listenable: session,
         builder: (context, _) {
-          final all = QuietTopics.find(session.tree);
+          final all = QuietTopics.find(
+            session.tree,
+            observed: (n) => session.observedSilence(n.path, n.last?.timestamp),
+          );
           final items = [
             for (final q in all)
               if ((showSys || !q.node.path.startsWith(r'$')) && _keep(q)) q,
@@ -80,6 +83,14 @@ class _QuietTopicsScreenState extends State<QuietTopicsScreen> {
           return CenteredList(
             padding: const EdgeInsets.only(bottom: 24),
             children: [
+              if (!session.isConnected && !session.isReplay)
+                StatusStrip(
+                  icon: Icons.cloud_off,
+                  color: context.colors.warning,
+                  text:
+                      'Not connected${session.offlineSince == null ? '' : ' since ${Fmt.time(session.offlineSince!, millis: false)}'}. '
+                      'Nothing can arrive, so nothing counts as overdue.',
+                ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                 child: Text(
@@ -128,7 +139,10 @@ class _QuietTopicsScreenState extends State<QuietTopicsScreen> {
                         : _filter == _QuietFilter.overdue
                         ? 'Nothing overdue'
                         : 'No topics this quiet',
-                    message: _filter == _QuietFilter.overdue && all.isNotEmpty
+                    message:
+                        _filter == _QuietFilter.overdue &&
+                            all.isNotEmpty &&
+                            session.isConnected
                         ? 'Every topic with a regular rhythm has reported on time.'
                         : null,
                   ),
@@ -178,7 +192,7 @@ class _QuietTile extends StatelessWidget {
           if (item.notSeenThisSession)
             'not seen since the last session'
           else if (usual != null)
-            'usually every ${Fmt.shortDuration(usual)}'
+            'usually every ${Fmt.interval(usual)}'
           else if (item.isStatic)
             'retained, sent once'
           else

@@ -560,6 +560,7 @@ class ConnectionProfile {
         type: TileType.toggle,
         title: 'Lamp',
         topic: 'home/livingroom/lamp/state',
+        field: 'state',
         commandTopic: 'home/livingroom/lamp/set',
       ),
       DashboardTile(

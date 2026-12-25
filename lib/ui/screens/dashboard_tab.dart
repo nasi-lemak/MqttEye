@@ -13,6 +13,7 @@ import '../../core/topic_tree.dart';
 import '../../models/dashboard.dart';
 import '../../models/mqtt_message.dart';
 import '../../services/broker_session.dart';
+import '../../services/mqtt_transport.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/gauge.dart';
@@ -331,8 +332,18 @@ class _TileCard extends StatelessWidget {
     };
 
     final body = switch (tile.type) {
-      TileType.value => _ValueBody(tile: tile, node: node, accent: accent),
-      TileType.gauge => _GaugeBody(tile: tile, node: node, accent: accent),
+      TileType.value => _ValueBody(
+        session: session,
+        tile: tile,
+        node: node,
+        accent: accent,
+      ),
+      TileType.gauge => _GaugeBody(
+        session: session,
+        tile: tile,
+        node: node,
+        accent: accent,
+      ),
       TileType.toggle => _ToggleBody(session: session, tile: tile, message: m),
       TileType.button => _ButtonBody(
         session: session,
@@ -346,7 +357,7 @@ class _TileCard extends StatelessWidget {
         tile: tile,
         accent: accent,
       ),
-      TileType.image => _ImageBody(tile: tile, node: node),
+      TileType.image => _ImageBody(session: session, tile: tile, node: node),
     };
 
     return SizedBox(
@@ -365,7 +376,8 @@ class _TileCard extends StatelessWidget {
                         TopicDetailScreen(session: session, topic: tile.topic),
                   ),
                 ),
-          onLongPress: onEdit,
+          // A wall display must not be changed by a long touch.
+          onLongPress: kiosk ? null : onEdit,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
             child: Column(
@@ -450,7 +462,8 @@ String _format(Object? v) {
 
 /// When the value arrived, or that none has.
 class _Footer extends StatelessWidget {
-  const _Footer({required this.node});
+  const _Footer({required this.session, required this.node});
+  final BrokerSession session;
   final TopicNode? node;
 
   @override
@@ -467,16 +480,18 @@ class _Footer extends StatelessWidget {
         ),
       );
     }
-    return TopicAge(node: node!, message: m, suffix: ' ago');
+    return TopicAge(session: session, node: node!, message: m, suffix: ' ago');
   }
 }
 
 class _ValueBody extends StatelessWidget {
   const _ValueBody({
+    required this.session,
     required this.tile,
     required this.node,
     required this.accent,
   });
+  final BrokerSession session;
   final DashboardTile tile;
   final TopicNode? node;
   final Color accent;
@@ -546,7 +561,7 @@ class _ValueBody extends StatelessWidget {
             color: accent,
           ),
         const SizedBox(height: 4),
-        _Footer(node: node),
+        _Footer(session: session, node: node),
       ],
     );
   }
@@ -554,10 +569,12 @@ class _ValueBody extends StatelessWidget {
 
 class _GaugeBody extends StatelessWidget {
   const _GaugeBody({
+    required this.session,
     required this.tile,
     required this.node,
     required this.accent,
   });
+  final BrokerSession session;
   final DashboardTile tile;
   final TopicNode? node;
   final Color accent;
@@ -580,7 +597,7 @@ class _GaugeBody extends StatelessWidget {
                 : '${tile.formatNumber(v)}${tile.unit.isEmpty ? '' : ' ${tile.unit}'}',
           ),
         ),
-        _Footer(node: node),
+        _Footer(session: session, node: node),
       ],
     );
   }
@@ -598,9 +615,13 @@ Future<bool> _send(
   if (!await mayPublish(
         context,
         session,
-        action:
-            'Send ${value.isEmpty ? 'an empty message' : '"${value.length > 60 ? '${value.substring(0, 60)}…' : value}"'}?',
-        topic: tile.effectiveCommandTopic,
+        action: 'Publish from "${tile.displayTitle}"?',
+        request: PublishRequest(
+          topic: tile.effectiveCommandTopic,
+          payload: Uint8List.fromList(utf8.encode(value)),
+          qos: tile.qos,
+          retain: tile.retain,
+        ),
         danger: tile.retain && value.isEmpty
             ? 'An empty retained message removes the value the broker has '
                   'stored for this topic, for everyone.'
@@ -706,11 +727,12 @@ class _ToggleBodyState extends State<_ToggleBody> {
     final theme = Theme.of(context);
     final m = widget.message;
     final reported = m == null ? null : widget.tile.isOn(m);
-    final on = _pending ?? reported ?? false;
+    final known = _pending ?? reported;
+    final on = known ?? false;
     final label = _pending != null
         ? 'Sent…'
         : reported == null
-        ? (m == null ? 'Unknown' : _format(widget.tile.extract(m)))
+        ? 'Unknown'
         : (reported ? 'On' : 'Off');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -727,13 +749,25 @@ class _ToggleBodyState extends State<_ToggleBody> {
                   ),
                 ),
               ),
-              Transform.scale(
-                scale: 1.2,
-                child: Switch(
-                  value: on,
-                  onChanged: widget.session.canPublish ? _set : null,
+              if (known == null)
+                // A switch would have to claim one of the two.
+                for (final v in const [false, true])
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                      padding: EdgeInsets.zero,
+                    ),
+                    onPressed: widget.session.canPublish ? () => _set(v) : null,
+                    child: Text(v ? 'On' : 'Off'),
+                  )
+              else
+                Transform.scale(
+                  scale: 1.2,
+                  child: Switch(
+                    value: on,
+                    onChanged: widget.session.canPublish ? _set : null,
+                  ),
                 ),
-              ),
             ],
           ),
         ),
@@ -747,7 +781,10 @@ class _ToggleBodyState extends State<_ToggleBody> {
             ),
           )
         else
-          _Footer(node: widget.session.tree.find(widget.tile.topic)),
+          _Footer(
+            session: widget.session,
+            node: widget.session.tree.find(widget.tile.topic),
+          ),
       ],
     );
   }
@@ -814,13 +851,19 @@ class _SliderBodyState extends State<_SliderBody> {
     final theme = Theme.of(context);
     final lo = t.min, hi = t.max > t.min ? t.max : t.min + 1;
     final reported = widget.message == null ? null : t.numeric(widget.message!);
-    final v = (_drag ?? reported ?? lo).clamp(lo, hi).toDouble();
+    final shown = _drag ?? reported;
+    final v = (shown ?? lo).clamp(lo, hi).toDouble();
     final divisions = t.step > 0 ? ((hi - lo) / t.step).round() : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          '${Fmt.number(v)}${t.unit.isEmpty ? '' : ' ${t.unit}'}',
+          shown == null
+              ? 'Unknown'
+              : '${Fmt.number(shown)}${t.unit.isEmpty ? '' : ' ${t.unit}'}'
+                    '${shown < lo || shown > hi ? ' (outside the slider)' : ''}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: theme.textTheme.titleLarge?.copyWith(
             fontWeight: FontWeight.w600,
           ),
@@ -843,7 +886,10 @@ class _SliderBodyState extends State<_SliderBody> {
             },
           ),
         ),
-        _Footer(node: widget.session.tree.find(widget.tile.topic)),
+        _Footer(
+          session: widget.session,
+          node: widget.session.tree.find(widget.tile.topic),
+        ),
       ],
     );
   }
@@ -954,7 +1000,12 @@ class _ChartBody extends StatelessWidget {
 }
 
 class _ImageBody extends StatelessWidget {
-  const _ImageBody({required this.tile, required this.node});
+  const _ImageBody({
+    required this.session,
+    required this.tile,
+    required this.node,
+  });
+  final BrokerSession session;
   final DashboardTile tile;
   final TopicNode? node;
 
@@ -992,7 +1043,7 @@ class _ImageBody extends StatelessWidget {
                 ),
         ),
         const SizedBox(height: 4),
-        _Footer(node: node),
+        _Footer(session: session, node: node),
       ],
     );
   }

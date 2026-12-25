@@ -55,6 +55,14 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
 
   /// The history as it was when paused, or null while live.
   List<MqttMessageRecord>? _frozen;
+  bool _heldByScroll = false;
+  final _historyScroll = ScrollController();
+
+  @override
+  void dispose() {
+    _historyScroll.dispose();
+    super.dispose();
+  }
 
   BrokerSession get session => widget.session;
 
@@ -104,9 +112,9 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
                     icon: Icon(
                       _frozen == null ? Icons.pause : Icons.play_arrow,
                     ),
-                    onPressed: () => setState(
-                      () => _frozen = _frozen == null ? history : null,
-                    ),
+                    onPressed: () => _frozen == null
+                        ? setState(() => _frozen = history)
+                        : _resume(),
                   ),
                 if (canPublish)
                   IconButton(
@@ -117,6 +125,7 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
                       session,
                       topic: widget.topic,
                       fromMessage: history.lastOrNull,
+                      keepDraft: true,
                     ),
                   ),
                 _menuButton(context, node, canPublish),
@@ -134,6 +143,16 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
             ),
             body: Column(
               children: [
+                if (!session.isConnected &&
+                    !session.isReplay &&
+                    !widget.embedded)
+                  StatusStrip(
+                    icon: Icons.cloud_off,
+                    color: context.colors.warning,
+                    text:
+                        'Not connected${session.offlineSince == null ? '' : ' since ${Fmt.time(session.offlineSince!, millis: false)}'}. '
+                        'No new messages can arrive.',
+                  ),
                 if (_frozen != null)
                   StatusStrip(
                     icon: Icons.pause,
@@ -142,7 +161,7 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
                         'Paused at ${Fmt.time(_frozen!.last.timestamp, millis: false)}'
                         '${_newer(node) == 0 ? '' : ', ${_newer(node)} newer'}',
                     action: TextButton(
-                      onPressed: () => setState(() => _frozen = null),
+                      onPressed: _resume,
                       child: const Text('Resume'),
                     ),
                   ),
@@ -160,8 +179,12 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
                           icon: Icons.layers_clear_outlined,
                           title: 'No value',
                           message: node == null
-                              ? 'This topic is gone: its retained message was '
-                                    'deleted.'
+                              ? session.wasDeleted(widget.topic)
+                                    ? 'The retained message was deleted from '
+                                          'the broker.'
+                                    : 'The data was cleared in this app. The '
+                                          'topic shows again when a message '
+                                          'arrives.'
                               : 'Nothing was received on this topic itself, '
                                     'only below it.',
                         )
@@ -188,6 +211,33 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
         );
       },
     );
+  }
+
+  void _resume() {
+    setState(() {
+      _frozen = null;
+      _heldByScroll = false;
+      _compare.clear();
+    });
+    if (_historyScroll.hasClients) _historyScroll.jumpTo(0);
+  }
+
+  /// New messages must not move the rows someone is reading: the list holds
+  /// still while it is scrolled and goes on when it is back at the top.
+  bool _onHistoryScroll(ScrollNotification n) {
+    if (n is! ScrollUpdateNotification || session.isReplay) return false;
+    if (n.metrics.pixels > 8 && _frozen == null) {
+      setState(() {
+        _heldByScroll = true;
+        _frozen = session.tree.find(widget.topic)?.history.toList();
+      });
+    } else if (n.metrics.pixels <= 0 && _heldByScroll && _compare.isEmpty) {
+      setState(() {
+        _heldByScroll = false;
+        _frozen = null;
+      });
+    }
+    return false;
   }
 
   int _newer(TopicNode? node) {
@@ -303,28 +353,38 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
         ),
         const Divider(),
         Expanded(
-          child: ListView.builder(
-            itemCount: history.length + 1,
-            itemBuilder: (context, i) {
-              if (i == history.length) {
-                return Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Text(
-                    gone > 0
-                        ? '${Fmt.compact(gone)} older messages are no longer '
-                              'in memory. Settings has the limit per topic.'
-                        : 'That is everything received since connecting.',
-                    style: muted,
-                  ),
+          child: NotificationListener<ScrollNotification>(
+            onNotification: _onHistoryScroll,
+            child: ListView.builder(
+              controller: _historyScroll,
+              findChildIndexCallback: (key) {
+                final i = history.indexWhere(
+                  (m) => m.id == (key as ValueKey<int>).value,
                 );
-              }
-              final n = history.length - 1 - i;
-              return _historyRow(
-                context,
-                history[n],
-                n > 0 ? history[n - 1] : null,
-              );
-            },
+                return i < 0 ? null : history.length - 1 - i;
+              },
+              itemCount: history.length + 1,
+              itemBuilder: (context, i) {
+                if (i == history.length) {
+                  return Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Text(
+                      gone > 0
+                          ? '${Fmt.compact(gone)} older messages are no longer '
+                                'in memory. Settings has the limit per topic.'
+                          : 'That is everything received since connecting.',
+                      style: muted,
+                    ),
+                  );
+                }
+                final n = history.length - 1 - i;
+                return _historyRow(
+                  context,
+                  history[n],
+                  n > 0 ? history[n - 1] : null,
+                );
+              },
+            ),
           ),
         ),
       ],
@@ -343,6 +403,8 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
     final selected = _compare.contains(m.id);
     final change = prev == null ? null : describeChange(prev, m);
     return InkWell(
+      // Follows its message, so a press that began on it stays on it.
+      key: ValueKey(m.id),
       onTap: _compare.isNotEmpty
           ? () => _toggleCompare(m, context)
           : () => showMessageSheet(context, session, m, showOpenTopic: false),
@@ -416,6 +478,9 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
   /// [tabContext] must be below the DefaultTabController (a list item's).
   void _toggleCompare(MqttMessageRecord m, BuildContext tabContext) {
     setState(() {
+      if (!session.isReplay) {
+        _frozen ??= session.tree.find(widget.topic)?.history.toList();
+      }
       if (!_compare.remove(m.id)) {
         if (_compare.length == 2) _compare.removeAt(0);
         _compare.add(m.id);
@@ -544,7 +609,7 @@ class _ValueTab extends StatelessWidget {
       children: [
         SelectableText(node.path, style: AppTheme.mono(context, size: 13)),
         const SizedBox(height: 10),
-        _Freshness(node: node, message: m),
+        _Freshness(session: session, node: node, message: m),
         const SizedBox(height: 8),
         PayloadView(
           message: m,
@@ -617,7 +682,12 @@ class _ValueTab extends StatelessWidget {
 
 /// How current the value is, in words, updated every second.
 class _Freshness extends StatefulWidget {
-  const _Freshness({required this.node, required this.message});
+  const _Freshness({
+    required this.session,
+    required this.node,
+    required this.message,
+  });
+  final BrokerSession session;
   final TopicNode node;
   final MqttMessageRecord message;
 
@@ -653,7 +723,17 @@ class _FreshnessState extends State<_Freshness> {
     final usual = m.restored || m.retain
         ? null
         : QuietTopics.usualInterval(widget.node, recent: 20);
-    final late = usual != null && QuietTopic(widget.node, age, usual).isOverdue;
+    final late =
+        usual != null &&
+        QuietTopic(
+          widget.node,
+          age,
+          usual,
+          observed: widget.session.observedSilence(
+            widget.node.path,
+            m.timestamp,
+          ),
+        ).isOverdue;
     final (icon, text, color) = m.restored
         ? (
             Icons.history,

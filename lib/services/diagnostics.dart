@@ -216,7 +216,7 @@ class ConnectionDiagnostics extends ChangeNotifier {
     if (rejected != null) {
       tls.status = StepStatus.warning;
       tls.hint =
-          'The certificate is not trusted, but "Allow untrusted certificates" '
+          'The certificate is not trusted, but "Accept any certificate" '
           'is on. Load the CA certificate instead for a secure connection.';
     } else if (cert != null) {
       final days = cert.endValidity.difference(DateTime.now()).inDays;
@@ -441,8 +441,8 @@ class ConnectionDiagnostics extends ChangeNotifier {
       return text.contains('expired')
           ? 'The server certificate has expired. Renew it on the broker.'
           : 'The server certificate is not trusted. Load the CA certificate '
-                'that signed it (TLS section of the connection), or enable '
-                '"Allow untrusted certificates" for testing.';
+                'that signed it (Certificates, in the connection settings), or enable '
+                '"Accept any certificate" for testing.';
     }
     if (text.contains('wrong_version_number') ||
         text.contains('wrong version number') ||

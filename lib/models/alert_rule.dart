@@ -12,7 +12,8 @@ enum AlertCondition {
   notEquals('Does not equal', true),
   contains('Contains', true),
   above('Greater than', true),
-  below('Less than', true);
+  below('Less than', true),
+  silent('No message for', true);
 
   const AlertCondition(this.label, this.needsValue);
   final String label;
@@ -74,7 +75,18 @@ class AlertRule {
       AlertCondition.contains => '$subject contains "$value"',
       AlertCondition.above => '$subject > $value',
       AlertCondition.below => '$subject < $value',
+      AlertCondition.silent => '$topicFilter: no message for $value min',
     };
+  }
+
+  /// For [AlertCondition.silent]: how long a topic may stay quiet. [value]
+  /// holds minutes.
+  Duration? get silence {
+    final minutes = double.tryParse(value.trim());
+    if (condition != AlertCondition.silent || minutes == null || minutes <= 0) {
+      return null;
+    }
+    return Duration(milliseconds: (minutes * 60000).round());
   }
 
   /// Extracts the compared value from [m] (text form).
@@ -91,7 +103,9 @@ class AlertRule {
   /// Returns the triggering value when [m] matches this rule, else null.
   /// [previous] is the prior message on the same topic (for `changed`).
   Object? evaluate(MqttMessageRecord m, MqttMessageRecord? previous) {
-    if (!enabled || m.restored) return null;
+    if (!enabled || m.restored || condition == AlertCondition.silent) {
+      return null;
+    }
     if (ignoreRetained && m.retain) return null;
     if (!TopicMatcher.matches(topicFilter, m.topic)) return null;
     final v = extract(m);
@@ -108,6 +122,7 @@ class AlertRule {
       ),
       AlertCondition.above => _cmp(v, value, (a, b) => a > b),
       AlertCondition.below => _cmp(v, value, (a, b) => a < b),
+      AlertCondition.silent => false,
     };
     return hit ? (v ?? '') : null;
   }
@@ -186,6 +201,12 @@ class AlertEvent {
   /// The topic's friendly name, or the topic itself.
   final String topicLabel;
   final String value;
+
+  /// `kitchen/temp = 31`, or `kitchen/temp: silent since 07:35:10`.
+  String describe() => rule.condition == AlertCondition.silent
+      ? '$topicLabel: $value'
+      : '$topicLabel = $value';
+
   final DateTime time;
 
   /// Name of the connection the alert came from.

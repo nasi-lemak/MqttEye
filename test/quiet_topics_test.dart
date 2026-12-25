@@ -13,6 +13,8 @@ import 'package:mqtteye/ui/screens/quiet_topics_screen.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'fake_transport.dart';
+
 var _id = 0;
 MqttMessageRecord rec(
   String topic,
@@ -87,8 +89,12 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final settings = AppSettings(await SharedPreferences.getInstance());
     final session = BrokerSession(
-      profile: ConnectionProfile(host: 'h', subscriptions: []),
+      profile: ConnectionProfile(host: 'h'),
+      transportFactory: FakeTransport.factory,
     );
+    await session.connect();
+    // Listening for as long as the sample data goes back.
+    session.stats.connectedAt = DateTime(2000);
     fill(session.ingest);
     session.setTopicName('dead/sensor', 'Freezer probe');
     await tester.pumpWidget(
@@ -99,7 +105,7 @@ void main() {
     );
     await tester.pump();
     expect(find.text('Freezer probe'), findsOneWidget);
-    expect(find.textContaining('usually every 10s'), findsOneWidget);
+    expect(find.textContaining('usually every 10 s'), findsOneWidget);
     expect(find.text('old/value'), findsOneWidget);
     expect(find.text('live/sensor'), findsNothing);
     expect(find.text('dev/config'), findsNothing);
@@ -110,6 +116,13 @@ void main() {
     await tester.tap(find.text('Static retained'));
     await tester.pump();
     expect(find.text('dev/config'), findsOneWidget);
+
+    // Offline, nothing can be overdue.
+    await tester.tap(find.text('Overdue'));
+    await session.disconnect();
+    await tester.pump();
+    expect(find.text('Freezer probe'), findsNothing);
+    expect(find.textContaining('Not connected'), findsOneWidget);
 
     await tester.pumpWidget(const SizedBox());
     session.dispose();

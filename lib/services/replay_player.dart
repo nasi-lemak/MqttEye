@@ -92,6 +92,11 @@ class ReplayPlayer extends ChangeNotifier {
     } catch (e) {
       error = '$e';
     } finally {
+      if (error != null) {
+        target.showNotice(
+          'Replay stopped after $sent of $total messages: $error',
+        );
+      }
       target.removeReplay(automation);
       running = false;
       paused = false;

@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io' show gzip, zlib;
 import 'dart:typed_data';
 
+import 'float32.dart';
+
 /// Thrown when bytes are not valid in the format being decoded.
 class _Invalid implements Exception {
   const _Invalid();
@@ -199,7 +201,7 @@ class Cbor {
             return _half(r.u16());
           case 26:
             r.need(4);
-            final f = r.v.getFloat32(r.i);
+            final f = shortFloat32(r.v.getFloat32(r.i));
             r.i += 4;
             return f;
           case 27:
@@ -272,7 +274,7 @@ class MsgPack {
         return Uint8List.fromList(r.bytes(r.u32()));
       case 0xca:
         r.need(4);
-        final f = r.v.getFloat32(r.i);
+        final f = shortFloat32(r.v.getFloat32(r.i));
         r.i += 4;
         return f;
       case 0xcb:

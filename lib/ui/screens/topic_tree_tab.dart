@@ -302,8 +302,8 @@ class _TopicTreeTabState extends State<TopicTreeTab> {
           Padding(
             padding: const EdgeInsets.only(top: 4, left: 4, right: 8),
             child: Text(
-              '${Fmt.compact(tree.topicCount)} topics · '
-              '${Fmt.compact(tree.totalMessages)} messages'
+              '${Fmt.count(tree.topicCount, 'topic')} · '
+              '${Fmt.count(tree.totalMessages, 'message')}'
               '${session.isConnected ? ' · ${session.stats.incomingRate(DateTime.now()).toStringAsFixed(1)}/s' : ''}',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
@@ -333,12 +333,24 @@ class _TopicTreeTabState extends State<TopicTreeTab> {
       return EmptyState(
         icon: Icons.search_off,
         title: 'No topics match "$_query"',
-        action: TextButton(
-          onPressed: () {
-            _search.clear();
-            _setQuery('');
-          },
-          child: const Text('Clear'),
+        message: 'Only topics and friendly names are searched here.',
+        action: Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 8,
+          children: [
+            FilledButton.tonal(
+              onPressed: () =>
+                  session.view.searchPayloads(_query, WorkspaceTab.stream),
+              child: const Text('Search payloads in Stream'),
+            ),
+            TextButton(
+              onPressed: () {
+                _search.clear();
+                _setQuery('');
+              },
+              child: const Text('Clear'),
+            ),
+          ],
         ),
       );
     }
@@ -392,10 +404,7 @@ class _TopicTreeTabState extends State<TopicTreeTab> {
   }
 
   Future<void> _showActions(TopicNode n) async {
-    final retainedBelow = n
-        .descendants()
-        .where((d) => d.last?.retain ?? false)
-        .length;
+    final retainedBelow = n.descendants().where((d) => d.knownRetained).length;
     final canPublish = !session.isReplay && !session.profile.readOnly;
     await showModalBottomSheet<void>(
       context: context,
@@ -460,6 +469,7 @@ class _TopicTreeTabState extends State<TopicTreeTab> {
                     session,
                     topic: n.path,
                     fromMessage: n.last,
+                    keepDraft: true,
                   ),
                 ),
               if (n.hasValue)
@@ -626,7 +636,7 @@ class _TopicRowState extends State<_TopicRow>
         ? (n.hasValue ? '(no longer in memory)' : null)
         : last.decoded.isEmpty
         ? '(empty)'
-        : PayloadCodec.preview(last.decoded, last.payload, maxLength: 80);
+        : PayloadCodec.summary(last.decoded, last.payload, maxLength: 80);
     // Deep trees keep room for text: indentation stops growing.
     final indent = 14.0 * widget.row.depth.clamp(0, 8);
 
@@ -671,10 +681,8 @@ class _TopicRowState extends State<_TopicRow>
                     Row(
                       children: [
                         Flexible(
-                          child: Text(
+                          child: TopicText(
                             alias ?? widget.row.label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                             style: alias != null
                                 ? theme.textTheme.bodyMedium?.copyWith(
                                     fontWeight: FontWeight.w600,
@@ -690,10 +698,8 @@ class _TopicRowState extends State<_TopicRow>
                         if (alias != null) ...[
                           const SizedBox(width: 6),
                           Flexible(
-                            child: Text(
+                            child: TopicText(
                               widget.row.label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
                               style: AppTheme.mono(
                                 context,
                                 size: 11.5,
@@ -728,7 +734,13 @@ class _TopicRowState extends State<_TopicRow>
                 ),
               ),
               const SizedBox(width: 8),
-              if (last != null) TopicAge(node: n, message: last, at: paused),
+              if (last != null)
+                TopicAge(
+                  session: widget.session,
+                  node: n,
+                  message: last,
+                  at: paused,
+                ),
               if (n.hasChildren)
                 Padding(
                   padding: const EdgeInsets.only(left: 6),
@@ -751,6 +763,7 @@ class _TopicRowState extends State<_TopicRow>
 class TopicAge extends StatelessWidget {
   const TopicAge({
     super.key,
+    required this.session,
     required this.node,
     required this.message,
     this.at,
@@ -759,6 +772,7 @@ class TopicAge extends StatelessWidget {
 
   /// Added after the time, e.g. ` ago`.
   final String suffix;
+  final BrokerSession session;
   final TopicNode node;
   final MqttMessageRecord message;
 
@@ -773,7 +787,14 @@ class TopicAge extends StatelessWidget {
     final usual = m.restored || m.retain
         ? null
         : QuietTopics.usualInterval(node, recent: 20);
-    final late = usual != null && QuietTopic(node, age, usual).isOverdue;
+    final late =
+        usual != null &&
+        QuietTopic(
+          node,
+          age,
+          usual,
+          observed: session.observedSilence(node.path, m.timestamp, at: at),
+        ).isOverdue;
     final when = age.inSeconds < 1 ? 'now' : Fmt.shortDuration(age);
     final ago = when == 'now' ? 'just now' : '$when ago';
     final String tooltip;

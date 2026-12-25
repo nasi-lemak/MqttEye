@@ -64,12 +64,13 @@ class RespondersScreen extends StatelessWidget {
                     ? null
                     : (v) async {
                         if (v &&
-                            session.needsConfirmation &&
+                            session.profile.production &&
                             !await mayPublish(
                               context,
                               session,
                               action: 'Send automatic replies?',
                               automated: true,
+                              confirmLabel: 'Allow',
                             )) {
                           return;
                         }

@@ -122,15 +122,15 @@ void main() {
       await pumpEventQueue();
     }
     expect(s.isRecording, isFalse);
-    expect(s.recordingEnded, contains('could not store more'));
+    expect(s.notice, contains('could not store more'));
     expect(await s.stopRecording(), isNull);
 
     // What the notice claims is what the file holds.
     final kept = (await RecordingReader.messages(real).toList()).length;
     expect(kept, greaterThan(3));
-    expect(s.recordingEnded, contains('$kept messages are saved'));
-    s.dismissRecordingEnded();
-    expect(s.recordingEnded, isNull);
+    expect(s.notice, contains('$kept messages are saved'));
+    s.dismissNotice();
+    expect(s.notice, isNull);
     s.dispose();
   });
 

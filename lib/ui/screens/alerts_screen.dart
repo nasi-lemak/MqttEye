@@ -66,8 +66,8 @@ class _AlertsScreenState extends State<AlertsScreen> {
         icon: Icons.notifications_none,
         title: 'No alert rules',
         message:
-            'Get notified when a value crosses a threshold, a device reports '
-            'offline, or any message arrives on a topic.',
+            'Get notified when a value crosses a threshold, a sensor stops '
+            'reporting, or any message arrives on a topic.',
       );
     }
     return ListView.separated(
@@ -89,8 +89,8 @@ class _AlertsScreenState extends State<AlertsScreen> {
           ),
           title: Text(r.displayName),
           subtitle: Text(
-            '${r.describe()} · at most every '
-            '${Fmt.interval(Duration(seconds: r.cooldownSeconds))}'
+            '${r.describe()} · '
+            '${r.condition == AlertCondition.silent ? 'once per silence' : 'at most every ${Fmt.interval(Duration(seconds: r.cooldownSeconds))}'}'
             '${r.notify ? '' : ' · in-app only'}',
             style: AppTheme.mono(context, size: 11.5),
           ),
@@ -132,7 +132,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
                 ),
                 title: Text(e.rule.displayName),
                 subtitle: Text(
-                  '${e.topicLabel} = ${e.value}',
+                  e.describe(),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: AppTheme.mono(context, size: 12),
@@ -256,17 +256,19 @@ class _RuleEditorState extends State<_RuleEditor> {
                 onChanged: (_) => setState(() {}),
                 validator: (v) => TopicMatcher.validateFilter(v?.trim() ?? ''),
               ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _field,
-                autocorrect: false,
-                style: AppTheme.mono(context, size: 14),
-                decoration: const InputDecoration(
-                  labelText: 'JSON field (optional)',
-                  hintText: 'e.g. temperature or status.online',
+              if (r.condition != AlertCondition.silent)
+                const SizedBox(height: 12),
+              if (r.condition != AlertCondition.silent)
+                TextFormField(
+                  controller: _field,
+                  autocorrect: false,
+                  style: AppTheme.mono(context, size: 14),
+                  decoration: const InputDecoration(
+                    labelText: 'JSON field (optional)',
+                    hintText: 'e.g. temperature or status.online',
+                  ),
                 ),
-              ),
-              if (fields.isNotEmpty)
+              if (fields.isNotEmpty && r.condition != AlertCondition.silent)
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Wrap(
@@ -305,10 +307,18 @@ class _RuleEditorState extends State<_RuleEditor> {
                       flex: 2,
                       child: TextFormField(
                         initialValue: r.value,
-                        decoration: const InputDecoration(labelText: 'Value'),
+                        decoration: InputDecoration(
+                          labelText: r.condition == AlertCondition.silent
+                              ? 'Minutes'
+                              : 'Value',
+                        ),
                         validator: (v) {
                           final s = v?.trim() ?? '';
                           if (s.isEmpty) return 'Required';
+                          if (r.condition == AlertCondition.silent) {
+                            final n = double.tryParse(s);
+                            return n == null || n <= 0 ? 'Above 0' : null;
+                          }
                           if ((r.condition == AlertCondition.above ||
                                   r.condition == AlertCondition.below) &&
                               double.tryParse(s) == null) {
@@ -331,20 +341,31 @@ class _RuleEditorState extends State<_RuleEditor> {
                 ),
                 onSaved: (v) => r.name = v!.trim(),
               ),
-              const SizedBox(height: 12),
-              TextFormField(
-                initialValue: '${r.cooldownSeconds}',
-                decoration: const InputDecoration(
-                  labelText: 'Cooldown (seconds)',
-                  helperText: 'Minimum time between alerts for the same topic',
+              if (r.condition == AlertCondition.silent) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Reports each silence once. Only time while this app is '
+                  'connected counts. With wildcards, topics seen since '
+                  'connecting are watched.',
+                  style: theme.textTheme.bodySmall,
                 ),
-                keyboardType: TextInputType.number,
-                validator: (v) {
-                  final n = int.tryParse(v?.trim() ?? '');
-                  return n == null || n < 0 ? 'Whole number' : null;
-                },
-                onSaved: (v) => r.cooldownSeconds = int.parse(v!.trim()),
-              ),
+              ] else ...[
+                const SizedBox(height: 12),
+                TextFormField(
+                  initialValue: '${r.cooldownSeconds}',
+                  decoration: const InputDecoration(
+                    labelText: 'Cooldown (seconds)',
+                    helperText:
+                        'Minimum time between alerts for the same topic',
+                  ),
+                  keyboardType: TextInputType.number,
+                  validator: (v) {
+                    final n = int.tryParse(v?.trim() ?? '');
+                    return n == null || n < 0 ? 'Whole number' : null;
+                  },
+                  onSaved: (v) => r.cooldownSeconds = int.parse(v!.trim()),
+                ),
+              ],
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('System notification'),
@@ -352,15 +373,16 @@ class _RuleEditorState extends State<_RuleEditor> {
                 value: r.notify,
                 onChanged: (v) => setState(() => r.notify = v),
               ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Ignore retained messages'),
-                subtitle: const Text(
-                  'Skip old state replayed when subscribing',
+              if (r.condition != AlertCondition.silent)
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Ignore retained messages'),
+                  subtitle: const Text(
+                    'Skip old state replayed when subscribing',
+                  ),
+                  value: r.ignoreRetained,
+                  onChanged: (v) => setState(() => r.ignoreRetained = v),
                 ),
-                value: r.ignoreRetained,
-                onChanged: (v) => setState(() => r.ignoreRetained = v),
-              ),
               const SizedBox(height: 12),
               Row(
                 children: [

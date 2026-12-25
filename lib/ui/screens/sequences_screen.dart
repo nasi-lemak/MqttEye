@@ -114,6 +114,8 @@ class SequencesScreen extends StatelessWidget {
                                     action: 'Run "${s.name}"?',
                                     topic: {for (final x in s.steps) x.topic}
                                         .join('\n'),
+                                    automated: true,
+                                    confirmLabel: 'Run',
                                   )) {
                                     session.runSequence(s, confirmed: true);
                                   }

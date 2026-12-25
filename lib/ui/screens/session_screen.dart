@@ -129,6 +129,7 @@ class _SessionScreenState extends State<SessionScreen> {
           builder: (context, _) => _ConnectionStrip(session: session),
         ),
         if (!session.isReplay) ...[
+          UnlockedBar(session: session),
           AutomationBar(session: session),
           _RecordingStrip(session: session),
         ],
@@ -224,19 +225,29 @@ class _SessionScreenState extends State<SessionScreen> {
                 // Five labels share the width; larger text would wrap inside
                 // the words. The icons carry tooltips and semantics.
                 maxScaleFactor: 1.2,
-                child: NavigationBar(
-                  selectedIndex: view.tab,
-                  onDestinationSelected: (i) => view.tab = i,
-                  destinations: [
-                    for (final (icon, selected, label) in _destinations(
-                      context,
-                    ))
-                      NavigationDestination(
-                        icon: Icon(icon),
-                        selectedIcon: Icon(selected),
-                        label: label,
-                      ),
-                  ],
+                child: NavigationBarTheme(
+                  data: size.width >= 360
+                      ? NavigationBarTheme.of(context)
+                      : NavigationBarTheme.of(context).copyWith(
+                          labelTextStyle: WidgetStatePropertyAll(
+                            Theme.of(context).textTheme.labelSmall
+                                ?.copyWith(fontSize: 10, letterSpacing: 0),
+                          ),
+                        ),
+                  child: NavigationBar(
+                    selectedIndex: view.tab,
+                    onDestinationSelected: (i) => view.tab = i,
+                    destinations: [
+                      for (final (icon, selected, label) in _destinations(
+                        context,
+                      ))
+                        NavigationDestination(
+                          icon: Icon(icon),
+                          selectedIcon: Icon(selected),
+                          label: label,
+                        ),
+                    ],
+                  ),
                 ),
               ),
       ),
@@ -519,22 +530,11 @@ class _WorkspaceMenu extends StatelessWidget {
             builder: (_) => ProfileEditorScreen(profile: session.profile),
           ),
         );
-        if (saved != null && context.mounted && session.isConnected) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: const Text(
-                'Saved. Address and sign-in changes apply on the next '
-                'connection.',
-              ),
-              action: SnackBarAction(
-                label: 'Reconnect',
-                onPressed: () async {
-                  await session.disconnect();
-                  await session.connect();
-                },
-              ),
-            ),
-          );
+        // It failed with the old settings; the new ones deserve a try.
+        if (saved != null &&
+            session.state == SessionState.disconnected &&
+            session.error != null) {
+          await session.connect();
         }
       case 'clear':
         final settings = context.read<AppSettings>();
@@ -544,7 +544,8 @@ class _WorkspaceMenu extends StatelessWidget {
               title: 'Clear all data?',
               message:
                   'Removes the topics, messages and statistics shown here. '
-                  'Nothing is deleted on the broker.',
+                  'Nothing is deleted on the broker. Values it stores come '
+                  'back when you reconnect, others with their next message.',
               confirmLabel: 'Clear',
               destructive: true,
             )) {
@@ -639,14 +640,14 @@ class _RecordingStrip extends StatelessWidget {
     builder: (context, _) {
       final r = session.recording;
       if (r == null) {
-        final ended = session.recordingEnded;
+        final ended = session.notice;
         if (ended == null) return const SizedBox.shrink();
         return StatusStrip(
           icon: Icons.error_outline,
           color: context.colors.warning,
           text: ended,
           action: TextButton(
-            onPressed: session.dismissRecordingEnded,
+            onPressed: session.dismissNotice,
             child: const Text('OK'),
           ),
         );
@@ -714,6 +715,14 @@ class _ConnectionStripState extends State<_ConnectionStrip> {
         text: 'Recording with ${s.streamLength} messages. Not connected.',
       );
     }
+    if (s.connectionOutdated) {
+      return StatusStrip(
+        icon: Icons.settings_ethernet,
+        color: theme.colorScheme.primary,
+        text: 'The changed connection settings apply after reconnecting.',
+        action: button('Reconnect', s.reconnectWithNewSettings),
+      );
+    }
     if (s.isBehind) {
       return StatusStrip(
         icon: Icons.speed,
@@ -750,7 +759,7 @@ class _ConnectionStripState extends State<_ConnectionStrip> {
           icon: Icons.sync_problem,
           color: context.colors.warning,
           text:
-              '${secs <= 0 ? 'Reconnecting…' : 'Connection lost. Trying again in $secs s.'}'
+              '${secs <= 0 ? 'Reconnecting…' : '${s.offlineSince == null ? 'Could not connect' : 'Connection lost'}. Trying again in $secs s.'}'
               '${s.error == null ? '' : ' ${s.error}'}',
           action: button('Now', s.reconnectNow),
         );

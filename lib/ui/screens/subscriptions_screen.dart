@@ -245,6 +245,7 @@ class SubscriptionsScreen extends StatelessWidget {
                             ..hideCurrentSnackBar()
                             ..showSnackBar(
                               SnackBar(
+                                persist: false,
                                 content: Text('Unsubscribed from ${s.filter}'),
                                 action: SnackBarAction(
                                   label: 'Undo',

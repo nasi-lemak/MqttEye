@@ -111,7 +111,7 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
   bool _collect() {
     // A URL that was typed rather than pasted.
     if (BrokerAddress.parse(_host.text) case final a?
-        when a.host != _host.text.trim() && _host.text.contains('://')) {
+        when a.host != _host.text.trim().toLowerCase()) {
       _applyAddress(a);
     }
     final form = _form.currentState!;
@@ -142,7 +142,12 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
   Future<void> _save({bool connect = false}) async {
     if (_saving || !_collect()) return;
     _saving = true;
-    if (p.name.trim().isEmpty) p.name = p.host;
+    if (p.name.trim().isEmpty) {
+      final taken = context.read<ProfileStore>().profiles.any(
+        (o) => o.id != p.id && o.name == p.host,
+      );
+      p.name = taken ? '${p.host}:${p.port}' : p.host;
+    }
     final manager = connect ? context.read<SessionManager>() : null;
     final stored = await context.read<ProfileStore>().save(p);
     if (!mounted) return;
@@ -366,7 +371,8 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
             final t = v?.trim() ?? '';
             if (t.isEmpty) return 'Enter the name or IP address of the broker';
             if (t.contains('://')) return 'This address was not understood';
-            if (t.contains(RegExp(r'[\s/@]'))) {
+            if (t.contains(RegExp(r'[\s/@]')) ||
+                ':'.allMatches(t).length == 1) {
               return 'Only the host name or IP address';
             }
             return null;

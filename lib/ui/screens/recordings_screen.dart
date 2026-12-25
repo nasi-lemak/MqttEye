@@ -135,23 +135,19 @@ class _RecordingDetailScreenState extends State<RecordingDetailScreen> {
   Future<void> _replayTo(BrokerSession target) async {
     final n = info.messages;
     final action = 'Replay $n message${n == 1 ? '' : 's'}?';
-    if (!await mayPublish(context, target, action: action, automated: false) ||
+    if (!await mayPublish(
+          context,
+          target,
+          action: action,
+          note:
+              'They are published to ${target.profile.uri} on their original '
+              'topics, including retained ones. Devices listening there may '
+              'react.',
+          confirmLabel: 'Replay',
+        ) ||
         !mounted) {
       return;
     }
-    if (!target.profile.production &&
-        !await confirm(
-          context,
-          title: action,
-          message:
-              'They are published to ${target.profile.name} '
-              '(${target.profile.uri}) on their original topics, including '
-              'retained ones. Devices listening there may react.',
-          confirmLabel: 'Replay',
-        )) {
-      return;
-    }
-    if (!mounted) return;
     final p = ReplayPlayer(file: info.file, target: target)..speed = _speed;
     setState(() => _player = p);
     p.addListener(() {
