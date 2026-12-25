@@ -5,35 +5,49 @@ import 'binary_formats.dart';
 import 'image_sniffer.dart';
 import 'protobuf.dart';
 import 'sparkplug.dart';
+import '../l10n/l10n.dart';
 
 /// The detected shape of a payload.
 enum PayloadKind { empty, json, text, binary }
 
 /// How a payload should be rendered in the UI.
 enum PayloadFormat {
-  auto('Auto'),
-  text('Text'),
-  json('JSON'),
-  hex('Hex'),
-  base64('Base64'),
-  protobuf('Protobuf'),
-  cbor('CBOR'),
-  msgpack('MessagePack');
+  auto,
+  text,
+  json,
+  hex,
+  base64,
+  protobuf,
+  cbor,
+  msgpack;
 
-  const PayloadFormat(this.label);
-  final String label;
+  String get label => switch (this) {
+    auto => l10n.auto,
+    text => l10n.text,
+    json => 'JSON',
+    hex => 'Hex',
+    base64 => 'Base64',
+    protobuf => 'Protobuf',
+    cbor => 'CBOR',
+    msgpack => 'MessagePack',
+  };
 }
 
 /// How a payload typed by the user should be encoded before publishing.
 enum PayloadEncoding {
-  text('Text'),
-  json('JSON'),
-  hex('Hex'),
-  base64('Base64'),
-  sparkplug('Sparkplug B');
+  text,
+  json,
+  hex,
+  base64,
+  sparkplug;
 
-  const PayloadEncoding(this.label);
-  final String label;
+  String get label => switch (this) {
+    text => l10n.text,
+    json => 'JSON',
+    hex => 'Hex',
+    base64 => 'Base64',
+    sparkplug => 'Sparkplug B',
+  };
 }
 
 /// Result of decoding a raw payload.
@@ -178,7 +192,7 @@ class PayloadCodec {
       sb.writeln('|');
     }
     if (bytes.length > len) {
-      sb.writeln('… ${bytes.length - len} more bytes');
+      sb.writeln(l10n.moreBytes(bytes.length - len));
     }
     return sb.toString();
   }
@@ -207,13 +221,13 @@ class PayloadCodec {
         return toBase64(bytes);
       case PayloadFormat.protobuf:
         final p = RawProtobuf.tryDecode(bytes);
-        return p == null ? '(not a valid protobuf message)' : prettyJson(p);
+        return p == null ? l10n.notAValidProtobufMessage : prettyJson(p);
       case PayloadFormat.cbor:
         final c = Cbor.tryDecode(bytes);
-        return c == null ? '(not valid CBOR)' : prettyJson(c);
+        return c == null ? l10n.notValidCbor : prettyJson(c);
       case PayloadFormat.msgpack:
         final m = MsgPack.tryDecode(bytes);
-        return m == null ? '(not valid MessagePack)' : prettyJson(m);
+        return m == null ? l10n.notValidMessagepack : prettyJson(m);
     }
   }
 
@@ -268,7 +282,7 @@ class PayloadCodec {
         return '';
       case PayloadKind.binary:
         if (ImageSniffer.format(bytes) case final f?) {
-          return '[$f image · ${formatBytes(bytes.length)}]';
+          return l10n.image(f, formatBytes(bytes.length));
         }
         final shown = bytes.length > 24 ? bytes.sublist(0, 24) : bytes;
         s =
@@ -294,13 +308,13 @@ class PayloadCodec {
         try {
           jsonDecode(input);
         } on FormatException catch (e) {
-          throw FormatException('Invalid JSON: ${e.message}');
+          throw FormatException(l10n.invalidJson(e.message));
         }
         return Uint8List.fromList(utf8.encode(input));
       case PayloadEncoding.hex:
         final clean = input.replaceAll(RegExp(r'(0x)|[\s,:]'), '');
         if (clean.length.isOdd || !RegExp(r'^[0-9a-fA-F]*$').hasMatch(clean)) {
-          throw const FormatException('Invalid hex string');
+          throw FormatException(l10n.invalidHexString);
         }
         final out = Uint8List(clean.length ~/ 2);
         for (var i = 0; i < out.length; i++) {
@@ -313,7 +327,7 @@ class PayloadCodec {
         try {
           return base64Decode(input.replaceAll(RegExp(r'\s'), ''));
         } on FormatException {
-          throw const FormatException('Invalid Base64 string');
+          throw FormatException(l10n.invalidBase64String);
         }
     }
   }
@@ -327,19 +341,17 @@ class PayloadCodec {
     try {
       v = jsonDecode(input);
     } on FormatException catch (e) {
-      throw FormatException('Invalid JSON: ${e.message}');
+      throw FormatException(l10n.invalidJson(e.message));
     }
     if (v is! Map || v['metrics'] is! Map) {
-      throw const FormatException(
-        'Expected {"metrics": {"name": value, ...}, "seq": 0}',
+      throw FormatException(
+        l10n.expected(r'{"metrics": {"name": value, ...}, "seq": 0}'),
       );
     }
     final metrics = <SparkplugMetric>[];
     (v['metrics'] as Map).forEach((name, value) {
       if (value is Map || value is List) {
-        throw FormatException(
-          'Metric "$name" must be a number, bool or string',
-        );
+        throw FormatException(l10n.metricMustBeANumberBool(name));
       }
       metrics.add(
         SparkplugMetric(name: '$name', value: value, isNull: value == null),
@@ -348,7 +360,7 @@ class PayloadCodec {
     final ts = v['timestamp'];
     final seq = v['seq'];
     if (seq != null && seq is! num) {
-      throw const FormatException('"seq" must be a number');
+      throw FormatException(l10n.seqMustBeANumber);
     }
     return SparkplugCodec.encode(
       timestamp: ts is int ? ts : DateTime.now().millisecondsSinceEpoch,

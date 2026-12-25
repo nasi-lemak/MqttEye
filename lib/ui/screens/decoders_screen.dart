@@ -9,6 +9,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/payload_view.dart';
 import '../widgets/topic_field.dart';
+import '../../l10n/l10n.dart';
 
 /// Lists the connection's custom payload decoders.
 class DecodersScreen extends StatelessWidget {
@@ -22,20 +23,17 @@ class DecodersScreen extends StatelessWidget {
       builder: (context, _) {
         final list = session.decoders;
         return Scaffold(
-          appBar: AppBar(title: const Text('Decoders')),
+          appBar: AppBar(title: Text(l10n.decoders)),
           floatingActionButton: FloatingActionButton.extended(
             icon: const Icon(Icons.add),
-            label: const Text('New decoder'),
+            label: Text(l10n.newDecoder),
             onPressed: () => _open(context, null),
           ),
           body: list.isEmpty
-              ? const EmptyState(
+              ? EmptyState(
                   icon: Icons.transform,
-                  title: 'No custom decoders',
-                  message:
-                      'Turn binary sensor payloads, LoRaWAN uplinks, CSV lines '
-                      'or key=value text into JSON so they can be charted, '
-                      'watched and alerted on.',
+                  title: l10n.noCustomDecoders,
+                  message: l10n.turnBinarySensorPayloadsLorawanUplinks,
                 )
               : ListView.separated(
                   padding: const EdgeInsets.only(bottom: 96),
@@ -146,11 +144,13 @@ class _DecoderEditorScreenState extends State<DecoderEditorScreen>
     return guardEdits(
       Scaffold(
         appBar: AppBar(
-          title: Text(widget.decoder == null ? 'New decoder' : 'Edit decoder'),
+          title: Text(
+            widget.decoder == null ? l10n.newDecoder : l10n.editDecoder,
+          ),
           actions: [
             if (widget.decoder != null)
               IconButton(
-                tooltip: 'Delete',
+                tooltip: l10n.delete,
                 icon: const Icon(Icons.delete_outline),
                 onPressed: () {
                   widget.session.removeDecoder(d.id);
@@ -159,7 +159,7 @@ class _DecoderEditorScreenState extends State<DecoderEditorScreen>
               ),
             Padding(
               padding: const EdgeInsets.only(right: 8),
-              child: FilledButton(onPressed: _save, child: const Text('Save')),
+              child: FilledButton(onPressed: _save, child: Text(l10n.save)),
             ),
           ],
         ),
@@ -173,14 +173,14 @@ class _DecoderEditorScreenState extends State<DecoderEditorScreen>
               children: [
                 TextFormField(
                   initialValue: d.name,
-                  decoration: const InputDecoration(labelText: 'Name'),
+                  decoration: InputDecoration(labelText: l10n.name),
                   onChanged: (v) => d.name = v,
                 ),
                 const SizedBox(height: 12),
                 TopicField(
                   controller: _topic,
                   topics: () => widget.session.tree.allTopicNames,
-                  label: 'Topic filter',
+                  label: l10n.topicFilter,
                   hint: 'sensors/+/raw',
                   onChanged: (_) => setState(() {}),
                 ),
@@ -188,7 +188,7 @@ class _DecoderEditorScreenState extends State<DecoderEditorScreen>
                 DropdownButtonFormField<DecoderKind>(
                   isExpanded: true,
                   initialValue: d.kind,
-                  decoration: const InputDecoration(labelText: 'Type'),
+                  decoration: InputDecoration(labelText: l10n.type),
                   items: [
                     for (final k in DecoderKind.values)
                       DropdownMenuItem(value: k, child: Text(k.label)),
@@ -209,13 +209,13 @@ class _DecoderEditorScreenState extends State<DecoderEditorScreen>
                   DecoderKind.regex => _regexEditor(),
                   DecoderKind.keyValue => _kvEditor(),
                 },
-                const SectionHeader(
-                  'Preview',
-                  padding: EdgeInsets.fromLTRB(0, 24, 0, 8),
+                SectionHeader(
+                  l10n.preview,
+                  padding: const EdgeInsets.fromLTRB(0, 24, 0, 8),
                 ),
                 if (sample == null)
                   Text(
-                    'No message received on a matching topic yet.',
+                    l10n.noMessageReceivedOnAMatching,
                     style: theme.textTheme.bodySmall,
                   )
                 else ...[
@@ -226,7 +226,7 @@ class _DecoderEditorScreenState extends State<DecoderEditorScreen>
                   const SizedBox(height: 8),
                   preview == null
                       ? Text(
-                          'The latest payload does not fit this decoder.',
+                          l10n.theLatestPayloadDoesNotFit,
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: context.colors.danger,
                           ),
@@ -242,7 +242,7 @@ class _DecoderEditorScreenState extends State<DecoderEditorScreen>
                                   timestamp: sample.timestamp,
                                 )
                                 ..decoded = DecodedPayload.structured(
-                                  'Preview',
+                                  l10n.preview,
                                   preview,
                                 ),
                         ),
@@ -259,7 +259,7 @@ class _DecoderEditorScreenState extends State<DecoderEditorScreen>
     DropdownButtonFormField<BinarySource>(
       isExpanded: true,
       initialValue: d.source,
-      decoration: const InputDecoration(labelText: 'Bytes come from'),
+      decoration: InputDecoration(labelText: l10n.bytesComeFrom),
       items: [
         for (final s in BinarySource.values)
           DropdownMenuItem(value: s, child: Text(s.label)),
@@ -270,8 +270,8 @@ class _DecoderEditorScreenState extends State<DecoderEditorScreen>
       const SizedBox(height: 12),
       TextFormField(
         initialValue: d.sourceField,
-        decoration: const InputDecoration(
-          labelText: 'JSON field',
+        decoration: InputDecoration(
+          labelText: l10n.jsonField,
           hintText: 'uplink_message.frm_payload',
         ),
         autocorrect: false,
@@ -280,12 +280,12 @@ class _DecoderEditorScreenState extends State<DecoderEditorScreen>
     ],
     SwitchListTile(
       contentPadding: EdgeInsets.zero,
-      title: const Text('Little endian'),
-      subtitle: const Text('Least significant byte first'),
+      title: Text(l10n.littleEndian),
+      subtitle: Text(l10n.leastSignificantByteFirst),
       value: d.littleEndian,
       onChanged: (v) => setState(() => d.littleEndian = v),
     ),
-    const SectionHeader('Fields', padding: EdgeInsets.fromLTRB(0, 12, 0, 8)),
+    SectionHeader(l10n.fields, padding: const EdgeInsets.fromLTRB(0, 12, 0, 8)),
     for (var i = 0; i < d.fields.length; i++) _fieldRow(context, i),
     Align(
       alignment: Alignment.centerLeft,
@@ -294,7 +294,7 @@ class _DecoderEditorScreenState extends State<DecoderEditorScreen>
           () => d.fields.add(StructField(name: 'field${d.fields.length + 1}')),
         ),
         icon: const Icon(Icons.add),
-        label: const Text('Add field'),
+        label: Text(l10n.addField),
       ),
     ),
   ];
@@ -316,7 +316,7 @@ class _DecoderEditorScreenState extends State<DecoderEditorScreen>
                   child: TextFormField(
                     key: ValueKey('name-${f.hashCode}'),
                     initialValue: f.name,
-                    decoration: const InputDecoration(labelText: 'Name'),
+                    decoration: InputDecoration(labelText: l10n.name),
                     onChanged: (v) => setState(() => f.name = v),
                   ),
                 ),
@@ -325,7 +325,7 @@ class _DecoderEditorScreenState extends State<DecoderEditorScreen>
                   flex: 2,
                   child: DropdownButtonFormField<FieldType>(
                     initialValue: f.type,
-                    decoration: const InputDecoration(labelText: 'Type'),
+                    decoration: InputDecoration(labelText: l10n.type),
                     items: [
                       for (final t in FieldType.values)
                         DropdownMenuItem(value: t, child: Text(t.name)),
@@ -345,18 +345,22 @@ class _DecoderEditorScreenState extends State<DecoderEditorScreen>
                 if (f.type.size == 0)
                   Expanded(
                     child: _numField(
-                      'Bytes',
+                      l10n.bytesLabel,
                       f.length.toDouble(),
                       (v) => f.length = v.round(),
                     ),
                   )
                 else ...[
                   Expanded(
-                    child: _numField('× scale', f.scale, (v) => f.scale = v),
+                    child: _numField(l10n.scale, f.scale, (v) => f.scale = v),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: _numField('+ offset', f.offset, (v) => f.offset = v),
+                    child: _numField(
+                      l10n.offset,
+                      f.offset,
+                      (v) => f.offset = v,
+                    ),
                   ),
                 ],
                 const SizedBox(width: 48),
@@ -387,14 +391,14 @@ class _DecoderEditorScreenState extends State<DecoderEditorScreen>
   List<Widget> _delimitedEditor() => [
     TextFormField(
       initialValue: d.delimiter,
-      decoration: const InputDecoration(labelText: 'Delimiter'),
+      decoration: InputDecoration(labelText: l10n.delimiter),
       onChanged: (v) => setState(() => d.delimiter = v),
     ),
     const SizedBox(height: 12),
     TextFormField(
       initialValue: d.names,
-      decoration: const InputDecoration(
-        labelText: 'Field names (comma separated)',
+      decoration: InputDecoration(
+        labelText: l10n.fieldNamesCommaSeparated,
         hintText: 'temperature, humidity, status',
       ),
       onChanged: (v) => setState(() => d.names = v),
@@ -405,10 +409,10 @@ class _DecoderEditorScreenState extends State<DecoderEditorScreen>
     TextFormField(
       initialValue: d.pattern,
       style: AppTheme.mono(context, size: 13),
-      decoration: const InputDecoration(
-        labelText: 'Pattern',
+      decoration: InputDecoration(
+        labelText: l10n.pattern,
         hintText: r'T=(?<temp>[\d.]+) H=(?<hum>\d+)',
-        helperText: 'Named groups (?<name>...) become fields',
+        helperText: l10n.namedGroupsNameBecomeFields,
       ),
       onChanged: (v) => setState(() => d.pattern = v),
     ),
@@ -420,7 +424,7 @@ class _DecoderEditorScreenState extends State<DecoderEditorScreen>
         Expanded(
           child: TextFormField(
             initialValue: d.pairSeparator,
-            decoration: const InputDecoration(labelText: 'Pair separator'),
+            decoration: InputDecoration(labelText: l10n.pairSeparator),
             onChanged: (v) => setState(() => d.pairSeparator = v),
           ),
         ),
@@ -428,7 +432,7 @@ class _DecoderEditorScreenState extends State<DecoderEditorScreen>
         Expanded(
           child: TextFormField(
             initialValue: d.kvSeparator,
-            decoration: const InputDecoration(labelText: 'Key/value separator'),
+            decoration: InputDecoration(labelText: l10n.keyValueSeparator),
             onChanged: (v) => setState(() => d.kvSeparator = v),
           ),
         ),

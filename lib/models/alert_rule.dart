@@ -4,19 +4,29 @@ import '../core/json_path.dart';
 import '../core/payload_codec.dart';
 import '../core/topic_matcher.dart';
 import 'mqtt_message.dart';
+import '../l10n/l10n.dart';
 
 enum AlertCondition {
-  any('Any message', false),
-  changed('Value changed', false),
-  equals('Equals', true),
-  notEquals('Does not equal', true),
-  contains('Contains', true),
-  above('Greater than', true),
-  below('Less than', true),
-  silent('No message for', true);
+  any(false),
+  changed(false),
+  equals(true),
+  notEquals(true),
+  contains(true),
+  above(true),
+  below(true),
+  silent(true);
 
-  const AlertCondition(this.label, this.needsValue);
-  final String label;
+  const AlertCondition(this.needsValue);
+  String get label => switch (this) {
+    any => l10n.anyMessage,
+    changed => l10n.valueChanged,
+    equals => l10n.equals,
+    notEquals => l10n.doesNotEqual,
+    contains => l10n.contains,
+    above => l10n.greaterThan,
+    below => l10n.lessThan,
+    silent => l10n.noMessageFor,
+  };
   final bool needsValue;
 }
 
@@ -68,14 +78,14 @@ class AlertRule {
   String describe() {
     final subject = field.isEmpty ? topicFilter : '$topicFilter › $field';
     return switch (condition) {
-      AlertCondition.any => 'Any message on $subject',
-      AlertCondition.changed => '$subject changed',
+      AlertCondition.any => l10n.anyMessageOn(subject),
+      AlertCondition.changed => l10n.changed(subject),
       AlertCondition.equals => '$subject = $value',
       AlertCondition.notEquals => '$subject ≠ $value',
-      AlertCondition.contains => '$subject contains "$value"',
+      AlertCondition.contains => l10n.contains2(subject, value),
       AlertCondition.above => '$subject > $value',
       AlertCondition.below => '$subject < $value',
-      AlertCondition.silent => '$topicFilter: no message for $value min',
+      AlertCondition.silent => l10n.noMessageForMin(topicFilter, value),
     };
   }
 

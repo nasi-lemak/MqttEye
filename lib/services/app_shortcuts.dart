@@ -5,6 +5,7 @@ import 'package:quick_actions/quick_actions.dart';
 
 import '../models/connection_profile.dart';
 import 'profile_store.dart';
+import '../l10n/l10n.dart';
 
 /// One home-screen shortcut.
 class ShortcutEntry {
@@ -93,7 +94,7 @@ class AppShortcuts {
       ShortcutEntry(
         '$_prefix${p.id}',
         p.name.isEmpty ? p.host : p.name,
-        subtitle: p.dashboard.isEmpty ? p.host : 'Dashboard · ${p.host}',
+        subtitle: p.dashboard.isEmpty ? p.host : l10n.dashboard(p.host),
       ),
   ];
 

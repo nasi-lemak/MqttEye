@@ -8,6 +8,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/publish_safety.dart';
 import '../widgets/topic_field.dart';
+import '../../l10n/l10n.dart';
 
 /// Auto-responders for one connection.
 class RespondersScreen extends StatelessWidget {
@@ -27,37 +28,34 @@ class RespondersScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Auto-responders')),
+      appBar: AppBar(title: Text(l10n.autoResponders)),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _edit(context),
         icon: const Icon(Icons.add),
-        label: const Text('New responder'),
+        label: Text(l10n.newResponder),
       ),
       body: ListenableBuilder(
         listenable: session,
         builder: (context, _) {
           final rules = session.responders;
           if (rules.isEmpty) {
-            return const EmptyState(
+            return EmptyState(
               icon: Icons.quickreply_outlined,
-              title: 'No auto-responders',
-              message:
-                  'Let the app play a device or service while you test: '
-                  'when a matching message arrives, it publishes a reply. '
-                  'For example, answer "devices/+/get" with the device\'s '
-                  'state, acknowledge commands, or reply to MQTT 5 requests.',
+              title: l10n.noAutoResponders,
+              message: l10n.letTheAppPlayADevice,
             );
           }
           return CenteredList(
             padding: const EdgeInsets.only(bottom: 96),
             children: [
               SwitchListTile(
-                title: const Text('Send replies'),
+                title: Text(l10n.sendReplies),
                 subtitle: Text(
                   session.profile.readOnly
-                      ? 'This connection is read-only.'
-                      : 'Only while this connection is open.'
-                            '${session.profile.production ? ' On a production broker this starts out off.' : ''}',
+                      ? l10n.thisConnectionIsReadOnly
+                      : l10n.onlyWhileThisConnectionIsOpen(
+                          session.profile.production ? 'yes' : 'no',
+                        ),
                 ),
                 value: !session.respondersPaused && !session.profile.readOnly,
                 onChanged: session.profile.readOnly
@@ -68,9 +66,9 @@ class RespondersScreen extends StatelessWidget {
                             !await mayPublish(
                               context,
                               session,
-                              action: 'Send automatic replies?',
+                              action: l10n.sendAutomaticReplies,
                               automated: true,
-                              confirmLabel: 'Allow',
+                              confirmLabel: l10n.allow,
                             )) {
                           return;
                         }
@@ -84,14 +82,18 @@ class RespondersScreen extends StatelessWidget {
                   onChanged: (v) => session.setResponderEnabled(r.id, v),
                   title: Text(r.displayName),
                   subtitle: Text(
-                    '${r.when.describe()}\nReplies on '
-                    '${r.replyTopic.isEmpty ? 'the MQTT 5 response topic' : r.replyTopic}'
-                    '${(session.responderCounts[r.id] ?? 0) > 0 ? ' · ${session.responderCounts[r.id]} sent' : ''}',
+                    l10n.repliesOnSent(
+                      r.when.describe(),
+                      r.replyTopic.isEmpty
+                          ? l10n.theMqtt5ResponseTopic
+                          : r.replyTopic,
+                      session.responderCounts[r.id] ?? 0,
+                    ),
                     style: theme.textTheme.bodySmall,
                   ),
                   isThreeLine: true,
                   secondary: IconButton(
-                    tooltip: 'Edit',
+                    tooltip: l10n.edit,
                     icon: const Icon(Icons.edit_outlined),
                     onPressed: () => _edit(context, r),
                   ),
@@ -141,12 +143,12 @@ class _ResponderEditorScreenState extends State<ResponderEditorScreen>
       Scaffold(
         appBar: AppBar(
           title: Text(
-            widget.initial == null ? 'New responder' : 'Edit responder',
+            widget.initial == null ? l10n.newResponder : l10n.editResponder,
           ),
           actions: [
             if (widget.initial != null)
               IconButton(
-                tooltip: 'Delete',
+                tooltip: l10n.delete,
                 icon: const Icon(Icons.delete_outline),
                 onPressed: () {
                   widget.session.removeResponder(_r.id);
@@ -155,7 +157,7 @@ class _ResponderEditorScreenState extends State<ResponderEditorScreen>
               ),
             Padding(
               padding: const EdgeInsets.only(right: 8),
-              child: FilledButton(onPressed: _save, child: const Text('Save')),
+              child: FilledButton(onPressed: _save, child: Text(l10n.save)),
             ),
           ],
         ),
@@ -168,24 +170,24 @@ class _ResponderEditorScreenState extends State<ResponderEditorScreen>
             children: [
               TextFormField(
                 initialValue: _r.name,
-                decoration: const InputDecoration(
-                  labelText: 'Name (optional)',
-                  hintText: 'e.g. Fake thermostat',
+                decoration: InputDecoration(
+                  labelText: l10n.nameOptional,
+                  hintText: l10n.eGFakeThermostat,
                 ),
                 onSaved: (v) => _r.name = v!.trim(),
               ),
-              const SectionHeader(
-                'When',
-                padding: EdgeInsets.fromLTRB(0, 20, 0, 4),
+              SectionHeader(
+                l10n.whenLabel,
+                padding: const EdgeInsets.fromLTRB(0, 20, 0, 4),
               ),
               TopicField(
                 controller: _filter,
                 topics: () => widget.session.tree.allTopicNames,
-                label: 'Topic filter',
+                label: l10n.topicFilter,
                 hint: 'devices/+/get',
                 validator: (v) {
                   final s = v?.trim() ?? '';
-                  if (s.isEmpty) return 'Required';
+                  if (s.isEmpty) return l10n.requiredLabel;
                   return TopicMatcher.validateFilter(s);
                 },
               ),
@@ -193,9 +195,9 @@ class _ResponderEditorScreenState extends State<ResponderEditorScreen>
               TextFormField(
                 initialValue: w.field,
                 autocorrect: false,
-                decoration: const InputDecoration(
-                  labelText: 'JSON field (optional)',
-                  hintText: 'e.g. cmd',
+                decoration: InputDecoration(
+                  labelText: l10n.jsonFieldOptional,
+                  hintText: l10n.eGCmd,
                 ),
                 onSaved: (v) => w.field = v!.trim(),
               ),
@@ -205,7 +207,7 @@ class _ResponderEditorScreenState extends State<ResponderEditorScreen>
                   Expanded(
                     child: DropdownButtonFormField<AlertCondition>(
                       initialValue: w.condition,
-                      decoration: const InputDecoration(labelText: 'Condition'),
+                      decoration: InputDecoration(labelText: l10n.condition),
                       items: [
                         for (final c in AlertCondition.values)
                           DropdownMenuItem(value: c, child: Text(c.label)),
@@ -218,7 +220,7 @@ class _ResponderEditorScreenState extends State<ResponderEditorScreen>
                     Expanded(
                       child: TextFormField(
                         initialValue: w.value,
-                        decoration: const InputDecoration(labelText: 'Value'),
+                        decoration: InputDecoration(labelText: l10n.value),
                         onSaved: (v) => w.value = v!.trim(),
                       ),
                     ),
@@ -227,25 +229,26 @@ class _ResponderEditorScreenState extends State<ResponderEditorScreen>
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Ignore retained messages'),
-                subtitle: const Text('Old state replayed when subscribing'),
+                title: Text(l10n.ignoreRetainedMessages),
+                subtitle: Text(l10n.oldStateReplayedWhenSubscribing),
                 value: w.ignoreRetained,
                 onChanged: (v) => setState(() => w.ignoreRetained = v),
               ),
-              const SectionHeader(
-                'Reply',
-                padding: EdgeInsets.fromLTRB(0, 16, 0, 4),
+              SectionHeader(
+                l10n.reply,
+                padding: const EdgeInsets.fromLTRB(0, 16, 0, 4),
               ),
               TextFormField(
                 initialValue: _r.replyTopic,
                 autocorrect: false,
                 style: AppTheme.mono(context, size: 13),
-                decoration: const InputDecoration(
-                  labelText: 'Reply topic',
+                decoration: InputDecoration(
+                  labelText: l10n.replyTopic,
                   hintText: 'devices/{{topic:1}}/state',
-                  helperText:
-                      'Empty: the request\'s MQTT 5 response topic. '
-                      '{{topic}} and {{topic:N}} (level N, -1 = last) work here.',
+                  helperText: l10n.emptyTheRequestsMqttResponseTopic(
+                    '{{topic}}',
+                    '{{topic:N}}',
+                  ),
                   helperMaxLines: 3,
                 ),
                 validator: (v) {
@@ -262,11 +265,11 @@ class _ResponderEditorScreenState extends State<ResponderEditorScreen>
                 maxLines: 8,
                 autocorrect: false,
                 style: AppTheme.mono(context, size: 13),
-                decoration: const InputDecoration(
-                  labelText: 'Reply payload',
+                decoration: InputDecoration(
+                  labelText: l10n.replyPayload,
                   hintText: '{"ok": true, "echo": {{payload}}}',
                   helperText:
-                      '{{payload}} {{value}} {{field:path}} {{topic}} plus '
+                      '{{payload}} {{value}} {{field:path}} {{topic}} '
                       '{{counter}} {{timestamp}} {{sine:60:18:25}} {{choice:a|b}}…',
                   helperMaxLines: 3,
                   alignLabelWithHint: true,
@@ -289,7 +292,7 @@ class _ResponderEditorScreenState extends State<ResponderEditorScreen>
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Retain replies'),
+                title: Text(l10n.retainReplies),
                 value: _r.retain,
                 onChanged: (v) => setState(() => _r.retain = v),
               ),
@@ -302,12 +305,12 @@ class _ResponderEditorScreenState extends State<ResponderEditorScreen>
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
-                decoration: const InputDecoration(
-                  labelText: 'Delay before replying (seconds)',
+                decoration: InputDecoration(
+                  labelText: l10n.delayBeforeReplyingSeconds,
                 ),
                 validator: (v) {
                   final d = double.tryParse(v?.trim() ?? '');
-                  return d == null || d < 0 || d > 3600 ? '0 to 3600' : null;
+                  return d == null || d < 0 || d > 3600 ? l10n.to3600 : null;
                 },
                 onSaved: (v) {
                   final d = double.tryParse(v!.trim());
@@ -316,9 +319,9 @@ class _ResponderEditorScreenState extends State<ResponderEditorScreen>
               ),
               const SizedBox(height: 16),
               Text(
-                'Replies to the app\'s own replies are ignored, and a rule that '
-                'fires more than ${BrokerSession.responderBurstLimit} times a '
-                'second is paused to stop loops.',
+                l10n.repliesToTheAppsOwnReplies(
+                  BrokerSession.responderBurstLimit,
+                ),
                 style: theme.textTheme.bodySmall,
               ),
             ],

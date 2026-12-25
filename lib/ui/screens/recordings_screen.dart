@@ -15,6 +15,7 @@ import '../widgets/common.dart';
 import '../widgets/publish_safety.dart';
 import 'export_screen.dart';
 import 'session_screen.dart';
+import '../../l10n/l10n.dart';
 
 /// Lists recorded sessions.
 class RecordingsScreen extends StatefulWidget {
@@ -38,7 +39,7 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Recordings')),
+      appBar: AppBar(title: Text(l10n.recordings)),
       body: FutureBuilder<List<RecordingInfo>>(
         future: _list,
         builder: (context, snap) {
@@ -47,13 +48,10 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
           }
           final items = snap.data!;
           if (items.isEmpty) {
-            return const EmptyState(
+            return EmptyState(
               icon: Icons.fiber_manual_record_outlined,
-              title: 'No recordings yet',
-              message:
-                  'Open a connection and choose Tools, Record messages. The '
-                  'traffic is saved to a file that you can look through, '
-                  'share or replay to a broker later.',
+              title: l10n.noRecordingsYet,
+              message: l10n.openAConnectionAndChooseTools,
             );
           }
           return ListView.separated(
@@ -68,9 +66,12 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
                 ),
                 title: Text(r.connection.isEmpty ? r.name : r.connection),
                 subtitle: Text(
-                  '${Fmt.dateTime(r.started).substring(0, 16)} · '
-                  '${r.duration == null ? '' : '${Fmt.duration(r.duration!)} · '}'
-                  '${r.messages} msgs · ${PayloadCodec.formatBytes(r.bytes)}',
+                  l10n.msgs(
+                    Fmt.dateTime(r.started).substring(0, 16),
+                    r.duration == null ? '' : '${Fmt.duration(r.duration!)} · ',
+                    r.messages,
+                    PayloadCodec.formatBytes(r.bytes),
+                  ),
                   style: theme.textTheme.bodySmall,
                 ),
                 onTap: () async {
@@ -116,7 +117,7 @@ class _RecordingDetailScreenState extends State<RecordingDetailScreen> {
     final settings = context.read<AppSettings>();
     final session = BrokerSession(
       profile: ConnectionProfile(
-        name: 'Replay · ${info.connection}',
+        name: l10n.replay(info.connection),
         host: info.broker,
         subscriptions: [],
       ),
@@ -135,16 +136,13 @@ class _RecordingDetailScreenState extends State<RecordingDetailScreen> {
 
   Future<void> _replayTo(BrokerSession target) async {
     final n = info.messages;
-    final action = 'Replay $n message${n == 1 ? '' : 's'}?';
+    final action = l10n.replayMessageMessages(n);
     if (!await mayPublish(
           context,
           target,
           action: action,
-          note:
-              'They are published to ${target.profile.uri} on their original '
-              'topics, including retained ones. Devices listening there may '
-              'react.',
-          confirmLabel: 'Replay',
+          note: l10n.theyArePublishedToOnTheir(target.profile.uri),
+          confirmLabel: l10n.replay2,
         ) ||
         !mounted) {
       return;
@@ -158,7 +156,7 @@ class _RecordingDetailScreenState extends State<RecordingDetailScreen> {
     if (mounted) {
       showSnack(
         context,
-        p.error ?? 'Sent ${p.sent} messages to ${target.profile.name}',
+        p.error ?? l10n.sentMessageMessagesTo(p.sent, target.profile.name),
         error: p.error != null,
       );
     }
@@ -167,9 +165,9 @@ class _RecordingDetailScreenState extends State<RecordingDetailScreen> {
   Future<void> _delete() async {
     if (!await confirm(
       context,
-      title: 'Delete recording?',
-      message: 'The file with ${info.messages} messages is removed for good.',
-      confirmLabel: 'Delete',
+      title: l10n.deleteRecording,
+      message: l10n.theFileWithMessageMessagesIs(info.messages),
+      confirmLabel: l10n.delete,
       destructive: true,
     )) {
       return;
@@ -191,10 +189,10 @@ class _RecordingDetailScreenState extends State<RecordingDetailScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(info.connection.isEmpty ? 'Recording' : info.connection),
+        title: Text(info.connection.isEmpty ? l10n.recording : info.connection),
         actions: [
           IconButton(
-            tooltip: 'Share',
+            tooltip: l10n.share,
             icon: const Icon(Icons.ios_share),
             onPressed: () => Navigator.push(
               context,
@@ -207,7 +205,7 @@ class _RecordingDetailScreenState extends State<RecordingDetailScreen> {
             ),
           ),
           IconButton(
-            tooltip: 'Delete',
+            tooltip: l10n.delete,
             icon: const Icon(Icons.delete_outline),
             onPressed: _delete,
           ),
@@ -218,44 +216,42 @@ class _RecordingDetailScreenState extends State<RecordingDetailScreen> {
         children: [
           Column(
             children: [
-              row('Broker', info.broker),
-              row('Started', Fmt.dateTime(info.started)),
+              row(l10n.broker, info.broker),
+              row(l10n.started, Fmt.dateTime(info.started)),
               if (info.duration != null)
-                row('Duration', Fmt.duration(info.duration!)),
-              row('Messages', '${info.messages}'),
-              row('Size', PayloadCodec.formatBytes(info.bytes)),
-              row('Filter', info.filter),
-              row('File', info.name),
+                row(l10n.duration, Fmt.duration(info.duration!)),
+              row(l10n.messages, '${info.messages}'),
+              row(l10n.size, PayloadCodec.formatBytes(info.bytes)),
+              row(l10n.filter, info.filter),
+              row(l10n.fileLabel, info.name),
             ],
           ),
           const SizedBox(height: 16),
           FilledButton.icon(
             onPressed: _open,
             icon: const Icon(Icons.account_tree_outlined),
-            label: const Text('Open in explorer'),
+            label: Text(l10n.openInExplorer),
             style: FilledButton.styleFrom(
               minimumSize: const Size.fromHeight(48),
             ),
           ),
-          const SectionHeader(
-            'Replay to a broker',
-            padding: EdgeInsets.fromLTRB(0, 24, 0, 8),
+          SectionHeader(
+            l10n.replayToABroker,
+            padding: const EdgeInsets.fromLTRB(0, 24, 0, 8),
           ),
           Text(
-            'Re-publishes the received messages with their original timing to '
-            'a connected broker (topics, QoS and retain flags are kept). '
-            'Stops when you leave this screen.',
+            l10n.rePublishesTheReceivedMessagesWith,
             style: theme.textTheme.bodySmall,
           ),
           const SizedBox(height: 12),
           Wrap(
             spacing: 6,
             children: [
-              for (final (label, v) in const [
+              for (final (label, v) in [
                 ('1×', 1.0),
                 ('10×', 10.0),
                 ('100×', 100.0),
-                ('Max', 0.0),
+                (l10n.max, 0.0),
               ])
                 ChoiceChip(
                   label: Text(label),
@@ -275,26 +271,23 @@ class _RecordingDetailScreenState extends State<RecordingDetailScreen> {
             const SizedBox(height: 8),
             Row(
               children: [
-                Text('${p.sent} / ${p.total} sent'),
+                Text(l10n.sent2(p.sent, p.total)),
                 const Spacer(),
                 TextButton(
                   onPressed: p.paused ? p.resume : p.pause,
-                  child: Text(p.paused ? 'Resume' : 'Pause'),
+                  child: Text(p.paused ? l10n.resume : l10n.pause),
                 ),
-                TextButton(onPressed: p.stop, child: const Text('Stop')),
+                TextButton(onPressed: p.stop, child: Text(l10n.stop)),
               ],
             ),
           ] else if (connected.isEmpty)
-            Text(
-              'Connect to a broker first to replay into it.',
-              style: theme.textTheme.bodySmall,
-            )
+            Text(l10n.connectToABrokerFirstTo, style: theme.textTheme.bodySmall)
           else
             for (final s in connected)
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.send_outlined),
-                title: Text('Replay to ${s.profile.name}'),
+                title: Text(l10n.replayTo(s.profile.name)),
                 subtitle: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [

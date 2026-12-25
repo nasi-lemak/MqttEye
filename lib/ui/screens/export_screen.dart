@@ -7,6 +7,7 @@ import '../../core/redactor.dart';
 import '../../services/exporter.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../../l10n/l10n.dart';
 
 /// Lets the user see what will leave the app, and decide whether sensitive
 /// information may be part of it.
@@ -128,8 +129,8 @@ class _ExportScreenState extends State<ExportScreen> {
         context,
         text,
         what: e.redacted
-            ? 'Copied with sensitive information hidden'
-            : 'Copied as received',
+            ? l10n.copiedWithSensitiveInformationHidden
+            : l10n.copiedAsReceived,
       );
       if (mounted) Navigator.pop(context);
       return;
@@ -138,13 +139,13 @@ class _ExportScreenState extends State<ExportScreen> {
   }
 
   static String kindName(Sensitive k) => switch (k) {
-    Sensitive.secrets => 'Passwords, tokens and keys',
-    Sensitive.personal => 'People and accounts',
-    Sensitive.location => 'Places and coordinates',
-    Sensitive.network => 'IP, MAC and network names',
-    Sensitive.deviceIds => 'Serial numbers and device IDs',
-    Sensitive.custom => 'Your own words',
-    Sensitive.unreadable => 'Binary content that cannot be checked',
+    Sensitive.secrets => l10n.passwordsTokensAndKeys,
+    Sensitive.personal => l10n.peopleAndAccounts,
+    Sensitive.location => l10n.placesAndCoordinates,
+    Sensitive.network => l10n.ipMacAndNetworkNames,
+    Sensitive.deviceIds => l10n.serialNumbersAndDeviceIds,
+    Sensitive.custom => l10n.yourOwnWords,
+    Sensitive.unreadable => l10n.binaryContentThatCannotBeChecked,
   };
 
   @override
@@ -164,7 +165,7 @@ class _ExportScreenState extends State<ExportScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.copy ? 'Copy branch' : 'Share messages'),
+        title: Text(widget.copy ? l10n.copyBranch : l10n.shareMessages),
       ),
       body: CustomScrollView(
         slivers: [
@@ -175,21 +176,18 @@ class _ExportScreenState extends State<ExportScreen> {
                 _hide = v!;
                 _prepare();
               },
-              child: const Column(
+              child: Column(
                 children: [
                   RadioListTile(
                     value: true,
-                    title: Text('Hide sensitive information'),
-                    subtitle: Text(
-                      'Passwords, people, places and addresses are replaced '
-                      'in the copy',
-                    ),
+                    title: Text(l10n.hideSensitiveInformation),
+                    subtitle: Text(l10n.passwordsPeoplePlacesAndAddressesAre),
                   ),
                   RadioListTile(
                     value: false,
-                    title: Text('Original'),
+                    title: Text(l10n.original),
                     subtitle: Text(
-                      'Everything as received, including anything sensitive',
+                      l10n.everythingAsReceivedIncludingAnythingSensitive,
                     ),
                   ),
                 ],
@@ -199,7 +197,7 @@ class _ExportScreenState extends State<ExportScreen> {
           if (_hide)
             SliverToBoxAdapter(
               child: ExpansionTile(
-                title: const Text('What to hide'),
+                title: Text(l10n.whatToHide),
                 childrenPadding: const EdgeInsets.only(bottom: 12),
                 children: [
                   for (final k in Sensitive.values)
@@ -211,7 +209,7 @@ class _ExportScreenState extends State<ExportScreen> {
                         secondary: Text(switch ((e?.found ?? const {})[k] ??
                             (_foundAll ?? const {})[k]) {
                           null => '',
-                          final n => '$n found',
+                          final n => l10n.found(n),
                         }, style: muted),
                         value: _kinds.contains(k),
                         onChanged: (v) {
@@ -223,7 +221,7 @@ class _ExportScreenState extends State<ExportScreen> {
                     CheckboxListTile(
                       dense: true,
                       controlAffinity: ListTileControlAffinity.leading,
-                      title: const Text('Connection name and broker address'),
+                      title: Text(l10n.connectionNameAndBrokerAddress),
                       value: _hideBroker,
                       onChanged: (v) {
                         _hideBroker = v!;
@@ -236,12 +234,10 @@ class _ExportScreenState extends State<ExportScreen> {
                       controller: _words,
                       autocorrect: false,
                       enableSuggestions: false,
-                      decoration: const InputDecoration(
-                        labelText: 'Also hide these words',
-                        hintText: 'Customer name, site, recipe',
-                        helperText:
-                            'Separated by commas. Also matches topic and '
-                            'field names.',
+                      decoration: InputDecoration(
+                        labelText: l10n.alsoHideTheseWords,
+                        hintText: l10n.customerNameSiteRecipe,
+                        helperText: l10n.separatedByCommasAlsoMatchesTopic,
                         helperMaxLines: 3,
                       ),
                       onChanged: (_) {
@@ -265,7 +261,7 @@ class _ExportScreenState extends State<ExportScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                 child: Row(
                   children: [
-                    const Expanded(child: Text('Format')),
+                    Expanded(child: Text(l10n.format)),
                     SegmentedButton<ExportFormat>(
                       showSelectedIcon: false,
                       segments: [
@@ -291,13 +287,12 @@ class _ExportScreenState extends State<ExportScreen> {
                     icon: Icons.error_outline,
                     color: context.colors.danger,
                     text: _error is FileSystemException
-                        ? 'The file could not be written. The device may be '
-                              'full.'
-                        : 'This could not be prepared: $_error',
+                        ? l10n.theFileCouldNotBeWritten
+                        : l10n.thisCouldNotBePrepared(_error!),
                   )
                 : e == null
-                ? const LinearProgressIndicator(
-                    semanticsLabel: 'Looking for sensitive information',
+                ? LinearProgressIndicator(
+                    semanticsLabel: l10n.lookingForSensitiveInformation,
                   )
                 : StatusStrip(
                     icon: risky
@@ -316,11 +311,8 @@ class _ExportScreenState extends State<ExportScreen> {
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
               child: Text(
                 [
-                  if (_hide)
-                    'The search can miss things. Look through the preview, '
-                        'also at the messages without a finding.',
-                  'Messages in the app and recordings on this device stay as '
-                      'they are.',
+                  if (_hide) l10n.theSearchCanMissThingsLook,
+                  l10n.messagesInTheAppAndRecordings,
                   ?widget.note,
                 ].join(' '),
                 style: muted,
@@ -335,8 +327,8 @@ class _ExportScreenState extends State<ExportScreen> {
                   spacing: 8,
                   children: [
                     for (final (others, label) in [
-                      (false, 'With findings'),
-                      (true, 'Without findings'),
+                      (false, l10n.withFindings),
+                      (true, l10n.withoutFindings),
                     ])
                       ChoiceChip(
                         label: Text(label),
@@ -358,8 +350,7 @@ class _ExportScreenState extends State<ExportScreen> {
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Text(
-                  'The preview ends here. The file contains '
-                  '${e.messages} messages.',
+                  l10n.thePreviewEndsHereTheFile(e.messages),
                   style: muted,
                 ),
               ),
@@ -379,10 +370,10 @@ class _ExportScreenState extends State<ExportScreen> {
             onPressed: e == null ? null : _send,
             icon: Icon(widget.copy ? Icons.copy : Icons.ios_share),
             label: Text(switch ((widget.copy, original)) {
-              (false, false) => 'Share redacted copy',
-              (false, true) => 'Share original',
-              (true, false) => 'Copy redacted',
-              (true, true) => 'Copy original',
+              (false, false) => l10n.shareRedactedCopy,
+              (false, true) => l10n.shareOriginal,
+              (true, false) => l10n.copyRedacted,
+              (true, true) => l10n.copyOriginal,
             }),
           ),
         ),
@@ -393,14 +384,12 @@ class _ExportScreenState extends State<ExportScreen> {
   String _summary(PreparedExport e) {
     if (e.changed == 0) {
       return _hide
-          ? 'Nothing sensitive was found in ${e.messages} messages.'
-          : 'No sensitive information was recognised in ${e.messages} '
-                'messages.';
+          ? l10n.nothingSensitiveWasFoundInMessage(e.messages)
+          : l10n.noSensitiveInformationWasRecognisedIn(e.messages);
     }
     return _hide
-        ? 'Hidden in ${e.changed} of ${e.messages} messages.'
-        : 'Sensitive information in ${e.changed} of ${e.messages} messages '
-              'will be readable.';
+        ? l10n.hiddenInOfMessages(e.changed, e.messages)
+        : l10n.sensitiveInformationInOfMessagesWill(e.changed, e.messages);
   }
 }
 
@@ -443,7 +432,7 @@ class _SampleRow extends StatelessWidget {
             const SizedBox(height: 4),
             if (changed) ...[
               line(
-                'Before',
+                l10n.before,
                 [
                   ?sample.topicBefore,
                   sample.payloadBefore ?? sample.payload,
@@ -452,7 +441,7 @@ class _SampleRow extends StatelessWidget {
                 3,
               ),
               const SizedBox(height: 2),
-              line('After', sample.payload, mono, 4),
+              line(l10n.after, sample.payload, mono, 4),
             ] else
               Text(
                 sample.payload,
@@ -481,9 +470,9 @@ class _SampleRow extends StatelessWidget {
           const SizedBox(height: 12),
           SelectableText(sample.payload, style: AppTheme.mono(ctx, size: 13)),
           if (sample.payloadBefore != null || sample.topicBefore != null) ...[
-            const SectionHeader(
-              'Before',
-              padding: EdgeInsets.fromLTRB(0, 24, 0, 8),
+            SectionHeader(
+              l10n.before,
+              padding: const EdgeInsets.fromLTRB(0, 24, 0, 8),
             ),
             if (sample.topicBefore case final t?)
               SelectableText(t, style: AppTheme.mono(ctx, size: 13)),

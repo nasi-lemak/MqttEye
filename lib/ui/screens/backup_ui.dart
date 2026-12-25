@@ -12,6 +12,7 @@ import '../../services/backup.dart';
 import '../../services/exporter.dart';
 import '../../services/profile_store.dart';
 import '../widgets/common.dart';
+import '../../l10n/l10n.dart';
 
 /// Asks for a passphrase; null when cancelled. [confirm] asks twice.
 Future<String?> _askPassphrase(
@@ -41,14 +42,14 @@ Future<String?> _askPassphrase(
                 controller: a,
                 obscureText: true,
                 autofocus: true,
-                decoration: const InputDecoration(labelText: 'Passphrase'),
+                decoration: InputDecoration(labelText: l10n.passphrase),
               ),
               if (confirm)
                 TextField(
                   controller: b,
                   obscureText: true,
                   decoration: InputDecoration(
-                    labelText: 'Repeat passphrase',
+                    labelText: l10n.repeatPassphrase,
                     errorText: error,
                   ),
                 ),
@@ -57,21 +58,23 @@ Future<String?> _askPassphrase(
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel'),
+              child: Text(l10n.cancel),
             ),
             if (allowEmpty)
               TextButton(
                 onPressed: () => Navigator.pop(ctx, ''),
-                child: Text(confirm ? 'Without passwords' : 'Skip passwords'),
+                child: Text(
+                  confirm ? l10n.withoutPasswords : l10n.skipPasswords,
+                ),
               ),
             FilledButton(
               onPressed: () {
                 if (a.text.isEmpty) {
-                  setLocal(() => error = 'Enter a passphrase');
+                  setLocal(() => error = l10n.enterAPassphrase);
                   return;
                 }
                 if (confirm && a.text != b.text) {
-                  setLocal(() => error = 'The passphrases differ');
+                  setLocal(() => error = l10n.thePassphrasesDiffer);
                   return;
                 }
                 Navigator.pop(ctx, a.text);
@@ -91,15 +94,13 @@ Future<void> createBackup(BuildContext context) async {
   final settings = context.read<AppSettings>();
   final pass = await _askPassphrase(
     context,
-    title: 'Back up everything',
-    message:
-        'Passwords and keys are included only encrypted with a passphrase. '
-        'You need it to restore them; it can\'t be recovered.',
+    title: l10n.backUpEverything,
+    message: l10n.passwordsAndKeysAreIncludedOnly,
     confirm: true,
     allowEmpty: true,
   );
   if (pass == null || !context.mounted) return;
-  showSnack(context, 'Creating backup…');
+  showSnack(context, l10n.creatingBackup);
   try {
     final text = await Backup.create(
       profiles: store.profiles,
@@ -113,11 +114,11 @@ Future<void> createBackup(BuildContext context) async {
     await SharePlus.instance.share(
       ShareParams(
         files: [XFile(file.path, mimeType: 'application/json')],
-        subject: 'MqttEye backup',
+        subject: l10n.mqtteyeBackup,
       ),
     );
   } catch (e) {
-    if (context.mounted) showSnack(context, 'Backup failed: $e', error: true);
+    if (context.mounted) showSnack(context, l10n.backupFailed(e), error: true);
   }
 }
 
@@ -144,10 +145,8 @@ Future<void> restoreBackup(BuildContext context) async {
       if (!context.mounted) return;
       final pass = await _askPassphrase(
         context,
-        title: 'Backup passphrase',
-        message:
-            'Enter the passphrase used for this backup to restore '
-            'passwords and keys.',
+        title: l10n.backupPassphrase,
+        message: l10n.enterThePassphraseUsedForThis,
         allowEmpty: true,
       );
       if (pass == null || !context.mounted) return;
@@ -168,16 +167,20 @@ Future<void> restoreBackup(BuildContext context) async {
   final replaced = connections.where((p) => existing.contains(p.id)).length;
   final ok = await confirm(
     context,
-    title: 'Restore backup?',
+    title: l10n.restoreBackup,
     message: [
-      '${connections.length} connection${connections.length == 1 ? '' : 's'}'
-          '${backup.created == null ? '' : ' from ${Fmt.dateTime(backup.created!.toLocal()).substring(0, 16)}'}.',
-      if (replaced > 0) '$replaced with the same ID will be replaced.',
+      l10n.connectionConnectionsFrom(
+        connections.length,
+        backup.created == null
+            ? 'none'
+            : Fmt.dateTime(backup.created!.toLocal()).substring(0, 16),
+      ),
+      if (replaced > 0) l10n.withTheSameIdWillBe(replaced),
       if (backup.hasSecrets && secrets.isEmpty)
-        'Passwords and keys are not restored.',
-      if (backup.settings.isNotEmpty) 'App settings are restored too.',
+        l10n.passwordsAndKeysAreNotRestored,
+      if (backup.settings.isNotEmpty) l10n.appSettingsAreRestoredToo,
     ].join(' '),
-    confirmLabel: 'Restore',
+    confirmLabel: l10n.restore,
   );
   if (!ok || !context.mounted) return;
   for (final p in connections) {
@@ -185,6 +188,6 @@ Future<void> restoreBackup(BuildContext context) async {
   }
   await settings.restoreBackup(backup.settings);
   if (context.mounted) {
-    showSnack(context, 'Restored ${connections.length} connection(s)');
+    showSnack(context, l10n.restoredConnectionConnections(connections.length));
   }
 }

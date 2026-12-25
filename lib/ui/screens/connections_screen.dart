@@ -167,7 +167,7 @@ class ConnectionsScreen extends StatelessWidget {
       if (context.mounted) await _importText(context, text);
     } catch (e) {
       if (context.mounted) {
-        showSnack(context, 'Could not read ${f.name}: $e', error: true);
+        showSnack(context, l10n.couldNotRead(f.name, e), error: true);
       }
     }
   }
@@ -209,7 +209,9 @@ class ConnectionsScreen extends StatelessWidget {
         ),
       );
     } catch (e) {
-      if (context.mounted) showSnack(context, 'Import failed: $e', error: true);
+      if (context.mounted) {
+        showSnack(context, l10n.importFailed(e), error: true);
+      }
     }
   }
 }
@@ -262,8 +264,8 @@ class _ProfileCard extends StatelessWidget {
                               size: 14,
                               color: muted?.color,
                               semanticLabel: profile.protocol.isSecure
-                                  ? 'Encrypted'
-                                  : 'Not encrypted',
+                                  ? l10n.encrypted
+                                  : l10n.notEncrypted,
                             ),
                             const SizedBox(width: 6),
                           ],
@@ -289,14 +291,23 @@ class _ProfileCard extends StatelessWidget {
                                 stateLabel(state),
                                 if (session != null &&
                                     session.tree.topicCount > 0)
-                                  Fmt.count(session.tree.topicCount, 'topic')
+                                  l10n.topicCount(
+                                    session.tree.topicCount,
+                                    Fmt.compact(session.tree.topicCount),
+                                  )
                                 else if (profile.lastConnected != null &&
                                     state == SessionState.disconnected)
-                                  'last used ${Fmt.ago(profile.lastConnected!, DateTime.now())}',
+                                  l10n.lastUsed(
+                                    Fmt.ago(
+                                      profile.lastConnected!,
+                                      DateTime.now(),
+                                    ),
+                                  ),
                                 if (session != null &&
                                     session.automations.isNotEmpty)
-                                  'publishing automatically',
-                                if (session?.isRecording ?? false) 'recording',
+                                  l10n.publishingAutomatically,
+                                if (session?.isRecording ?? false)
+                                  l10n.recordingState,
                               ].join(' · '),
                               style: muted,
                             ),
@@ -320,8 +331,7 @@ class _ProfileCard extends StatelessWidget {
                         Padding(
                           padding: const EdgeInsets.only(top: 6),
                           child: Text(
-                            'The saved password could not be read. Edit the '
-                            'connection to enter it again.',
+                            l10n.theSavedPasswordCouldNotBe,
                             style: muted?.copyWith(
                               color: context.colors.warning,
                             ),
@@ -373,7 +383,7 @@ class _ProfileCard extends StatelessWidget {
             await copyToClipboard(
               context,
               store.exportJson([profile]),
-              what: 'Connection copied to clipboard (without secrets)',
+              what: l10n.connectionCopiedToClipboardWithoutSecrets,
             );
           case 'disconnect':
             await disconnectSafely(context, session!);
@@ -424,18 +434,13 @@ class _ProfileCard extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Its settings, password and keys, dashboard, rules, saved '
-                  'messages, last values and snapshots are removed from this '
-                  'device. Nothing changes on the broker.',
-                ),
+                Text(l10n.itsSettingsPasswordAndKeysDashboard),
                 if (recordings.isNotEmpty)
                   CheckboxListTile(
                     contentPadding: EdgeInsets.zero,
                     controlAffinity: ListTileControlAffinity.leading,
                     title: Text(
-                      'Also delete ${recordings.length} '
-                      'recording${recordings.length == 1 ? '' : 's'}',
+                      l10n.alsoDeleteRecordingRecordings(recordings.length),
                     ),
                     value: alsoRecordings,
                     onChanged: (v) => setState(() => alsoRecordings = v!),
@@ -561,15 +566,9 @@ class _MoreWays extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Text(
-                'These are run by other companies and open to everyone. '
-                'Anyone can read what you publish there, and you may receive '
-                'messages from strangers. The connections are not encrypted.\n\n'
-                'Picking one adds it to your list. MqttEye connects only when '
-                'you open it.',
-              ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(l10n.theseAreRunByOtherCompanies),
             ),
             for (final b in ConnectionProfile.publicBrokers())
               ListTile(
@@ -577,7 +576,7 @@ class _MoreWays extends StatelessWidget {
                 subtitle: Text(b.uri),
                 enabled: !store.profiles.any((e) => e.host == b.host),
                 trailing: store.profiles.any((e) => e.host == b.host)
-                    ? const Text('Added')
+                    ? Text(l10n.added)
                     : const Icon(Icons.add),
                 onTap: () => Navigator.pop(ctx, b),
               ),

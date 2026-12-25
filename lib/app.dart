@@ -35,9 +35,33 @@ class _MqttEyeAppState extends State<MqttEyeApp> with WidgetsBindingObserver {
   AlertNotifier? _alerts;
   AppShortcuts? _shortcuts;
 
+  /// Puts [l10n] into the language of the settings or the system. Everything
+  /// built is built again on a change: not every text depends on the context.
+  Locale _applyLanguage(String choice) {
+    final locale = resolveLanguage(
+      choice,
+      WidgetsBinding.instance.platformDispatcher.locales,
+    );
+    if (useLanguage(locale)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        void rebuild(Element e) {
+          e.markNeedsBuild();
+          e.visitChildren(rebuild);
+        }
+
+        if (mounted) (context as Element).visitChildren(rebuild);
+      });
+    }
+    return locale;
+  }
+
+  @override
+  void didChangeLocales(List<Locale>? locales) => setState(() {});
+
   @override
   void initState() {
     super.initState();
+    _applyLanguage(context.read<AppSettings>().language);
     WidgetsBinding.instance.addObserver(this);
     final sessions = context.read<SessionManager>();
     _alerts = AlertNotifier(
@@ -105,8 +129,12 @@ class _MqttEyeAppState extends State<MqttEyeApp> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final mode = context.select<AppSettings, ThemeMode>((s) => s.themeMode);
+    final locale = _applyLanguage(
+      context.select<AppSettings, String>((s) => s.language),
+    );
     return MaterialApp(
       title: 'MqttEye',
+      locale: locale,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       scaffoldMessengerKey: _messenger,

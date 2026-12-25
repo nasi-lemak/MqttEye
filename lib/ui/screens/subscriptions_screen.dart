@@ -5,6 +5,7 @@ import '../../models/connection_profile.dart';
 import '../../services/broker_session.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../../l10n/l10n.dart';
 
 /// Bottom sheet to add or edit a topic filter subscription.
 Future<SubscriptionSpec?> showSubscriptionEditor(
@@ -70,7 +71,9 @@ class _SubscriptionEditorState extends State<_SubscriptionEditor> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              widget.initial == null ? 'Add subscription' : 'Edit subscription',
+              widget.initial == null
+                  ? l10n.addSubscription
+                  : l10n.editSubscription,
               style: theme.textTheme.titleLarge,
             ),
             const SizedBox(height: 16),
@@ -80,11 +83,10 @@ class _SubscriptionEditorState extends State<_SubscriptionEditor> {
               autocorrect: false,
               style: AppTheme.mono(context, size: 15),
               decoration: InputDecoration(
-                labelText: 'Topic filter',
+                labelText: l10n.topicFilter,
                 hintText: 'sensors/+/temperature',
                 errorText: _error,
-                helperText:
-                    '+ matches one level, # matches all remaining levels',
+                helperText: l10n.matchesOneLevelMatchesAllRemaining,
               ),
               onChanged: (_) => setState(() => _error = null),
               onSubmitted: (_) => _submit(),
@@ -106,7 +108,7 @@ class _SubscriptionEditorState extends State<_SubscriptionEditor> {
             const SizedBox(height: 16),
             Row(
               children: [
-                const Text('Max QoS'),
+                Text(l10n.maxQos),
                 const Spacer(),
                 SegmentedButton<int>(
                   segments: const [
@@ -124,21 +126,21 @@ class _SubscriptionEditorState extends State<_SubscriptionEditor> {
               const SizedBox(height: 8),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('No local'),
-                subtitle: const Text("Don't receive messages you publish"),
+                title: Text(l10n.noLocal),
+                subtitle: Text(l10n.dontReceiveMessagesYouPublish),
                 value: s.noLocal,
                 onChanged: (v) => setState(() => s.noLocal = v),
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Retain as published'),
-                subtitle: const Text('Keep the original retain flag'),
+                title: Text(l10n.retainAsPublished),
+                subtitle: Text(l10n.keepTheOriginalRetainFlag),
                 value: s.retainAsPublished,
                 onChanged: (v) => setState(() => s.retainAsPublished = v),
               ),
               DropdownButtonFormField<RetainHandling>(
                 initialValue: s.retainHandling,
-                decoration: const InputDecoration(labelText: 'Retain handling'),
+                decoration: InputDecoration(labelText: l10n.retainHandling),
                 items: [
                   for (final r in RetainHandling.values)
                     DropdownMenuItem(value: r, child: Text(r.label)),
@@ -149,7 +151,7 @@ class _SubscriptionEditorState extends State<_SubscriptionEditor> {
             const SizedBox(height: 20),
             FilledButton(
               onPressed: _submit,
-              child: Text(widget.initial == null ? 'Subscribe' : 'Save'),
+              child: Text(widget.initial == null ? l10n.subscribe : l10n.save),
             ),
           ],
         ),
@@ -171,22 +173,20 @@ class SubscriptionsScreen extends StatelessWidget {
         final subs = session.profile.subscriptions;
         final isV5 = session.profile.version == MqttVersion.v5;
         return Scaffold(
-          appBar: AppBar(title: const Text('Subscriptions')),
+          appBar: AppBar(title: Text(l10n.subscriptions)),
           floatingActionButton: FloatingActionButton.extended(
             icon: const Icon(Icons.add),
-            label: const Text('Subscribe'),
+            label: Text(l10n.subscribe),
             onPressed: () async {
               final spec = await showSubscriptionEditor(context, isV5: isV5);
               if (spec != null) session.addSubscription(spec);
             },
           ),
           body: subs.isEmpty
-              ? const EmptyState(
+              ? EmptyState(
                   icon: Icons.filter_alt_outlined,
-                  title: 'No subscriptions',
-                  message:
-                      'Subscribe to a topic filter such as # to start '
-                      'receiving messages.',
+                  title: l10n.noSubscriptions,
+                  message: l10n.subscribeToATopicFilterSuch,
                 )
               : ListView.separated(
                   padding: const EdgeInsets.only(bottom: 96),
@@ -200,7 +200,7 @@ class SubscriptionsScreen extends StatelessWidget {
                         .length;
                     return ListTile(
                       leading: Semantics(
-                        label: 'Receive ${s.filter}',
+                        label: l10n.receive(s.filter),
                         child: Switch(
                           value: s.enabled,
                           onChanged: (v) =>
@@ -219,8 +219,8 @@ class SubscriptionsScreen extends StatelessWidget {
                           children: [
                             _StatusTag(status, connected: session.isConnected),
                             QosTag(s.qos),
-                            Tag('$matched topics'),
-                            if (isV5 && s.noLocal) const Tag('No local'),
+                            Tag(l10n.topicTopics2(matched)),
+                            if (isV5 && s.noLocal) Tag(l10n.noLocal),
                           ],
                         ),
                       ),
@@ -237,7 +237,7 @@ class SubscriptionsScreen extends StatelessWidget {
                         session.addSubscription(spec);
                       },
                       trailing: IconButton(
-                        tooltip: 'Unsubscribe',
+                        tooltip: l10n.unsubscribe,
                         icon: const Icon(Icons.delete_outline),
                         onPressed: () {
                           session.removeSubscription(s.filter);
@@ -246,9 +246,9 @@ class SubscriptionsScreen extends StatelessWidget {
                             ..showSnackBar(
                               SnackBar(
                                 persist: false,
-                                content: Text('Unsubscribed from ${s.filter}'),
+                                content: Text(l10n.unsubscribedFrom2(s.filter)),
                                 action: SnackBarAction(
-                                  label: 'Undo',
+                                  label: l10n.undo,
                                   onPressed: () => session.addSubscription(s),
                                 ),
                               ),
@@ -273,15 +273,15 @@ class _StatusTag extends StatelessWidget {
   Widget build(BuildContext context) {
     switch (status) {
       case SubscriptionStatus.active:
-        return Tag('Receiving', color: context.colors.success);
+        return Tag(l10n.receiving, color: context.colors.success);
       case SubscriptionStatus.pending:
         return connected
-            ? Tag('Waiting for broker', color: context.colors.warning)
-            : const Tag('Not connected');
+            ? Tag(l10n.waitingForBroker, color: context.colors.warning)
+            : Tag(l10n.notConnected);
       case SubscriptionStatus.failed:
-        return Tag('Refused by broker', color: context.colors.danger);
+        return Tag(l10n.refusedByBroker, color: context.colors.danger);
       case SubscriptionStatus.inactive:
-        return const Tag('Off');
+        return Tag(l10n.off);
     }
   }
 }

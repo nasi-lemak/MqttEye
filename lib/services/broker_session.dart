@@ -24,6 +24,7 @@ import '../models/responder_rule.dart';
 import 'mqtt_transport.dart';
 import 'recorder.dart';
 import 'session_view.dart';
+import '../l10n/l10n.dart';
 
 enum SessionState { disconnected, connecting, connected, reconnecting }
 
@@ -63,8 +64,8 @@ class RepeatJob {
 
 /// Thrown for a production connection when nobody confirmed the publish.
 class PublishNeedsConfirmation extends PublishBlocked {
-  const PublishNeedsConfirmation()
-    : super('Production connection: confirm first. Nothing was sent.');
+  PublishNeedsConfirmation()
+    : super(l10n.productionConnectionConfirmFirstNothingWas);
 }
 
 typedef TransportFactory = MqttTransport Function(ConnectionProfile profile);
@@ -296,7 +297,12 @@ class BrokerSession extends ChangeNotifier {
     final clientId = p.effectiveClientId();
     _log(
       EventLevel.info,
-      '${isReconnect ? 'Reconnecting' : 'Connecting'} to ${p.uri} as "$clientId" (MQTT ${p.version.label})',
+      l10n.reconnectingConnectingToAsMqtt(
+        p.uri,
+        clientId,
+        p.version.label,
+        isReconnect ? 'yes' : 'no',
+      ),
     );
 
     final t = _transportFactory(p);
@@ -309,7 +315,7 @@ class BrokerSession extends ChangeNotifier {
     t.onUnreadablePacket = (error) {
       // The first few are enough to investigate.
       if (++unreadable <= 5) {
-        _log(EventLevel.warning, 'Skipped a packet that is not valid: $error');
+        _log(EventLevel.warning, l10n.skippedAPacketThatIsNot(error));
       }
     };
     t.onPingLatency = (ms) {
@@ -352,7 +358,7 @@ class BrokerSession extends ChangeNotifier {
     _offlineSince = null;
     stats.connectedAt = DateTime.now();
     if (isReconnect) stats.reconnects++;
-    _log(EventLevel.success, 'Connected');
+    _log(EventLevel.success, l10n.connected);
     p.lastConnected = DateTime.now();
     onProfileChanged?.call(p);
 
@@ -379,8 +385,7 @@ class BrokerSession extends ChangeNotifier {
     _offlineSince = DateTime.now();
     if (_repeat case final r?) {
       showNotice(
-        'Repeating ${r.job.topic} stopped after ${r.job.sent} messages: the '
-        'connection was lost. It does not start again by itself.',
+        l10n.repeatingStoppedAfterMessageMessagesThe(r.job.topic, r.job.sent),
       );
     }
     _closeTransport();
@@ -425,7 +430,7 @@ class BrokerSession extends ChangeNotifier {
     final delay = _reconnectAttempt >= 5 ? 30 : 1 << _reconnectAttempt;
     _reconnectAttempt++;
     _nextReconnectAt = DateTime.now().add(Duration(seconds: delay));
-    _log(EventLevel.info, 'Reconnecting in ${delay}s');
+    _log(EventLevel.info, l10n.reconnectingInS(delay));
     _reconnectTimer?.cancel();
     _reconnectTimer = Timer(Duration(seconds: delay), () {
       _reconnectTimer = null;
@@ -455,7 +460,7 @@ class BrokerSession extends ChangeNotifier {
     stats.connectedAt = null;
     stats.latencyMs = null;
     _markSubscriptionsInactive();
-    if (wasActive) _log(EventLevel.info, 'Disconnected');
+    if (wasActive) _log(EventLevel.info, l10n.disconnected);
     notifyListeners();
   }
 
@@ -599,7 +604,7 @@ class BrokerSession extends ChangeNotifier {
     final event = AlertEvent(
       rule: AlertRule(
         id: 'check-${f.check.id}',
-        name: 'Check failed: ${f.check.displayName}',
+        name: l10n.checkFailed(f.check.displayName),
         topicFilter: f.check.topicFilter,
         condition: AlertCondition.any,
       ),
@@ -688,8 +693,10 @@ class BrokerSession extends ChangeNotifier {
         onProfileChanged?.call(_profile);
         _log(
           EventLevel.warning,
-          'Auto-responder "${rule.displayName}" paused: more than '
-          '$responderBurstLimit replies a second (a reply loop?)',
+          l10n.autoResponderPausedMoreThanReplies(
+            rule.displayName,
+            responderBurstLimit,
+          ),
         );
         continue;
       }
@@ -705,8 +712,7 @@ class BrokerSession extends ChangeNotifier {
       if (topic.isEmpty || TopicMatcher.validateTopic(topic) != null) {
         _log(
           EventLevel.warning,
-          'Auto-responder "${rule.displayName}": no valid reply topic for '
-          '${rec.topic}',
+          l10n.autoResponderNoValidReplyTopic(rule.displayName, rec.topic),
         );
         continue;
       }
@@ -737,7 +743,7 @@ class BrokerSession extends ChangeNotifier {
           publish(request, confirmed: true);
           responderCounts[rule.id] = count;
         } catch (e) {
-          _log(EventLevel.error, 'Auto-responder reply failed: $e');
+          _log(EventLevel.error, l10n.autoResponderReplyFailed(e));
         }
       });
       _responderTimers.add(timer);
@@ -763,10 +769,10 @@ class BrokerSession extends ChangeNotifier {
     _checkMayPublish(confirmed);
     final responseTopic = r.responseTopic;
     if (responseTopic == null || responseTopic.isEmpty) {
-      throw ArgumentError('A response topic is required');
+      throw ArgumentError(l10n.aResponseTopicIsRequired);
     }
     if (TopicMatcher.validateTopic(responseTopic) != null) {
-      throw ArgumentError('The response topic must not contain wildcards');
+      throw ArgumentError(l10n.theResponseTopicMustNotContain);
     }
     // The user's own subscription to exactly this topic is never touched,
     // whatever its state; a matching wildcard counts once it is active.
@@ -793,9 +799,7 @@ class BrokerSession extends ChangeNotifier {
         });
         final ok = await acked.future.timeout(timeout, onTimeout: () => false);
         if (!ok) {
-          throw StateError(
-            'The broker refused a subscription to $responseTopic',
-          );
+          throw StateError(l10n.theBrokerRefusedASubscriptionTo(responseTopic));
         }
       }
       publish(r, confirmed: true);
@@ -860,14 +864,15 @@ class BrokerSession extends ChangeNotifier {
       _recorder = rec;
       notice = null;
       rec.onFailure = () => showNotice(
-        'Recording stopped: the device could not store more '
-        '(${rec.failure?.osError?.message ?? 'write error'}). '
-        '${rec.info.messages} messages are saved.',
+        l10n.recordingStoppedTheDeviceCouldNot(
+          rec.failure?.osError?.message ?? l10n.writeError,
+          rec.info.messages,
+        ),
       );
     } finally {
       _startingRecording = false;
     }
-    _log(EventLevel.info, 'Recording to ${_recorder!.info.name}');
+    _log(EventLevel.info, l10n.recordingTo(_recorder!.info.name));
     notifyListeners();
   }
 
@@ -877,7 +882,7 @@ class BrokerSession extends ChangeNotifier {
     final info = await r.stop();
     _log(
       EventLevel.info,
-      'Recording stopped: ${info.messages} messages in ${info.name}',
+      l10n.recordingStoppedMessageMessagesIn(info.messages, info.name),
     );
     notifyListeners();
     return info;
@@ -904,10 +909,7 @@ class BrokerSession extends ChangeNotifier {
     final r = _recorder;
     if (r == null || !r.isActive) return;
     if (!r.write(rec)) {
-      showNotice(
-        'Recording stopped at its size limit. '
-        '${r.info.messages} messages are saved.',
-      );
+      showNotice(l10n.recordingStoppedAtItsSizeLimit(r.info.messages));
       stopRecording();
     }
   }
@@ -933,7 +935,7 @@ class BrokerSession extends ChangeNotifier {
     _trimStream();
     _log(
       EventLevel.info,
-      'Loaded $n messages from ${file.uri.pathSegments.last}',
+      l10n.loadedMessageMessagesFrom(n, file.uri.pathSegments.last),
     );
     notifyListeners();
     return n;
@@ -941,7 +943,16 @@ class BrokerSession extends ChangeNotifier {
 
   // Custom decoders -----------------------------------------------------------
 
+  /// Marks values made by a user's decoder; not shown, see [decoderLabel].
   static const decoderPrefix = 'Decoder: ';
+
+  /// How a payload was decoded, for display.
+  static String? decoderLabel(DecodedPayload d) {
+    final name = d.decoder;
+    return name != null && name.startsWith(decoderPrefix)
+        ? l10n.decoderNamed(name.substring(decoderPrefix.length))
+        : name;
+  }
 
   List<CustomDecoder> get decoders => _profile.decoders;
 
@@ -1096,7 +1107,7 @@ class BrokerSession extends ChangeNotifier {
     while (_alertLog.length > 200) {
       _alertLog.removeLast();
     }
-    _log(EventLevel.warning, 'Alert: ${rule.displayName} (${event.value})');
+    _log(EventLevel.warning, l10n.alert(rule.displayName, event.value));
     onAlert?.call(event);
   }
 
@@ -1147,8 +1158,8 @@ class BrokerSession extends ChangeNotifier {
             rule,
             topic,
             last == null
-                ? 'nothing received since connecting'
-                : 'silent since ${Fmt.time(last, millis: false)}',
+                ? l10n.nothingReceivedSinceConnecting
+                : l10n.silentSince(Fmt.time(last, millis: false)),
             now,
           );
           fired = true;
@@ -1230,7 +1241,7 @@ class BrokerSession extends ChangeNotifier {
   /// publish, production ones only after somebody [confirmed].
   void _checkMayPublish(bool confirmed) {
     if (_profile.readOnly) throw PublishBlocked.readOnly;
-    if (!confirmed && needsConfirmation) throw const PublishNeedsConfirmation();
+    if (!confirmed && needsConfirmation) throw PublishNeedsConfirmation();
   }
 
   /// Publishes a message and returns its record, whose [Delivery] is updated
@@ -1249,7 +1260,7 @@ class BrokerSession extends ChangeNotifier {
   }) {
     _checkMayPublish(confirmed);
     final t = _transport;
-    if (t == null || !isConnected) throw StateError('Not connected');
+    if (t == null || !isConnected) throw StateError(l10n.notConnected);
     final err = TopicMatcher.validateTopic(r.topic);
     if (err != null) throw ArgumentError(err);
     final packetId = t.publish(r);
@@ -1329,12 +1340,10 @@ class BrokerSession extends ChangeNotifier {
     if (!ack.accepted) {
       _log(
         EventLevel.error,
-        'Broker refused the message to ${w.record.topic}: ${ack.reason}',
+        l10n.brokerRefusedTheMessageTo(w.record.topic, '${ack.reason}'),
       );
       if (_repeat?.job.topic == w.record.topic) {
-        showNotice(
-          'Repeating ${w.record.topic} stopped: the broker refused the message.',
-        );
+        showNotice(l10n.repeatingStoppedTheBrokerRefusedThe(w.record.topic));
         stopRepeat();
       }
     }
@@ -1363,8 +1372,7 @@ class BrokerSession extends ChangeNotifier {
     }
     _log(
       EventLevel.warning,
-      '${_waiting.length} published message(s) had no answer from the broker '
-      'when the connection ended',
+      l10n.publishedMessagePublishedMessagesHadNo(_waiting.length),
     );
     _waiting.clear();
     _stopAckTimer();
@@ -1399,14 +1407,14 @@ class BrokerSession extends ChangeNotifier {
         publish(build(job.sent), confirmed: true);
         job.sent++;
       } catch (e) {
-        showNotice('Repeating ${job.topic} stopped: $e');
+        showNotice(l10n.repeatingStopped(job.topic, e));
         stopRepeat();
       }
     });
     _repeat = (job: job, timer: timer);
     _log(
       EventLevel.info,
-      'Repeating ${job.topic} every ${every.inMilliseconds} ms',
+      l10n.repeatingEveryMs(job.topic, every.inMilliseconds),
     );
     notifyListeners();
   }
@@ -1416,7 +1424,10 @@ class BrokerSession extends ChangeNotifier {
     if (r == null) return;
     r.timer.cancel();
     _repeat = null;
-    _log(EventLevel.info, 'Repeating stopped after ${r.job.sent} messages');
+    _log(
+      EventLevel.info,
+      l10n.repeatingStoppedAfterMessageMessages(r.job.sent),
+    );
     if (!_disposed) notifyListeners();
   }
 
@@ -1453,13 +1464,13 @@ class BrokerSession extends ChangeNotifier {
     if (_repeat case final r?)
       Automation(
         kind: AutomationKind.repeat,
-        label: 'Repeating ${r.job.topic} · ${r.job.sent} sent',
+        label: l10n.repeatingSent(r.job.topic, r.job.sent),
         stop: stopRepeat,
       ),
     if (_running case final r?)
       Automation(
         kind: AutomationKind.sequence,
-        label: 'Sequence "${r.name}"',
+        label: l10n.sequence(r.name),
         stop: stopSequence,
       ),
     ..._replays,
@@ -1469,9 +1480,9 @@ class BrokerSession extends ChangeNotifier {
         _profile.responders.any((r) => r.enabled))
       Automation(
         kind: AutomationKind.responders,
-        label:
-            'Auto-responders on · '
-            '${responderCounts.values.fold(0, (a, b) => a + b)} sent',
+        label: l10n.autoRespondersOnSent(
+          responderCounts.values.fold<int>(0, (a, b) => a + b),
+        ),
         stop: () => respondersPaused = true,
       ),
   ];
@@ -1514,7 +1525,7 @@ class BrokerSession extends ChangeNotifier {
         _cleared[topic] = DateTime.now();
         _deleted.add(topic);
         tree.remove(topic);
-        _log(EventLevel.info, 'Cleared retained message on $topic');
+        _log(EventLevel.info, l10n.clearedRetainedMessageOn(topic));
       },
     );
   }
@@ -1561,7 +1572,7 @@ class BrokerSession extends ChangeNotifier {
     }
     final n = restoredTopics.length;
     if (n > 0) {
-      _log(EventLevel.info, 'Restored $n topic value(s) from the last session');
+      _log(EventLevel.info, l10n.restoredTopicValueTopicValuesFrom(n));
       notifyListeners();
     }
   }
@@ -1617,12 +1628,12 @@ class BrokerSession extends ChangeNotifier {
     _subStatus[s.filter] = SubscriptionStatus.pending;
     try {
       t.subscribe(s);
-      _log(EventLevel.info, 'Subscribing to ${s.filter} (QoS ${s.qos})');
+      _log(EventLevel.info, l10n.subscribingToQos(s.filter, s.qos));
     } catch (e) {
       _subStatus[s.filter] = SubscriptionStatus.failed;
       _log(
         EventLevel.error,
-        'Subscribe to ${s.filter} failed: ${MqttTransport.describeError(e)}',
+        l10n.subscribeToFailed(s.filter, MqttTransport.describeError(e)),
       );
     }
   }
@@ -1635,7 +1646,7 @@ class BrokerSession extends ChangeNotifier {
         : SubscriptionStatus.failed;
     _log(
       ok ? EventLevel.success : EventLevel.error,
-      ok ? 'Subscribed to $filter' : 'Broker rejected subscription $filter',
+      ok ? l10n.subscribedTo(filter) : l10n.brokerRejectedSubscription(filter),
     );
     _markDirty();
   }
@@ -1684,11 +1695,11 @@ class BrokerSession extends ChangeNotifier {
     if (!isConnected) return;
     try {
       _transport?.unsubscribe(filter);
-      _log(EventLevel.info, 'Unsubscribed from $filter');
+      _log(EventLevel.info, l10n.unsubscribedFrom(filter));
     } catch (e) {
       _log(
         EventLevel.warning,
-        'Unsubscribe from $filter failed: ${MqttTransport.describeError(e)}',
+        l10n.unsubscribeFromFailed(filter, MqttTransport.describeError(e)),
       );
     }
   }
@@ -1745,7 +1756,7 @@ class BrokerSession extends ChangeNotifier {
     _runCounter = 0;
     _runPlaceholders = PlaceholderState();
     sequenceError = null;
-    _log(EventLevel.info, 'Sequence "${seq.name}" started');
+    _log(EventLevel.info, l10n.sequenceStarted(seq.name));
     _nextStep();
   }
 
@@ -1753,7 +1764,7 @@ class BrokerSession extends ChangeNotifier {
     _runTimer?.cancel();
     _runTimer = null;
     if (_running != null) {
-      _log(EventLevel.info, 'Sequence "${_running!.name}" stopped');
+      _log(EventLevel.info, l10n.sequenceStopped(_running!.name));
       _running = null;
       if (!_disposed) notifyListeners();
     }
@@ -1767,7 +1778,7 @@ class BrokerSession extends ChangeNotifier {
       _runStep = 0;
       if (seq.repeat > 0 && _runRound >= seq.repeat) {
         _running = null;
-        _log(EventLevel.success, 'Sequence "${seq.name}" finished');
+        _log(EventLevel.success, l10n.sequenceFinished(seq.name));
         notifyListeners();
         return;
       }
@@ -1792,8 +1803,8 @@ class BrokerSession extends ChangeNotifier {
         confirmed: true,
       );
     } catch (e) {
-      sequenceError = e is StateError ? 'Not connected' : '$e';
-      showNotice('Sequence "${seq.name}" stopped: $sequenceError');
+      sequenceError = e is StateError ? l10n.notConnected : '$e';
+      showNotice(l10n.sequenceStopped2(seq.name, sequenceError!));
       _running = null;
       notifyListeners();
       return;
@@ -1948,7 +1959,7 @@ class BrokerSession extends ChangeNotifier {
 
   /// The dashboard's pages; a single default page when none were added.
   List<DashboardPage> get pages => _profile.dashboardPages.isEmpty
-      ? [DashboardPage(id: '', name: 'Dashboard')]
+      ? [DashboardPage(id: '', name: l10n.dashboard2)]
       : _profile.dashboardPages;
 
   /// The page a tile is shown on (tiles of a deleted or unknown page go to
@@ -1977,9 +1988,9 @@ class BrokerSession extends ChangeNotifier {
 
   /// Turns the implicit single page into a real, named one so tiles keep
   /// their place once more pages exist.
-  void _materializePages([String name = 'Dashboard']) {
+  void _materializePages([String? name]) {
     if (_profile.dashboardPages.isNotEmpty) return;
-    final first = DashboardPage(name: name);
+    final first = DashboardPage(name: name ?? l10n.dashboard2);
     for (final t in _profile.dashboard) {
       if (t.page.isEmpty) t.page = first.id;
     }
@@ -1989,7 +2000,7 @@ class BrokerSession extends ChangeNotifier {
   DashboardPage addPage(String name) {
     _materializePages();
     final page = DashboardPage(
-      name: name.trim().isEmpty ? 'Page' : name.trim(),
+      name: name.trim().isEmpty ? l10n.page : name.trim(),
     );
     _profile.dashboardPages.add(page);
     _currentPage = _profile.dashboardPages.length - 1;
@@ -2035,7 +2046,7 @@ class BrokerSession extends ChangeNotifier {
     bool confirmed = false,
   }) {
     final topic = tile.effectiveCommandTopic;
-    if (topic.isEmpty) throw ArgumentError('This tile has no command topic');
+    if (topic.isEmpty) throw ArgumentError(l10n.thisTileHasNoCommandTopic);
     return publish(
       PublishRequest(
         topic: topic,

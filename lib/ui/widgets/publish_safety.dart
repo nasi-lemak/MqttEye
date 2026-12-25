@@ -8,6 +8,7 @@ import '../../services/broker_session.dart';
 import '../../services/mqtt_transport.dart';
 import '../theme.dart';
 import 'common.dart';
+import '../../l10n/l10n.dart';
 
 /// Checks everything that can stand in the way of publishing, and asks the
 /// user when it has to. Returns true when the caller may go ahead; pass
@@ -31,7 +32,7 @@ Future<bool> mayPublish(
   bool automated = false,
 }) async {
   if (session.isReplay) {
-    showSnack(context, 'This is a recording, not a broker', error: true);
+    showSnack(context, l10n.thisIsARecordingNotA, error: true);
     return false;
   }
   if (session.profile.readOnly) {
@@ -39,7 +40,7 @@ Future<bool> mayPublish(
     return false;
   }
   if (!session.isConnected) {
-    showSnack(context, 'Not connected. Nothing was sent.', error: true);
+    showSnack(context, l10n.notConnectedNothingWasSent, error: true);
     return false;
   }
   final production = session.profile.production;
@@ -57,14 +58,14 @@ Future<bool> mayPublish(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              _Target('Broker', session.profile.name, session: session),
+              _Target(l10n.broker, session.profile.name, session: session),
               if (topic ?? request?.topic case final t?)
-                _Target('Topic', t, mono: true),
+                _Target(l10n.topic, t, mono: true),
               if (request != null && danger == null) ...[
                 _Target(
-                  'Payload',
+                  l10n.payload,
                   request.payload.isEmpty
-                      ? '(empty)'
+                      ? l10n.emptyPlaceholder
                       : PayloadCodec.preview(
                           PayloadCodec.decode(request.payload),
                           request.payload,
@@ -73,9 +74,11 @@ Future<bool> mayPublish(
                   mono: true,
                 ),
                 _Target(
-                  'Sent with',
-                  'QoS ${request.qos}, '
-                      '${request.retain ? 'retained: the broker keeps it for new subscribers' : 'not retained'}',
+                  l10n.sentWith,
+                  l10n.qosRetainedTheBrokerKeepsIt(
+                    request.qos,
+                    request.retain ? 'yes' : 'no',
+                  ),
                 ),
               ],
               if (danger ?? note case final text?) ...[
@@ -84,15 +87,13 @@ Future<bool> mayPublish(
               ],
               if (automated) ...[
                 const SizedBox(height: 12),
-                const Text('Keeps publishing until you stop it.'),
+                Text(l10n.keepsPublishingUntilYouStopIt),
               ],
               if (production && !always)
                 CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
                   controlAffinity: ListTileControlAffinity.leading,
-                  title: const Text(
-                    "Don't ask for single messages for 5 minutes",
-                  ),
+                  title: Text(l10n.dontAskForSingleMessagesFor),
                   value: unlock,
                   onChanged: (v) => setState(() => unlock = v!),
                 ),
@@ -102,7 +103,7 @@ Future<bool> mayPublish(
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+            child: Text(l10n.cancel),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -115,7 +116,7 @@ Future<bool> mayPublish(
             ),
             onPressed: () => Navigator.pop(ctx, true),
             child: Text(
-              confirmLabel ?? (danger != null ? 'Delete' : 'Publish'),
+              confirmLabel ?? (danger != null ? l10n.delete : l10n.publish),
             ),
           ),
         ],
@@ -178,49 +179,43 @@ class ConnectionFlags extends StatelessWidget {
   final ms = d?.answeredAfter?.inMilliseconds;
   return switch (d?.state) {
     null => (
-      label: 'Published',
-      detail: 'No delivery information was recorded for this message.',
+      label: l10n.published,
+      detail: l10n.noDeliveryInformationWasRecordedFor,
       icon: Icons.north_east,
     ),
     DeliveryState.sent => (
-      label: 'Sent',
-      detail:
-          'Handed to the connection. MQTT never confirms QoS 0, so whether '
-          'the broker got it is not known. Use QoS 1 to find out.',
+      label: l10n.sent3,
+      detail: l10n.handedToTheConnectionMqttNever,
       icon: Icons.check,
     ),
     DeliveryState.waiting => (
-      label: 'Waiting for broker',
-      detail: 'Sent with QoS ${m.qos}. The broker has not answered yet.',
+      label: l10n.waitingForBroker,
+      detail: l10n.sentWithQosTheBrokerHas(m.qos),
       icon: Icons.schedule,
     ),
     DeliveryState.acknowledged => (
-      label: 'Acknowledged by broker',
-      detail:
-          'The broker took the message${ms == null ? '' : ' after $ms ms'}. '
-          '${d!.noSubscribers ? 'It reported that nobody is subscribed to this topic. ' : ''}'
-          'This does not tell whether a device received or acted on it, and '
-          'brokers may acknowledge messages they then drop.',
+      label: l10n.acknowledgedByBroker,
+      detail: l10n.theBrokerTookTheSelectAfter(
+        ms == null ? 'none' : '$ms',
+        d!.noSubscribers ? 'yes' : 'no',
+      ),
       icon: Icons.done_all,
     ),
     DeliveryState.rejected => (
-      label: 'Refused by broker',
-      detail: 'Reason given: ${d!.reason ?? 'none'}.',
+      label: l10n.refusedByBroker,
+      detail: l10n.reasonGiven(d!.reason ?? '-'),
       icon: Icons.block,
     ),
     DeliveryState.timedOut => (
-      label: 'No answer from broker',
-      detail:
-          'No acknowledgement within '
-          '${BrokerSession.ackTimeout.inSeconds} s. The message may still '
-          'have arrived.',
+      label: l10n.noAnswerFromBroker,
+      detail: l10n.noAcknowledgementWithinSTheMessage(
+        BrokerSession.ackTimeout.inSeconds,
+      ),
       icon: Icons.timer_off_outlined,
     ),
     DeliveryState.unknown => (
-      label: 'Outcome unknown',
-      detail:
-          'The connection ended before the broker answered. The message may '
-          'or may not have arrived. Check the topic before sending it again.',
+      label: l10n.outcomeUnknown,
+      detail: l10n.theConnectionEndedBeforeTheBroker,
       icon: Icons.help_outline,
     ),
   };
@@ -341,12 +336,12 @@ class _UnlockedBarState extends State<UnlockedBar> {
       return StatusStrip(
         icon: Icons.lock_open,
         color: context.colors.danger,
-        text:
-            'Publishing to production without asking, '
-            '${left ~/ 60}:${(left % 60).toString().padLeft(2, '0')} left',
+        text: l10n.publishingToProductionWithoutAskingLeft(
+          '${left ~/ 60}:${(left % 60).toString().padLeft(2, '0')}',
+        ),
         action: TextButton(
           onPressed: widget.session.lockProduction,
-          child: const Text('Ask again'),
+          child: Text(l10n.askAgain),
         ),
       );
     },
@@ -370,10 +365,10 @@ class AutomationBar extends StatelessWidget {
           color: context.colors.outgoing,
           text: running.length == 1
               ? running.single.label
-              : '${running.length} automations are publishing',
+              : l10n.automationsArePublishing(running.length),
           action: TextButton(
             onPressed: session.stopAutomation,
-            child: Text(running.length == 1 ? 'Stop' : 'Stop all'),
+            child: Text(running.length == 1 ? l10n.stop : l10n.stopAll),
           ),
         );
       },
@@ -393,17 +388,13 @@ Future<void> disconnectSafely(
   if (running > 0 || waiting > 0 || session.isRecording) {
     final ok = await confirm(
       context,
-      title: 'Disconnect from ${session.profile.name}?',
+      title: l10n.disconnectFrom(session.profile.name),
       message: [
-        if (running > 0) 'Automated publishing stops.',
-        if (waiting > 0)
-          '$waiting message(s) are still waiting for the broker; their '
-              'outcome will be unknown.',
-        if (session.isRecording)
-          'The recording stays open but receives '
-              'nothing until you reconnect.',
+        if (running > 0) l10n.automatedPublishingStops,
+        if (waiting > 0) l10n.messageIsStillWaitingForThe(waiting),
+        if (session.isRecording) l10n.theRecordingStaysOpenButReceives,
       ].join('\n'),
-      confirmLabel: 'Disconnect',
+      confirmLabel: l10n.disconnect,
     );
     if (!ok) return;
   }

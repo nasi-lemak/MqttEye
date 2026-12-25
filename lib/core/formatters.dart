@@ -1,3 +1,5 @@
+import '../l10n/l10n.dart';
+
 /// Small date/number formatting helpers (kept dependency free).
 class Fmt {
   Fmt._();
@@ -17,11 +19,11 @@ class Fmt {
   /// `3s ago`, `5m ago`, `2h ago`, `4d ago`.
   static String ago(DateTime t, DateTime now) {
     final d = now.difference(t);
-    if (d.inSeconds < 1) return 'now';
-    if (d.inSeconds < 60) return '${d.inSeconds}s ago';
-    if (d.inMinutes < 60) return '${d.inMinutes}m ago';
-    if (d.inHours < 24) return '${d.inHours}h ago';
-    return '${d.inDays}d ago';
+    if (d.inSeconds < 1) return l10n.nowShort;
+    if (d.inSeconds < 60) return l10n.sAgo(d.inSeconds);
+    if (d.inMinutes < 60) return l10n.mAgo(d.inMinutes);
+    if (d.inHours < 24) return l10n.hAgo(d.inHours);
+    return l10n.dAgo(d.inDays);
   }
 
   /// Time between messages, precise when short: `80 ms`, `1.5 s`, `42 s`,
@@ -34,20 +36,20 @@ class Fmt {
     return shortDuration(d);
   }
 
-  /// `1 topic`, `12.4k topics`
-  static String count(int n, String noun) =>
-      '${compact(n)} $noun${n == 1 ? '' : 's'}';
-
   /// `45s`, `12m`, `3h 05m`, `2d 4h`
   static String shortDuration(Duration d) {
-    if (d.inSeconds < 60) return '${d.inSeconds < 0 ? 0 : d.inSeconds}s';
-    if (d.inMinutes < 60) return '${d.inMinutes}m';
+    if (d.inSeconds < 60) {
+      return l10n.unitSeconds('${d.inSeconds < 0 ? 0 : d.inSeconds}');
+    }
+    if (d.inMinutes < 60) return l10n.unitMinutes('${d.inMinutes}');
     if (d.inHours < 24) {
       final m = d.inMinutes % 60;
-      return m == 0 ? '${d.inHours}h' : '${d.inHours}h ${_p2(m)}m';
+      final h = l10n.unitHours('${d.inHours}');
+      return m == 0 ? h : '$h ${l10n.unitMinutes(_p2(m))}';
     }
     final h = d.inHours % 24;
-    return h == 0 ? '${d.inDays}d' : '${d.inDays}d ${h}h';
+    final days = l10n.unitDays('${d.inDays}');
+    return h == 0 ? days : '$days ${l10n.unitHours('$h')}';
   }
 
   /// `1h 04m 09s`
@@ -55,9 +57,12 @@ class Fmt {
     final h = d.inHours;
     final m = d.inMinutes % 60;
     final s = d.inSeconds % 60;
-    if (h > 0) return '${h}h ${_p2(m)}m ${_p2(s)}s';
-    if (m > 0) return '${m}m ${_p2(s)}s';
-    return '${s}s';
+    final sec = l10n.unitSeconds(h > 0 || m > 0 ? _p2(s) : '$s');
+    if (h > 0) {
+      return '${l10n.unitHours('$h')} ${l10n.unitMinutes(_p2(m))} $sec';
+    }
+    if (m > 0) return '${l10n.unitMinutes('$m')} $sec';
+    return sec;
   }
 
   /// `1.2k`, `3.4M`

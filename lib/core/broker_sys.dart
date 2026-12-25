@@ -3,6 +3,7 @@ import 'formatters.dart';
 import 'payload_codec.dart';
 import 'topic_matcher.dart';
 import 'topic_tree.dart';
+import '../l10n/l10n.dart';
 
 enum SysKind { text, count, rate, bytes, bytesRate, uptime }
 
@@ -55,46 +56,46 @@ class SysValue {
 class BrokerSys {
   BrokerSys._();
 
-  static const metrics = [
-    SysMetric('Version', SysKind.text, [
+  static List<SysMetric> get metrics => [
+    SysMetric(l10n.version, SysKind.text, [
       r'$SYS/broker/version',
       r'$SYS/brokers/+/version',
     ]),
-    SysMetric('Uptime', SysKind.uptime, [
+    SysMetric(l10n.uptime, SysKind.uptime, [
       r'$SYS/broker/uptime',
       r'$SYS/brokers/+/uptime',
     ]),
-    SysMetric('Clients connected', SysKind.count, [
+    SysMetric(l10n.clientsConnected, SysKind.count, [
       r'$SYS/broker/clients/connected',
       r'$SYS/broker/clients/active',
       r'$SYS/brokers/+/stats/connections/count',
     ]),
-    SysMetric('Clients total', SysKind.count, [r'$SYS/broker/clients/total']),
-    SysMetric('Subscriptions', SysKind.count, [
+    SysMetric(l10n.clientsTotal, SysKind.count, [r'$SYS/broker/clients/total']),
+    SysMetric(l10n.subscriptions, SysKind.count, [
       r'$SYS/broker/subscriptions/count',
       r'$SYS/brokers/+/stats/subscriptions/count',
     ]),
-    SysMetric('Retained messages', SysKind.count, [
+    SysMetric(l10n.retainedMessages, SysKind.count, [
       r'$SYS/broker/retained messages/count',
       r'$SYS/brokers/+/stats/retained/count',
     ]),
-    SysMetric('Messages in', SysKind.rate, [
+    SysMetric(l10n.messagesIn, SysKind.rate, [
       r'$SYS/broker/load/messages/received/1min',
     ]),
-    SysMetric('Messages out', SysKind.rate, [
+    SysMetric(l10n.messagesOut, SysKind.rate, [
       r'$SYS/broker/load/messages/sent/1min',
     ]),
-    SysMetric('Data in', SysKind.bytesRate, [
+    SysMetric(l10n.dataIn, SysKind.bytesRate, [
       r'$SYS/broker/load/bytes/received/1min',
     ]),
-    SysMetric('Data out', SysKind.bytesRate, [
+    SysMetric(l10n.dataOut, SysKind.bytesRate, [
       r'$SYS/broker/load/bytes/sent/1min',
     ]),
-    SysMetric('Messages received', SysKind.count, [
+    SysMetric(l10n.messagesReceived, SysKind.count, [
       r'$SYS/broker/messages/received',
     ]),
-    SysMetric('Messages sent', SysKind.count, [r'$SYS/broker/messages/sent']),
-    SysMetric('Heap', SysKind.bytes, [r'$SYS/broker/heap/current']),
+    SysMetric(l10n.messagesSent, SysKind.count, [r'$SYS/broker/messages/sent']),
+    SysMetric(l10n.heap, SysKind.bytes, [r'$SYS/broker/heap/current']),
   ];
 
   /// Metrics with a value, in [metrics] order.

@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import '../l10n/l10n.dart';
+
 /// Catches certificates and keys that can't work before they are used.
 class CertCheck {
   CertCheck._();
@@ -43,31 +45,30 @@ class CertCheck {
     if (t.isEmpty) return null;
     final begin = RegExp(r'-----BEGIN ([A-Z0-9 ]+)-----').firstMatch(t);
     if (begin == null) {
-      return 'This is not PEM text. It should start with -----BEGIN.';
+      return l10n.thisIsNotPemTextIt;
     }
     final found = begin.group(1)!;
     if (kind == 'CERTIFICATE' && found.contains('KEY')) {
-      return 'This is a private key, not a certificate.';
+      return l10n.thisIsAPrivateKeyNot;
     }
     if (kind == 'KEY' && !t.contains('KEY-----')) {
-      return 'This is a certificate, not a private key.';
+      return l10n.thisIsACertificateNotA;
     }
-    if (!t.contains('-----END ')) return 'The end is missing.';
+    if (!t.contains('-----END ')) return l10n.theEndIsMissing;
     try {
       use(SecurityContext(withTrustedRoots: false), utf8.encode(t));
       return null;
     } on TlsException catch (e) {
       final why = '${e.message} ${e.osError ?? ''}'.toUpperCase();
       if (why.contains('MISMATCH')) {
-        return 'This key does not belong to the client certificate.';
+        return l10n.thisKeyDoesNotBelongTo;
       }
       if (why.contains('PASSWORD') || why.contains('DECRYPT')) {
-        return 'The key is encrypted; enter its password below.';
+        return l10n.theKeyIsEncryptedEnterIts;
       }
       return kind == 'KEY'
-          ? 'The key could not be read. Is it complete, and does it need a '
-                'password?'
-          : 'The certificate could not be read. Is it complete?';
+          ? l10n.theKeyCouldNotBeRead
+          : l10n.theCertificateCouldNotBeRead;
     }
   }
 }

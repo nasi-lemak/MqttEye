@@ -19,6 +19,7 @@ import '../widgets/common.dart';
 import '../widgets/publish_safety.dart';
 import 'message_sheet.dart';
 import 'sequences_screen.dart';
+import '../../l10n/l10n.dart';
 
 /// Opens the publish form in a bottom sheet, optionally pre-filled.
 Future<void> showPublishSheet(
@@ -82,21 +83,17 @@ class _PublishTabState extends State<PublishTab> {
   @override
   Widget build(BuildContext context) {
     if (session.isReplay) {
-      return const EmptyState(
+      return EmptyState(
         icon: Icons.history,
-        title: 'This is a recording',
-        message:
-            'To publish its messages, open Recordings from the list of '
-            'connections and choose "Replay to a broker".',
+        title: l10n.thisIsARecording,
+        message: l10n.toPublishItsMessagesOpenRecordings,
       );
     }
     if (session.profile.readOnly) {
-      return const EmptyState(
+      return EmptyState(
         icon: Icons.lock_outline,
-        title: 'Read-only connection',
-        message:
-            'MqttEye publishes nothing here, from any screen. You can change '
-            'this under Edit connection.',
+        title: l10n.readOnlyConnection,
+        message: l10n.mqtteyePublishesNothingHereFromAny,
       );
     }
     final form = PublishForm(key: _form, session: session);
@@ -196,13 +193,12 @@ Future<bool> _mayPublishRequest(
   context,
   session,
   action: r.retain && r.payload.isEmpty
-      ? 'Delete the retained message?'
-      : 'Publish to a production broker?',
+      ? l10n.deleteTheRetainedMessage
+      : l10n.publishToAProductionBroker,
   request: r,
   automated: automated,
   danger: r.retain && r.payload.isEmpty
-      ? 'An empty retained message removes the value the broker has stored '
-            'for this topic, for everyone.'
+      ? l10n.anEmptyRetainedMessageRemovesThe
       : null,
 );
 
@@ -552,7 +548,7 @@ class PublishFormState extends State<PublishForm> {
         });
       });
     } catch (e) {
-      showSnack(context, 'Nothing was sent: $e', error: true);
+      showSnack(context, l10n.nothingWasSent(e), error: true);
     }
   }
 
@@ -587,9 +583,10 @@ class PublishFormState extends State<PublishForm> {
     } on TimeoutException {
       if (mounted) {
         setState(
-          () => _requestError =
-              'No reply on ${r.responseTopic} within 10 s. Is a responder '
-              'listening on ${r.topic}?',
+          () => _requestError = l10n.noReplyOnWithin10S(
+            r.responseTopic!,
+            r.topic,
+          ),
         );
       }
     } catch (e) {
@@ -602,17 +599,17 @@ class PublishFormState extends State<PublishForm> {
   Widget _requestResult(BuildContext context) {
     final theme = Theme.of(context);
     if (_awaitingReply) {
-      return const Padding(
-        padding: EdgeInsets.only(top: 8),
+      return Padding(
+        padding: const EdgeInsets.only(top: 8),
         child: Row(
           children: [
-            SizedBox(
+            const SizedBox(
               width: 16,
               height: 16,
               child: CircularProgressIndicator(strokeWidth: 2),
             ),
-            SizedBox(width: 8),
-            Text('Waiting for reply…'),
+            const SizedBox(width: 8),
+            Text(l10n.waitingForReply),
           ],
         ),
       );
@@ -636,8 +633,10 @@ class PublishFormState extends State<PublishForm> {
       child: ListTile(
         leading: Icon(Icons.reply, color: context.colors.success),
         title: Text(
-          'Reply in ${_replyAfter!.inMilliseconds} ms · '
-          '${PayloadCodec.formatBytes(reply.size)}',
+          l10n.replyInMs(
+            _replyAfter!.inMilliseconds,
+            PayloadCodec.formatBytes(reply.size),
+          ),
         ),
         subtitle: Text(
           PayloadCodec.preview(
@@ -656,7 +655,7 @@ class PublishFormState extends State<PublishForm> {
   Future<void> _startRepeat() async {
     final secs = double.tryParse(_repeatEvery.text.trim().replaceAll(',', '.'));
     if (secs == null || secs < 0.05) {
-      showSnack(context, 'The interval must be at least 0.05 s', error: true);
+      showSnack(context, l10n.theIntervalMustBeAtLeast, error: true);
       return;
     }
     final first = _buildRequest();
@@ -685,7 +684,7 @@ class PublishFormState extends State<PublishForm> {
       );
       setState(() => _sent = null);
     } catch (e) {
-      showSnack(context, 'Nothing was sent: $e', error: true);
+      showSnack(context, l10n.nothingWasSent(e), error: true);
     }
   }
 
@@ -697,20 +696,20 @@ class PublishFormState extends State<PublishForm> {
       builder: (ctx) => DisposeWith(
         controllers: [name],
         child: AlertDialog(
-          title: const Text('Save message'),
+          title: Text(l10n.saveMessage),
           content: TextField(
             controller: name,
             autofocus: true,
-            decoration: const InputDecoration(labelText: 'Name'),
+            decoration: InputDecoration(labelText: l10n.name),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel'),
+              child: Text(l10n.cancel),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Save'),
+              child: Text(l10n.save),
             ),
           ],
         ),
@@ -723,15 +722,15 @@ class PublishFormState extends State<PublishForm> {
       if (!mounted) return;
       if (!await confirm(
         context,
-        title: 'Replace "$label"?',
-        message: 'Another saved message has this name.',
-        confirmLabel: 'Replace',
+        title: l10n.replace(label),
+        message: l10n.anotherSavedMessageHasThisName,
+        confirmLabel: l10n.replace2,
       )) {
         return;
       }
     }
     session.saveTemplate(snapshot);
-    if (mounted) showSnack(context, 'Saved "$label"');
+    if (mounted) showSnack(context, l10n.saved(label));
   }
 
   void _formatJson({required bool pretty}) {
@@ -744,23 +743,23 @@ class PublishFormState extends State<PublishForm> {
         _payloadError = null;
       });
     } on FormatException catch (e) {
-      setState(() => _payloadError = 'Invalid JSON: ${e.message}');
+      setState(() => _payloadError = l10n.invalidJson(e.message));
     }
   }
 
-  static const _placeholders = [
-    ('{{timestamp}}', 'Milliseconds since 1970'),
-    ('{{unix}}', 'Seconds since 1970'),
-    ('{{iso}}', 'Date and time'),
-    ('{{counter}}', 'Counts up with every message'),
-    ('{{uuid}}', 'Random ID'),
-    ('{{random:0:10}}', 'Random number between 0 and 10'),
-    ('{{randomInt:1:6}}', 'Random whole number'),
-    ('{{choice:on|off}}', 'One of these words'),
-    ('{{bool}}', 'true or false'),
-    ('{{sine:60:18:25}}', 'Wave between 18 and 25 every 60 s'),
-    ('{{ramp:30:0:100}}', 'Climbs from 0 to 100 every 30 s'),
-    ('{{walk:50:1:0:100}}', 'Wanders from 50 in steps up to 1'),
+  static List<(String, String)> get _placeholders => [
+    ('{{timestamp}}', l10n.millisecondsSince1970),
+    ('{{unix}}', l10n.secondsSince1970),
+    ('{{iso}}', l10n.dateAndTime),
+    ('{{counter}}', l10n.countsUpWithEveryMessage),
+    ('{{uuid}}', l10n.randomId),
+    ('{{random:0:10}}', l10n.randomNumberBetweenAnd10),
+    ('{{randomInt:1:6}}', l10n.randomWholeNumber),
+    ('{{choice:on|off}}', l10n.oneOfTheseWords),
+    ('{{bool}}', l10n.trueOrFalse),
+    ('{{sine:60:18:25}}', l10n.waveBetween18And25Every),
+    ('{{ramp:30:0:100}}', l10n.climbsFromTo100Every30),
+    ('{{walk:50:1:0:100}}', l10n.wandersFrom50InStepsUp),
   ];
 
   Future<void> _insertPlaceholder() async {
@@ -776,11 +775,9 @@ class PublishFormState extends State<PublishForm> {
         child: ListView(
           shrinkWrap: true,
           children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Text(
-                'Filled in anew for every message sent, handy with Repeat.',
-              ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(l10n.filledInAnewForEveryMessage),
             ),
             for (final (code, what) in _placeholders)
               ListTile(
@@ -825,8 +822,8 @@ class PublishFormState extends State<PublishForm> {
                     Expanded(
                       child: Text(
                         session.isConnected
-                            ? 'Publish to ${session.profile.name}'
-                            : '${session.profile.name} is not connected',
+                            ? l10n.publishTo(session.profile.name)
+                            : l10n.isNotConnected(session.profile.name),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.titleSmall,
@@ -843,13 +840,13 @@ class PublishFormState extends State<PublishForm> {
         if (_restoredDraft)
           Row(
             children: [
-              const Expanded(child: Text('Your unsent text from before.')),
+              Expanded(child: Text(l10n.yourUnsentTextFromBefore)),
               TextButton(
                 onPressed: () => setState(() {
                   _payload.text = _opened;
                   _restoredDraft = false;
                 }),
-                child: const Text('Use latest value'),
+                child: Text(l10n.useLatestValue),
               ),
             ],
           ),
@@ -862,7 +859,7 @@ class PublishFormState extends State<PublishForm> {
           enableSuggestions: false,
           style: AppTheme.mono(context, size: 13.5),
           decoration: InputDecoration(
-            labelText: 'Payload',
+            labelText: l10n.payload,
             alignLabelWithHint: true,
             errorText: _payloadError,
           ),
@@ -879,14 +876,17 @@ class PublishFormState extends State<PublishForm> {
                 alignment: Alignment.centerLeft,
                 child: DropdownButton<PayloadEncoding>(
                   value: _encoding,
-                  isExpanded: false,
+                  isExpanded: MediaQuery.textScalerOf(context).scale(1) > 1.3,
                   underline: const SizedBox.shrink(),
                   style: theme.textTheme.bodyMedium,
                   items: [
                     for (final e in PayloadEncoding.values)
                       DropdownMenuItem(
                         value: e,
-                        child: Text('Write as ${e.label}'),
+                        child: Text(
+                          l10n.writeAs(e.label),
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
                   ],
                   onChanged: (e) => setState(() {
@@ -900,16 +900,16 @@ class PublishFormState extends State<PublishForm> {
             if (_encoding == PayloadEncoding.json ||
                 _encoding == PayloadEncoding.sparkplug)
               PopupMenuButton<bool>(
-                tooltip: 'Format JSON',
+                tooltip: l10n.formatJson,
                 icon: const Icon(Icons.format_align_left),
                 onSelected: (pretty) => _formatJson(pretty: pretty),
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: true, child: Text('Pretty print')),
-                  PopupMenuItem(value: false, child: Text('Minify')),
+                itemBuilder: (_) => [
+                  PopupMenuItem(value: true, child: Text(l10n.prettyPrint)),
+                  PopupMenuItem(value: false, child: Text(l10n.minify)),
                 ],
               ),
             IconButton(
-              tooltip: 'Insert placeholder',
+              tooltip: l10n.insertPlaceholder,
               icon: const Icon(Icons.data_object),
               onPressed: _insertPlaceholder,
             ),
@@ -946,7 +946,7 @@ class PublishFormState extends State<PublishForm> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text('Retain'),
+                  Text(l10n.retain),
                   Switch(
                     value: _retain,
                     onChanged: (v) => setState(() {
@@ -960,8 +960,8 @@ class PublishFormState extends State<PublishForm> {
           ],
         ),
         Text(
-          '${const ['QoS 0: sent once, never confirmed.', 'QoS 1: the broker confirms; may arrive twice.', 'QoS 2: the broker confirms; arrives once.'][_qos]}'
-          '${_retain ? ' Retain: the broker keeps it for new subscribers.' : ''}',
+          '${[l10n.qosSentOnceNeverConfirmed, l10n.qosTheBrokerConfirmsMayArrive, l10n.qosTheBrokerConfirmsArrivesOnce][_qos]}'
+          '${_retain ? l10n.retainTheBrokerKeepsItFor : ''}',
           style: theme.textTheme.bodySmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -972,8 +972,7 @@ class PublishFormState extends State<PublishForm> {
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text(
-              'Properties, response topic and requests need MQTT 5. This '
-              'connection uses MQTT 3.1.1; the version is in its settings.',
+              l10n.propertiesResponseTopicAndRequestsNeed,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -986,7 +985,7 @@ class PublishFormState extends State<PublishForm> {
               child: FilledButton.icon(
                 onPressed: cooling ? null : _send,
                 icon: const Icon(Icons.send, size: 18),
-                label: const Text('Publish'),
+                label: Text(l10n.publish),
                 style: FilledButton.styleFrom(
                   minimumSize: const Size.fromHeight(48),
                 ),
@@ -994,7 +993,7 @@ class PublishFormState extends State<PublishForm> {
             ),
             const SizedBox(width: 8),
             IconButton.outlined(
-              tooltip: 'Save this message',
+              tooltip: l10n.saveThisMessage,
               onPressed: _saveTemplate,
               icon: const Icon(Icons.bookmark_add_outlined),
             ),
@@ -1049,12 +1048,11 @@ class PublishFormState extends State<PublishForm> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Repeating every ${Fmt.interval(job.every)}, '
-                  '${job.sent} sent',
+                  l10n.repeatingEverySent(Fmt.interval(job.every), job.sent),
                   style: theme.textTheme.bodyMedium,
                 ),
                 Text(
-                  '${job.topic}. Edits above are not picked up.',
+                  l10n.editsAboveAreNotPickedUp(job.topic),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -1065,7 +1063,7 @@ class PublishFormState extends State<PublishForm> {
           OutlinedButton.icon(
             onPressed: session.stopRepeat,
             icon: const Icon(Icons.stop, size: 18),
-            label: const Text('Stop'),
+            label: Text(l10n.stop),
           ),
         ],
       );
@@ -1075,7 +1073,7 @@ class PublishFormState extends State<PublishForm> {
       spacing: 8,
       runSpacing: 4,
       children: [
-        const Text('Repeat every'),
+        Text(l10n.repeatEvery),
         ConstrainedBox(
           constraints: BoxConstraints(
             maxWidth: MediaQuery.textScalerOf(context).scale(76),
@@ -1087,7 +1085,7 @@ class PublishFormState extends State<PublishForm> {
             decoration: const InputDecoration(suffixText: 's'),
           ),
         ),
-        TextButton(onPressed: _startRepeat, child: const Text('Start')),
+        TextButton(onPressed: _startRepeat, child: Text(l10n.start)),
       ],
     );
   }
@@ -1109,7 +1107,7 @@ class PublishFormState extends State<PublishForm> {
         autocorrect: false,
         style: AppTheme.mono(context, size: 14),
         decoration: InputDecoration(
-          labelText: 'Topic',
+          labelText: l10n.topic,
           hintText: 'devices/lamp/set',
           errorText: _topicError,
         ),
@@ -1150,13 +1148,13 @@ class PublishFormState extends State<PublishForm> {
         initiallyExpanded: _showV5,
         onExpansionChanged: (v) => _showV5 = v,
         shape: const Border(),
-        title: const Text('MQTT 5 properties'),
+        title: Text(l10n.mqttProperties),
         childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
         children: [
           TextField(
             controller: _contentType,
-            decoration: const InputDecoration(
-              labelText: 'Content type',
+            decoration: InputDecoration(
+              labelText: l10n.contentType,
               hintText: 'application/json',
             ),
           ),
@@ -1164,27 +1162,27 @@ class PublishFormState extends State<PublishForm> {
           TextField(
             controller: _expiry,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
-              labelText: 'Expiry in seconds',
-              hintText: 'Never',
+            decoration: InputDecoration(
+              labelText: l10n.expiryInSeconds,
+              hintText: l10n.never,
             ),
           ),
           const SizedBox(height: 8),
           TextField(
             controller: _responseTopic,
-            decoration: const InputDecoration(labelText: 'Response topic'),
+            decoration: InputDecoration(labelText: l10n.responseTopic2),
           ),
           const SizedBox(height: 8),
           TextField(
             controller: _correlation,
-            decoration: const InputDecoration(labelText: 'Correlation data'),
+            decoration: InputDecoration(labelText: l10n.correlationData),
           ),
           Align(
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
               onPressed: _awaitingReply ? null : _sendRequest,
               icon: const Icon(Icons.swap_horiz),
-              label: const Text('Send and wait for reply'),
+              label: Text(l10n.sendAndWaitForReply),
             ),
           ),
           _requestResult(context),
@@ -1197,18 +1195,18 @@ class PublishFormState extends State<PublishForm> {
                   Expanded(
                     child: TextField(
                       controller: p.$1,
-                      decoration: const InputDecoration(labelText: 'Key'),
+                      decoration: InputDecoration(labelText: l10n.key),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: TextField(
                       controller: p.$2,
-                      decoration: const InputDecoration(labelText: 'Value'),
+                      decoration: InputDecoration(labelText: l10n.value),
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Remove property',
+                    tooltip: l10n.removeProperty,
                     icon: const Icon(Icons.close),
                     onPressed: () {
                       setState(() => _props.remove(p));
@@ -1232,7 +1230,7 @@ class PublishFormState extends State<PublishForm> {
                 )),
               ),
               icon: const Icon(Icons.add),
-              label: const Text('User property'),
+              label: Text(l10n.userProperty),
             ),
           ),
         ],
@@ -1261,13 +1259,13 @@ class _Library extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionHeader(
-          'Saved messages',
-          padding: EdgeInsets.fromLTRB(0, 24, 0, 4),
+        SectionHeader(
+          l10n.savedMessages2,
+          padding: const EdgeInsets.fromLTRB(0, 24, 0, 4),
         ),
         if (templates.isEmpty)
           Text(
-            'Save a message with the bookmark button to send it again later.',
+            l10n.saveAMessageWithTheBookmark,
             style: theme.textTheme.bodySmall,
           ),
         for (final t in templates)
@@ -1275,7 +1273,7 @@ class _Library extends StatelessWidget {
             contentPadding: EdgeInsets.zero,
             title: Text(t.name),
             subtitle: Text(
-              '${t.topic}${t.retain ? ' · retained' : ''}',
+              '${t.topic}${t.retain ? l10n.retained : ''}',
               style: AppTheme.mono(context, size: 12),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
@@ -1285,19 +1283,19 @@ class _Library extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 IconButton(
-                  tooltip: 'Send now',
+                  tooltip: l10n.sendNow,
                   icon: const Icon(Icons.send_outlined),
                   onPressed: () => _sendTemplate(context, t),
                 ),
                 PopupMenuButton<String>(
                   onSelected: (v) =>
                       v == 'load' ? onTemplate(t) : _delete(context, t),
-                  itemBuilder: (_) => const [
+                  itemBuilder: (_) => [
                     PopupMenuItem(
                       value: 'load',
-                      child: Text('Open in the form'),
+                      child: Text(l10n.openInTheForm),
                     ),
-                    PopupMenuItem(value: 'delete', child: Text('Delete')),
+                    PopupMenuItem(value: 'delete', child: Text(l10n.delete)),
                   ],
                 ),
               ],
@@ -1305,13 +1303,13 @@ class _Library extends StatelessWidget {
           ),
         ListTile(
           contentPadding: EdgeInsets.zero,
-          title: const Text('Sequences'),
+          title: Text(l10n.sequences),
           subtitle: Text(
             session.runningSequence != null
-                ? 'Playing "${session.runningSequence!.name}"'
+                ? l10n.playing(session.runningSequence!.name)
                 : session.sequences.isEmpty
-                ? 'Publish several messages with pauses in between'
-                : '${session.sequences.length} saved',
+                ? l10n.publishSeveralMessagesWithPausesIn
+                : l10n.saved2(session.sequences.length),
           ),
           trailing: const Icon(Icons.chevron_right, size: 20),
           onTap: () => Navigator.push(
@@ -1322,9 +1320,9 @@ class _Library extends StatelessWidget {
           ),
         ),
         if (recent.isNotEmpty) ...[
-          const SectionHeader(
-            'Published this session',
-            padding: EdgeInsets.fromLTRB(0, 16, 0, 4),
+          SectionHeader(
+            l10n.publishedThisSession,
+            padding: const EdgeInsets.fromLTRB(0, 16, 0, 4),
           ),
           for (final m in recent) _recent(context, m),
         ],
@@ -1344,7 +1342,7 @@ class _Library extends StatelessWidget {
       ),
       subtitle: Text(
         '${Fmt.time(m.timestamp, millis: false)} · '
-        '${m.decoded.isEmpty ? '(empty)' : PayloadCodec.preview(m.decoded, m.payload, maxLength: 60)}',
+        '${m.decoded.isEmpty ? l10n.emptyPlaceholder : PayloadCodec.preview(m.decoded, m.payload, maxLength: 60)}',
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
@@ -1363,9 +1361,9 @@ class _Library extends StatelessWidget {
       ..showSnackBar(
         SnackBar(
           persist: false,
-          content: Text('Deleted "${t.name}"'),
+          content: Text(l10n.deleted(t.name)),
           action: SnackBarAction(
-            label: 'Undo',
+            label: l10n.undo,
             onPressed: () => session.saveTemplate(t),
           ),
         ),
@@ -1382,7 +1380,7 @@ class _Library extends StatelessWidget {
       showDeliverySnack(context, session, rec);
     } catch (e) {
       if (context.mounted) {
-        showSnack(context, 'Nothing was sent: $e', error: true);
+        showSnack(context, l10n.nothingWasSent(e), error: true);
       }
     }
   }

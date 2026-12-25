@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app.dart';
+import 'l10n/l10n.dart';
 import 'services/app_lock.dart';
 import 'services/app_settings.dart';
 import 'services/baseline_store.dart';
@@ -20,6 +21,13 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final prefs = await SharedPreferences.getInstance();
   final settings = AppSettings(prefs);
+  // Before anything produces a text, such as a restored connection's log.
+  useLanguage(
+    resolveLanguage(
+      settings.language,
+      WidgetsBinding.instance.platformDispatcher.locales,
+    ),
+  );
   final store = ProfileStore(prefs, const SecureSecretStore());
   await store.load();
   final support = await getApplicationSupportDirectory();

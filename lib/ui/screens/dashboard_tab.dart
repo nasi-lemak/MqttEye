@@ -24,6 +24,7 @@ import 'kiosk_screen.dart';
 import 'tile_editor.dart';
 import 'topic_detail_screen.dart';
 import 'topic_tree_tab.dart';
+import '../../l10n/l10n.dart';
 
 /// Grid of tiles that show values and send commands (like MQTT Dash or
 /// IoT MQTT Panel).
@@ -71,10 +72,10 @@ class _DashboardTabState extends State<DashboardTab> {
   Future<void> _addPage(BuildContext context) async {
     final name = await promptText(
       context,
-      title: 'New dashboard page',
-      label: 'Name',
-      hint: 'e.g. Garage',
-      confirmLabel: 'Add',
+      title: l10n.newDashboardPage,
+      label: l10n.name,
+      hint: l10n.pageNameHint,
+      confirmLabel: l10n.add,
     );
     if (name != null) session.addPage(name);
   }
@@ -92,15 +93,12 @@ class _DashboardTabState extends State<DashboardTab> {
           body: session.tiles.isEmpty && pages.length == 1
               ? EmptyState(
                   icon: Icons.dashboard_customize_outlined,
-                  title: 'Build your dashboard',
-                  message:
-                      'Add tiles to watch values, gauges and charts, or to '
-                      'control devices with switches, buttons and sliders. '
-                      'You can also pin topics from the tree.',
+                  title: l10n.buildYourDashboard,
+                  message: l10n.addTilesToWatchValuesGauges,
                   action: FilledButton.icon(
                     onPressed: _edit,
                     icon: const Icon(Icons.add),
-                    label: const Text('Add tile'),
+                    label: Text(l10n.addTile),
                   ),
                 )
               : LayoutBuilder(
@@ -118,30 +116,30 @@ class _DashboardTabState extends State<DashboardTab> {
                     final w =
                         (box.maxWidth - pad * 2 - gap * (cols - 1)) / cols;
                     return ListView(
-                      padding: EdgeInsets.fromLTRB(pad, 8, pad, 16),
+                      padding: const EdgeInsets.fromLTRB(pad, 8, pad, 16),
                       children: [
                         if (!widget.kiosk)
                           Row(
                             children: [
                               Expanded(
                                 child: Text(
-                                  '${tiles.length} tile${tiles.length == 1 ? '' : 's'}',
+                                  l10n.tileTiles(tiles.length),
                                   style: Theme.of(context).textTheme.bodySmall,
                                 ),
                               ),
                               if (pages.length == 1 && !_editing)
                                 IconButton(
-                                  tooltip: 'Add page',
+                                  tooltip: l10n.addPage,
                                   icon: const Icon(Icons.post_add),
                                   onPressed: () => _addPage(context),
                                 ),
                               IconButton(
-                                tooltip: 'Add tile',
+                                tooltip: l10n.addTile,
                                 icon: const Icon(Icons.add),
                                 onPressed: _edit,
                               ),
                               IconButton(
-                                tooltip: 'Full screen (kiosk)',
+                                tooltip: l10n.fullScreenKiosk,
                                 icon: const Icon(Icons.fullscreen),
                                 onPressed: () => Navigator.push(
                                   context,
@@ -158,7 +156,7 @@ class _DashboardTabState extends State<DashboardTab> {
                                   _editing ? Icons.check : Icons.edit_outlined,
                                   size: 18,
                                 ),
-                                label: Text(_editing ? 'Done' : 'Edit'),
+                                label: Text(_editing ? l10n.done : l10n.edit),
                               ),
                             ],
                           ),
@@ -173,7 +171,9 @@ class _DashboardTabState extends State<DashboardTab> {
                             padding: const EdgeInsets.symmetric(vertical: 48),
                             child: Center(
                               child: Text(
-                                widget.kiosk ? 'No tiles on this page' : 'No tiles on this page yet. Tap + above to add one.',
+                                widget.kiosk
+                                    ? l10n.noTilesOnThisPage
+                                    : l10n.noTilesOnThisPageYet,
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
                             ),
@@ -228,7 +228,7 @@ class _PageBar extends StatelessWidget {
           children: [
             ListTile(
               leading: const Icon(Icons.edit_outlined),
-              title: Text('Rename "${page.name}"'),
+              title: Text(l10n.rename(page.name)),
               onTap: () => Navigator.pop(ctx, 'rename'),
             ),
             if (canDelete)
@@ -237,8 +237,8 @@ class _PageBar extends StatelessWidget {
                   Icons.delete_outline,
                   color: context.colors.danger,
                 ),
-                title: const Text('Delete page'),
-                subtitle: const Text('Its tiles move to the first page'),
+                title: Text(l10n.deletePage),
+                subtitle: Text(l10n.itsTilesMoveToTheFirst),
                 onTap: () => Navigator.pop(ctx, 'delete'),
               ),
           ],
@@ -249,9 +249,9 @@ class _PageBar extends StatelessWidget {
     if (action == 'rename') {
       final name = await promptText(
         context,
-        title: 'Rename page',
+        title: l10n.renamePage,
         initial: page.name,
-        label: 'Name',
+        label: l10n.name,
       );
       if (name != null) session.renamePage(page.id, name);
     } else if (action == 'delete') {
@@ -284,7 +284,7 @@ class _PageBar extends StatelessWidget {
             if (editing)
               ActionChip(
                 avatar: const Icon(Icons.add, size: 16),
-                label: const Text('Page'),
+                label: Text(l10n.page),
                 onPressed: onAdd,
               ),
           ],
@@ -406,9 +406,7 @@ class _TileCard extends StatelessWidget {
                     ),
                     if (!_subscribed)
                       Tooltip(
-                        message:
-                            'Not covered by any active subscription, so no '
-                            'state will arrive',
+                        message: l10n.notCoveredByAnyActiveSubscription,
                         child: Icon(
                           Icons.warning_amber_rounded,
                           size: 16,
@@ -418,15 +416,15 @@ class _TileCard extends StatelessWidget {
                     if (editing) ...[
                       _mini(
                         Icons.chevron_left,
-                        'Move earlier',
+                        l10n.moveEarlier,
                         () => session.moveTile(tile.id, -1),
                       ),
                       _mini(
                         Icons.chevron_right,
-                        'Move later',
+                        l10n.moveLater,
                         () => session.moveTile(tile.id, 1),
                       ),
-                      _mini(Icons.edit_outlined, 'Edit', onEdit),
+                      _mini(Icons.edit_outlined, l10n.edit, onEdit),
                     ],
                   ],
                 ),
@@ -472,7 +470,7 @@ class _Footer extends StatelessWidget {
     final m = node?.last;
     if (m == null) {
       return Text(
-        'Nothing received yet',
+        l10n.nothingReceivedYet,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: theme.textTheme.bodySmall?.copyWith(
@@ -480,7 +478,12 @@ class _Footer extends StatelessWidget {
         ),
       );
     }
-    return TopicAge(session: session, node: node!, message: m, suffix: ' ago');
+    return TopicAge(
+      session: session,
+      node: node!,
+      message: m,
+      suffix: l10n.ago2,
+    );
   }
 }
 
@@ -615,7 +618,7 @@ Future<bool> _send(
   if (!await mayPublish(
         context,
         session,
-        action: 'Publish from "${tile.displayTitle}"?',
+        action: l10n.publishFrom(tile.displayTitle),
         request: PublishRequest(
           topic: tile.effectiveCommandTopic,
           payload: Uint8List.fromList(utf8.encode(value)),
@@ -623,8 +626,7 @@ Future<bool> _send(
           retain: tile.retain,
         ),
         danger: tile.retain && value.isEmpty
-            ? 'An empty retained message removes the value the broker has '
-                  'stored for this topic, for everyone.'
+            ? l10n.anEmptyRetainedMessageRemovesThe
             : null,
       ) ||
       !context.mounted) {
@@ -635,10 +637,11 @@ Future<bool> _send(
     final ok = await confirm(
       context,
       title: '${tile.displayTitle}?',
-      message:
-          'Send ${shown.isEmpty ? 'an empty message' : '"$shown"'} to '
-          '${tile.effectiveCommandTopic}?',
-      confirmLabel: 'Send',
+      message: l10n.sendTo(
+        shown.isEmpty ? l10n.anEmptyMessage : '"$shown"',
+        tile.effectiveCommandTopic,
+      ),
+      confirmLabel: l10n.send,
     );
     if (!ok || !context.mounted) return false;
   }
@@ -650,7 +653,7 @@ Future<bool> _send(
     HapticFeedback.lightImpact();
     return true;
   } catch (e) {
-    showSnack(context, 'Publish failed: $e', error: true);
+    showSnack(context, l10n.publishFailed(e), error: true);
     return false;
   }
 }
@@ -730,10 +733,10 @@ class _ToggleBodyState extends State<_ToggleBody> {
     final known = _pending ?? reported;
     final on = known ?? false;
     final label = _pending != null
-        ? 'Sent…'
+        ? l10n.sent
         : reported == null
-        ? 'Unknown'
-        : (reported ? 'On' : 'Off');
+        ? l10n.unknown
+        : (reported ? l10n.onLabel2 : l10n.off);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -758,7 +761,7 @@ class _ToggleBodyState extends State<_ToggleBody> {
                       padding: EdgeInsets.zero,
                     ),
                     onPressed: widget.session.canPublish ? () => _set(v) : null,
-                    child: Text(v ? 'On' : 'Off'),
+                    child: Text(v ? l10n.onLabel2 : l10n.off),
                   )
               else
                 Transform.scale(
@@ -773,7 +776,7 @@ class _ToggleBodyState extends State<_ToggleBody> {
         ),
         if (_unanswered)
           Text(
-            'No new state reported',
+            l10n.noNewStateReported,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.bodySmall?.copyWith(
@@ -818,7 +821,7 @@ class _ButtonBody extends StatelessWidget {
               ? () => _send(context, session, tile, tile.payload)
               : null,
           child: Text(
-            tile.payload.isEmpty ? 'Send' : tile.payload,
+            tile.payload.isEmpty ? l10n.send : tile.payload,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -859,9 +862,9 @@ class _SliderBodyState extends State<_SliderBody> {
       children: [
         Text(
           shown == null
-              ? 'Unknown'
+              ? l10n.unknown
               : '${Fmt.number(shown)}${t.unit.isEmpty ? '' : ' ${t.unit}'}'
-                    '${shown < lo || shown > hi ? ' (outside the slider)' : ''}',
+                    '${shown < lo || shown > hi ? l10n.outsideTheSlider : ''}',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: theme.textTheme.titleLarge?.copyWith(
@@ -938,7 +941,7 @@ class _TextBodyState extends State<_TextBody> {
         decoration: InputDecoration(
           hintText: widget.tile.effectiveCommandTopic,
           suffixIcon: IconButton(
-            tooltip: 'Send',
+            tooltip: l10n.send,
             icon: const Icon(Icons.send),
             onPressed: _submit,
           ),
@@ -968,7 +971,7 @@ class _ChartBody extends StatelessWidget {
     if (series.isEmpty) {
       return Center(
         child: Text(
-          'Waiting for numeric data',
+          l10n.waitingForNumericData2,
           style: Theme.of(context).textTheme.bodySmall,
         ),
       );
@@ -1027,7 +1030,7 @@ class _ImageBody extends StatelessWidget {
           child: image == null
               ? Center(
                   child: Text(
-                    m == null ? 'Waiting for an image' : 'Not an image',
+                    m == null ? l10n.waitingForAnImage : l10n.notAnImage,
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 )

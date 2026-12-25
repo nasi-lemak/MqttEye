@@ -2,15 +2,19 @@ import 'dart:collection';
 import 'dart:math';
 
 import '../models/mqtt_message.dart';
+import '../l10n/l10n.dart';
 
 /// Order of sibling nodes in [TopicTree.visibleNodes].
 enum TopicSort {
-  name('Name'),
-  recent('Recently updated'),
-  busiest('Most messages');
+  name,
+  recent,
+  busiest;
 
-  const TopicSort(this.label);
-  final String label;
+  String get label => switch (this) {
+    name => l10n.name,
+    recent => l10n.recentlyUpdated,
+    busiest => l10n.mostMessages,
+  };
 }
 
 /// A node in the hierarchical topic tree (one per topic level).

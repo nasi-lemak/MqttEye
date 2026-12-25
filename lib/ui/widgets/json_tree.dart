@@ -6,6 +6,7 @@ import '../../core/epoch.dart';
 import '../../core/json_changes.dart';
 import '../theme.dart';
 import 'common.dart';
+import '../../l10n/l10n.dart';
 
 /// An action offered for one field of a JSON payload.
 typedef JsonFieldAction = ({
@@ -125,7 +126,7 @@ class _JsonTreeState extends State<JsonTree> {
             alignment: Alignment.centerLeft,
             child: TextButton(
               onPressed: () => setState(() => _limit += _page * 3),
-              child: const Text('Show more'),
+              child: Text(l10n.showMore),
             ),
           ),
       ],
@@ -170,7 +171,7 @@ class _JsonTreeState extends State<JsonTree> {
                       open ? Icons.expand_more : Icons.chevron_right,
                       size: 18,
                       color: theme.colorScheme.onSurfaceVariant,
-                      semanticLabel: open ? 'Fold' : 'Unfold',
+                      semanticLabel: open ? l10n.fold : l10n.unfold,
                     )
                   : null,
             ),
@@ -206,8 +207,8 @@ class _JsonTreeState extends State<JsonTree> {
                     if (change != null && !r.isContainer)
                       TextSpan(
                         text: change.before == null
-                            ? '  new'
-                            : '  was ${_short(change.before)}',
+                            ? l10n.newLabel5
+                            : l10n.was(_short(change.before)),
                         style: TextStyle(
                           color: context.colors.warning,
                           fontSize: 12,
@@ -215,7 +216,7 @@ class _JsonTreeState extends State<JsonTree> {
                       )
                     else if (insideFolded)
                       TextSpan(
-                        text: '  changed',
+                        text: l10n.changed4,
                         style: TextStyle(
                           color: context.colors.warning,
                           fontSize: 12,
@@ -287,20 +288,20 @@ class _JsonTreeState extends State<JsonTree> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                 child: Text(
-                  r.path.isEmpty ? 'Whole payload' : r.path,
+                  r.path.isEmpty ? l10n.wholePayload : r.path,
                   style: AppTheme.mono(ctx, size: 14),
                 ),
               ),
               item(
                 Icons.copy,
-                'Copy value',
-                () => copyToClipboard(context, text, what: 'Value copied'),
+                l10n.copyValue,
+                () => copyToClipboard(context, text, what: l10n.valueCopied),
               ),
               if (r.path.isNotEmpty)
                 item(
                   Icons.route_outlined,
-                  'Copy path',
-                  () => copyToClipboard(context, r.path, what: 'Path copied'),
+                  l10n.copyPath,
+                  () => copyToClipboard(context, r.path, what: l10n.pathCopied),
                 ),
               if (!r.isContainer && JsonChanges.addressable(r.path))
                 for (final a in widget.actions)

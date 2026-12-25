@@ -9,6 +9,7 @@ import '../core/formatters.dart';
 import '../models/connection_profile.dart';
 import 'mqtt_transport.dart';
 import 'broker_session.dart' show TransportFactory;
+import '../l10n/l10n.dart';
 
 enum StepStatus { pending, running, ok, warning, failed, skipped }
 
@@ -36,12 +37,12 @@ class ConnectionDiagnostics extends ChangeNotifier {
   final ConnectionProfile profile;
   final MqttTransport Function(ConnectionProfile) _transportFactory;
 
-  final dns = DiagStep('DNS lookup');
-  final tcp = DiagStep('TCP connection');
-  final tls = DiagStep('TLS handshake');
-  final ws = DiagStep('WebSocket upgrade');
-  final mqtt = DiagStep('MQTT connect');
-  final roundTrip = DiagStep('Publish / subscribe round trip');
+  final dns = DiagStep(l10n.dnsLookup);
+  final tcp = DiagStep(l10n.tcpConnection);
+  final tls = DiagStep(l10n.tlsHandshake);
+  final ws = DiagStep(l10n.websocketUpgrade);
+  final mqtt = DiagStep(l10n.mqttConnect);
+  final roundTrip = DiagStep(l10n.publishSubscribeRoundTrip);
 
   List<DiagStep> get steps => [dns, tcp, tls, ws, mqtt, roundTrip];
 
@@ -91,13 +92,13 @@ class ConnectionDiagnostics extends ChangeNotifier {
         final tlsOk = await _step(tls, () => _tls(address));
         if (tlsOk != true) return _skipRest(tls);
       } else {
-        _skip(tls, 'Not used (plain ${profile.protocol.label})');
+        _skip(tls, l10n.notUsedPlain(profile.protocol.label));
       }
       if (profile.protocol.isWebSocket) {
         final wsOk = await _step(ws, _websocket);
         if (wsOk != true) return _skipRest(ws);
       } else {
-        _skip(ws, 'Not used (${profile.protocol.label})');
+        _skip(ws, l10n.notUsed(profile.protocol.label));
       }
       final t = await _step(mqtt, _mqtt);
       if (t == null) return _skipRest(mqtt);
@@ -106,9 +107,9 @@ class ConnectionDiagnostics extends ChangeNotifier {
         roundTrip
           ..status = StepStatus.skipped
           ..details.add(
-            'Not run: the connection is marked '
-            '${profile.readOnly ? 'read-only' : 'production'}, and this step '
-            'publishes a test message',
+            l10n.notRunTheConnectionIsMarked(
+              profile.readOnly ? 'readOnly' : 'production',
+            ),
           );
       } else {
         await _step(roundTrip, () => _roundTrip(t));
@@ -129,7 +130,7 @@ class ConnectionDiagnostics extends ChangeNotifier {
   void _skipRest(DiagStep failed) {
     var after = false;
     for (final s in steps) {
-      if (after && s.status == StepStatus.pending) _skip(s, 'Skipped');
+      if (after && s.status == StepStatus.pending) _skip(s, l10n.skipped);
       if (identical(s, failed)) after = true;
     }
   }
@@ -161,10 +162,10 @@ class ConnectionDiagnostics extends ChangeNotifier {
 
   Future<InternetAddress?> _dns() async {
     final host = profile.host.trim();
-    if (host.isEmpty) throw const FormatException('No host configured');
+    if (host.isEmpty) throw FormatException(l10n.noHostConfigured);
     final parsed = InternetAddress.tryParse(host);
     if (parsed != null) {
-      dns.details.add('$host is an IP address, no lookup needed');
+      dns.details.add(l10n.isAnIpAddressNoLookup(host));
       return parsed;
     }
     final addrs = await InternetAddress.lookup(host).timeout(_timeout);
@@ -177,7 +178,7 @@ class ConnectionDiagnostics extends ChangeNotifier {
 
   Future<bool> _tcp(InternetAddress address) async {
     final s = await Socket.connect(address, profile.port, timeout: _timeout);
-    tcp.details.add('Connected to ${address.address}:${profile.port}');
+    tcp.details.add(l10n.connectedTo(address.address, profile.port));
     s.destroy();
     return true;
   }
@@ -201,7 +202,7 @@ class ConnectionDiagnostics extends ChangeNotifier {
         },
       );
     } on HandshakeException catch (e) {
-      tls.details.add('Handshake failed: ${e.message}');
+      tls.details.add(l10n.handshakeFailed(e.message));
       final cert = rejected ?? await _peekCertificate();
       if (cert != null) _describeCert(cert);
       tls.hint = explain(e, profile);
@@ -215,14 +216,12 @@ class ConnectionDiagnostics extends ChangeNotifier {
     }
     if (rejected != null) {
       tls.status = StepStatus.warning;
-      tls.hint =
-          'The certificate is not trusted, but "Accept any certificate" '
-          'is on. Load the CA certificate instead for a secure connection.';
+      tls.hint = l10n.theCertificateIsNotTrustedBut;
     } else if (cert != null) {
       final days = cert.endValidity.difference(DateTime.now()).inDays;
       if (days < 14) {
         tls.status = StepStatus.warning;
-        tls.hint = 'The server certificate expires in $days days.';
+        tls.hint = l10n.theServerCertificateExpiresInDay(days);
       }
     }
     socket.destroy();
@@ -249,12 +248,15 @@ class ConnectionDiagnostics extends ChangeNotifier {
   void _describeCert(X509Certificate c) {
     final days = c.endValidity.difference(DateTime.now()).inDays;
     tls.details
-      ..add('Subject: ${c.subject}')
-      ..add('Issuer: ${c.issuer}')
+      ..add(l10n.subject(c.subject))
+      ..add(l10n.issuer(c.issuer))
       ..add(
-        'Valid ${Fmt.dateTime(c.startValidity).substring(0, 10)} → '
-        '${Fmt.dateTime(c.endValidity).substring(0, 10)}'
-        '${days < 0 ? ' (EXPIRED)' : ' ($days days left)'}',
+        l10n.certificateValidity(
+          Fmt.dateTime(c.startValidity).substring(0, 10),
+          Fmt.dateTime(c.endValidity).substring(0, 10),
+          days,
+          days < 0 ? 'yes' : 'no',
+        ),
       );
   }
 
@@ -277,15 +279,12 @@ class ConnectionDiagnostics extends ChangeNotifier {
         protocols: const ['mqtt'],
         customClient: client,
       ).timeout(_timeout);
-      ws.details.add('Upgraded $url (protocol: ${socket.protocol ?? 'none'})');
+      ws.details.add(l10n.upgradedProtocol(url, socket.protocol ?? '-'));
       await socket.close();
       return true;
     } on WebSocketException catch (e) {
       ws.details.add(e.message);
-      ws.hint =
-          'The server did not accept a WebSocket upgrade at $path. Check the '
-          'WebSocket path (often /mqtt or /) and that this port serves '
-          'WebSockets rather than plain MQTT.';
+      ws.hint = l10n.theServerDidNotAcceptA(path);
       ws.status = StepStatus.failed;
       return false;
     } finally {
@@ -298,7 +297,7 @@ class ConnectionDiagnostics extends ChangeNotifier {
     final id = _clientId = profile.effectiveClientId();
     await t.connect(id);
     mqtt.details
-      ..add('CONNACK accepted (MQTT ${profile.version.label})')
+      ..add(l10n.connackAcceptedMqtt(profile.version.label))
       ..add('Client ID: $id');
     return t;
   }
@@ -324,11 +323,8 @@ class ConnectionDiagnostics extends ChangeNotifier {
     if (!ok) {
       roundTrip
         ..status = StepStatus.warning
-        ..details.add('Subscription to $topic was not acknowledged')
-        ..hint =
-            'The broker may restrict topics with ACLs (common on AWS IoT, '
-            'Azure IoT Hub and managed brokers). Connecting works; check which '
-            'topics your credentials may use.';
+        ..details.add(l10n.subscriptionToWasNotAcknowledged(topic))
+        ..hint = l10n.theBrokerMayRestrictTopicsWith;
       return true;
     }
     final sw = Stopwatch()..start();
@@ -337,14 +333,14 @@ class ConnectionDiagnostics extends ChangeNotifier {
     );
     try {
       await got.timeout(const Duration(seconds: 5));
-      roundTrip.details.add('Echo received in ${sw.elapsedMilliseconds} ms');
+      roundTrip.details.add(l10n.echoReceivedInMs(sw.elapsedMilliseconds));
       t.unsubscribe(topic);
       return true;
     } on TimeoutException {
       roundTrip
         ..status = StepStatus.warning
-        ..details.add('Published but no echo within 5 s')
-        ..hint = 'Publishing may be denied by the broker\'s ACL for $topic.';
+        ..details.add(l10n.publishedButNoEchoWithinS)
+        ..hint = l10n.publishingMayBeDeniedByThe(topic);
       return true;
     }
   }
@@ -381,7 +377,7 @@ class ConnectionDiagnostics extends ChangeNotifier {
 
   String _report() {
     final sb = StringBuffer()
-      ..writeln('MqttEye connection check · ${Fmt.dateTime(DateTime.now())}')
+      ..writeln(l10n.mqtteyeConnectionCheck(Fmt.dateTime(DateTime.now())))
       ..writeln('${profile.uri} · MQTT ${profile.version.label}')
       ..writeln();
     for (final s in steps) {
@@ -399,22 +395,32 @@ class ConnectionDiagnostics extends ChangeNotifier {
 
   /// Turns an error into advice.
   static String explain(Object e, ConnectionProfile p) {
+    if (e is MqttConnectError) {
+      switch (e.kind) {
+        case ConnectFailure.authentication:
+          return _credentials;
+        case ConnectFailure.clientId:
+          return _clientIdAdvice;
+        case ConnectFailure.protocol:
+          return _protocol(p);
+        case ConnectFailure.tls || ConnectFailure.other:
+          if (e.cause case final cause?) return explain(cause, p);
+          return l10n.seeTheErrorDetailsAbove;
+      }
+    }
+    // Texts of the operating system and of BoringSSL, which are in English.
     final text = '$e'.toLowerCase();
-    if (e is FormatException && text.contains('no host')) {
-      return 'Enter the broker host name or IP address.';
+    if (p.host.trim().isEmpty) {
+      return l10n.enterTheBrokerHostNameOr;
     }
     if (text.contains('failed host lookup') ||
         text.contains('no address associated') ||
         text.contains('nodename nor servname') ||
         text.contains('no addresses')) {
-      return 'The host name could not be resolved. Check the spelling, your '
-          'network connection, and whether the broker is only reachable on a '
-          'local network or VPN.';
+      return l10n.theHostNameCouldNotBe;
     }
     if (text.contains('connection refused')) {
-      return 'The host is reachable but nothing accepts connections on port '
-          '${p.port}. Check the port (1883 TCP, 8883 TLS, 8080/8083 WS, '
-          '8084/443 WSS are common) and that the broker is running.';
+      return l10n.theHostIsReachableButNothing(p.port);
     }
     if (e is TimeoutException ||
         text.contains('timed out') ||
@@ -422,61 +428,55 @@ class ConnectionDiagnostics extends ChangeNotifier {
         text.contains('no route to host')) {
       if (defaultTargetPlatform == TargetPlatform.iOS &&
           BrokerAddress.isLocal(p.host)) {
-        return 'No response. Check in the iOS settings that MqttEye may use '
-            'the local network (Privacy & Security, Local Network), and that '
-            'the phone is on the same Wi-Fi as the broker.';
+        return l10n.noResponseCheckInTheIos;
       }
-      return 'No response. A firewall, VPN or mobile network may block port '
-          '${p.port}, or the host is down. Try another network, or port 443 '
-          'with secure WebSockets.';
+      return l10n.noResponseAFirewallVpnOr(p.port);
     }
     if (text.contains('hostname mismatch') || text.contains('hostname')) {
-      return 'The certificate was issued for a different host name. Connect '
-          'using the name in the certificate (see Subject), not an IP address.';
+      return l10n.theCertificateWasIssuedForA;
     }
     if (text.contains('certificate_verify_failed') ||
         text.contains('self signed') ||
         text.contains('unable to get local issuer') ||
         text.contains('certificate has expired')) {
       return text.contains('expired')
-          ? 'The server certificate has expired. Renew it on the broker.'
-          : 'The server certificate is not trusted. Load the CA certificate '
-                'that signed it (Certificates, in the connection settings), or enable '
-                '"Accept any certificate" for testing.';
+          ? l10n.theServerCertificateHasExpiredRenew
+          : l10n.theServerCertificateIsNotTrusted;
     }
     if (text.contains('wrong_version_number') ||
         text.contains('wrong version number') ||
         text.contains('record_too_large') ||
         text.contains('unknown protocol')) {
-      return 'The server is not speaking TLS on this port. Use plain TCP '
-          '(usually port 1883) or the broker\'s TLS port (usually 8883).';
+      return l10n.theServerIsNotSpeakingTls;
     }
     if (text.contains('handshake') &&
         (text.contains('certificate') || text.contains('alert'))) {
-      return 'The TLS handshake was rejected. If the broker requires a client '
-          'certificate (mutual TLS), load it with its private key.';
+      return l10n.theTlsHandshakeWasRejectedIf;
     }
+    // Refusals as the MQTT libraries word them.
     if (text.contains('bad username or password') ||
         text.contains('not authorized') ||
         text.contains('bad user name')) {
-      return 'The broker rejected the credentials. Check username/password '
-          '(or the SAS key / client certificate for cloud brokers).';
+      return _credentials;
     }
     if (text.contains('identifier rejected') ||
         text.contains('client identifier not valid')) {
-      return 'The broker rejected the client ID. Some brokers require a '
-          'specific ID (e.g. the device/thing name) or limit its length.';
+      return _clientIdAdvice;
     }
     if (text.contains('unacceptable protocol') ||
         text.contains('unsupported protocol version')) {
-      return 'The broker does not support MQTT ${p.version.label}. Try the '
-          'other MQTT version in the connection settings.';
+      return _protocol(p);
     }
     if (text.contains('broken pipe') || text.contains('connection reset')) {
-      return 'The broker closed the connection. Common causes: a required '
-          'client certificate is missing, the client ID is already in use, or '
-          'the broker rejects the protocol version.';
+      return l10n.theBrokerClosedTheConnectionCommon;
     }
-    return 'See the error details above.';
+    return l10n.seeTheErrorDetailsAbove;
   }
+
+  static String get _credentials => l10n.theBrokerRejectedTheCredentialsCheck;
+
+  static String get _clientIdAdvice => l10n.theBrokerRejectedTheClientId;
+
+  static String _protocol(ConnectionProfile p) =>
+      l10n.theBrokerDoesNotSupportMqtt(p.version.label);
 }

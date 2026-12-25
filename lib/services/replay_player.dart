@@ -7,6 +7,7 @@ import '../models/mqtt_message.dart';
 import 'broker_session.dart';
 import 'mqtt_transport.dart';
 import 'recorder.dart';
+import '../l10n/l10n.dart';
 
 /// Re-publishes a recording to a connected broker, preserving the original
 /// timing (scaled by [speed]).
@@ -49,7 +50,7 @@ class ReplayPlayer extends ChangeNotifier {
     running = true;
     late final automation = Automation(
       kind: AutomationKind.replay,
-      label: 'Replaying a recording',
+      label: l10n.replayingARecording,
       stop: stop,
     );
     _stop = false;
@@ -79,7 +80,7 @@ class ReplayPlayer extends ChangeNotifier {
         }
         prev = m.timestamp;
         if (!target.isConnected) {
-          error = 'Target disconnected';
+          error = l10n.targetDisconnected;
           break;
         }
         target.publish(_request(m), confirmed: confirmed);
@@ -94,7 +95,7 @@ class ReplayPlayer extends ChangeNotifier {
     } finally {
       if (error != null) {
         target.showNotice(
-          'Replay stopped after $sent of $total messages: $error',
+          l10n.replayStoppedAfterOfMessages(sent, total, error!),
         );
       }
       target.removeReplay(automation);

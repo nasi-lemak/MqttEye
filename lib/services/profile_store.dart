@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/foreign_import.dart';
 import '../models/connection_profile.dart';
+import '../l10n/l10n.dart';
 
 /// Key/value storage for secrets (passwords, private keys).
 abstract class SecretStore {
@@ -187,10 +188,10 @@ class ProfileStore extends ChangeNotifier {
     });
     var out = encode();
     for (final (key, label) in [
-      ('templates', 'saved messages'),
+      ('templates', l10n.savedMessages),
       ('dashboard', 'dashboard'),
-      ('clientCertPem', 'client certificate'),
-      ('caCertPem', 'CA certificate'),
+      ('clientCertPem', l10n.clientCertificate),
+      ('caCertPem', l10n.caCertificate),
     ]) {
       if (out.length <= qrMaxLength) break;
       final v = j[key];
@@ -230,13 +231,13 @@ class ProfileStore extends ChangeNotifier {
     } else if (decoded is Map) {
       list = [decoded];
     } else {
-      throw const FormatException('Unrecognized profile format');
+      throw FormatException(l10n.unrecognizedProfileFormat);
     }
     var n = 0;
     for (final item in list) {
       if (item is! Map<String, dynamic>) continue;
       final p = ConnectionProfile.fromJson(item).copy(newIdentity: true)
-        ..name = item['name'] as String? ?? 'Imported';
+        ..name = item['name'] as String? ?? l10n.imported;
       await save(p);
       n++;
     }

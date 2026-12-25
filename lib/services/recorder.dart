@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import '../core/formatters.dart';
 import '../core/topic_matcher.dart';
 import '../models/mqtt_message.dart';
+import '../l10n/l10n.dart';
 
 /// Header of a recording file (first line).
 class RecordingInfo {
@@ -210,7 +211,7 @@ class RecordingReader {
       if (header == null) {
         header = jsonDecode(line) as Map<String, dynamic>;
         if (header['format'] != 'mqtteye.recording') {
-          throw const FormatException('Not an MqttEye recording');
+          throw FormatException(l10n.notAnMqtteyeRecording);
         }
         continue;
       }
@@ -220,7 +221,7 @@ class RecordingReader {
       final t = RegExp(r'"t":(\d+)').firstMatch(line)?.group(1);
       if (t != null) last = DateTime.fromMillisecondsSinceEpoch(int.parse(t));
     }
-    if (header == null) throw const FormatException('Empty recording');
+    if (header == null) throw FormatException(l10n.emptyRecording);
     final started = DateTime.parse(header['started'] as String);
     return RecordingInfo(
       file: file,

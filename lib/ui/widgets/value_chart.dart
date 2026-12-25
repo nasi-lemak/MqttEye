@@ -4,6 +4,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/formatters.dart';
+import '../../l10n/l10n.dart';
 
 class ChartPoint {
   const ChartPoint(this.time, this.value);
@@ -214,11 +215,13 @@ class MultiChart extends StatelessWidget {
 
     final all = active.first.points;
     return Semantics(
-      label:
-          'Chart from ${Fmt.time(all.first.time, millis: false)} to '
-          '${Fmt.time(all.last.time, millis: false)}, latest '
-          '${Fmt.number(all.last.value)}, lowest ${Fmt.number(ranges.first.$1)}, '
-          'highest ${Fmt.number(ranges.first.$2)}',
+      label: l10n.chartFromToLatestLowestHighest(
+        Fmt.time(all.first.time, millis: false),
+        Fmt.time(all.last.time, millis: false),
+        Fmt.number(all.last.value),
+        Fmt.number(ranges.first.$1),
+        Fmt.number(ranges.first.$2),
+      ),
       child: ExcludeSemantics(
         child: LineChart(
           LineChartData(

@@ -2,6 +2,7 @@
 // overflows, or when a button is too small or has no name.
 //
 // MQTTEYE_GALLERY=<directory> also writes a picture of each.
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -17,6 +18,7 @@ import 'package:mqtteye/services/app_lock.dart';
 import 'package:mqtteye/services/app_settings.dart';
 import 'package:mqtteye/services/baseline_store.dart';
 import 'package:mqtteye/services/broker_session.dart';
+import 'package:mqtteye/services/exporter.dart';
 import 'package:mqtteye/services/profile_store.dart';
 import 'package:mqtteye/services/recorder.dart';
 import 'package:mqtteye/services/session_manager.dart';
@@ -27,6 +29,7 @@ import 'package:mqtteye/ui/screens/compare_screen.dart';
 import 'package:mqtteye/ui/screens/connections_screen.dart';
 import 'package:mqtteye/ui/screens/decoders_screen.dart';
 import 'package:mqtteye/ui/screens/devices_screen.dart';
+import 'package:mqtteye/ui/screens/export_screen.dart';
 import 'package:mqtteye/ui/screens/kiosk_screen.dart';
 import 'package:mqtteye/ui/screens/map_screen.dart';
 import 'package:mqtteye/ui/screens/profile_editor_screen.dart';
@@ -185,6 +188,11 @@ final screens = <String, Build>{
       ended: DateTime(2026, 1, 1, 13, 4),
     ),
   ),
+  'export': (s) => ExportScreen(
+    source: ExportSource.messages(s.stream, name: s.profile.name),
+    formats: const [ExportFormat.json, ExportFormat.csv],
+    directory: Directory.systemTemp.createTempSync('mqtteye'),
+  ),
   'settings': (_) => const SettingsScreen(),
 };
 
@@ -196,13 +204,49 @@ const sizes = <String, (Size, double, Brightness)>{
   'tablet': (Size(1180, 820), 1, Brightness.light),
 };
 
+/// The tests have no fonts of the system to fall back to.
+ThemeData withChinese(ThemeData t) =>
+    t.copyWith(textTheme: t.textTheme.apply(fontFamilyFallback: ['Chinese']));
+
+/// The other languages in the two tightest sizes.
+final runs = [
+  for (final size in sizes.keys) (size, 'en'),
+  for (final language in appLanguages.keys)
+    if (language != 'en')
+      for (final size in ['small', 'large_text']) (size, language),
+];
+
+/// English texts that have a translation, to find any that slipped through.
+final untranslated = {
+  for (final language in ['zh', 'ms']) language: _englishOnly(language),
+};
+
+Set<String> _englishOnly(String language) {
+  Map<String, dynamic> read(String l) =>
+      jsonDecode(File('lib/l10n/app_$l.arb').readAsStringSync());
+  final english = read('en'), other = read(language);
+  final same = {
+    for (final e in other.entries)
+      if (e.value is String) e.value as String,
+  };
+  return {
+    for (final e in english.entries)
+      if (!e.key.startsWith('@') &&
+          !(e.value as String).contains('{') &&
+          !same.contains(e.value))
+        e.value as String,
+  };
+}
+
 void main() {
-  sizes.forEach((sizeName, config) {
-    final (size, scale, brightness) = config;
-    group(sizeName, () {
+  for (final (sizeName, language) in runs) {
+    final (size, scale, brightness) = sizes[sizeName]!;
+    group(language == 'en' ? sizeName : '${sizeName}_$language', () {
       screens.forEach((name, build) {
         testWidgets(name, (tester) async {
           await loadFonts();
+          useLanguage(Locale(language));
+          addTearDown(() => useLanguage(const Locale('en')));
           tester.view.physicalSize = size * 2;
           tester.view.devicePixelRatio = 2;
           tester.platformDispatcher.textScaleFactorTestValue = scale;
@@ -249,17 +293,31 @@ void main() {
                 ],
                 child: MaterialApp(
                   debugShowCheckedModeBanner: false,
-                  theme: brightness == Brightness.dark
-                      ? AppTheme.dark()
-                      : AppTheme.light(),
+                  theme: withChinese(
+                    brightness == Brightness.dark
+                        ? AppTheme.dark()
+                        : AppTheme.light(),
+                  ),
                   localizationsDelegates:
                       AppLocalizations.localizationsDelegates,
                   supportedLocales: AppLocalizations.supportedLocales,
+                  locale: Locale(language),
                   home: build(session),
                 ),
               ),
             ),
           );
+          if (name == 'export') {
+            // Prepared in an isolate and files, which need real time.
+            final busy = find.byType(LinearProgressIndicator);
+            for (var i = 0; i < 50 && busy.evaluate().isNotEmpty; i++) {
+              await tester.runAsync(
+                () => Future<void>.delayed(const Duration(milliseconds: 100)),
+              );
+              await tester.pump(const Duration(milliseconds: 400));
+            }
+            expect(busy, findsNothing);
+          }
           for (var i = 0; i < 4; i++) {
             await tester.pump(const Duration(milliseconds: 400));
           }
@@ -276,12 +334,28 @@ void main() {
               final png = await image.toByteData(
                 format: ui.ImageByteFormat.png,
               );
-              File('$gallery/${sizeName}_$name.png')
+              final prefix = language == 'en'
+                  ? sizeName
+                  : '${sizeName}_$language';
+              File('$gallery/${prefix}_$name.png')
                 ..createSync(recursive: true)
                 ..writeAsBytesSync(png!.buffer.asUint8List());
             });
           }
           expect(problems, isEmpty);
+          if (untranslated[language] case final english?) {
+            final shown = [
+              for (final e in find.byType(RichText).evaluate())
+                (e.widget as RichText).text.toPlainText(),
+            ];
+            expect(shown.where(english.contains), isEmpty);
+            if (gallery != null) {
+              File('$gallery/texts_$language.txt').writeAsStringSync(
+                shown.map((t) => '$name|${t.replaceAll('\n', ' ')}\n').join(),
+                mode: FileMode.append,
+              );
+            }
+          }
 
           final semantics = tester.ensureSemantics();
           await tester.pump();
@@ -295,7 +369,7 @@ void main() {
         });
       });
     });
-  });
+  }
 
   testWidgets('the size check notices a small button', (tester) async {
     final semantics = tester.ensureSemantics();

@@ -12,6 +12,7 @@ import '../../services/app_settings.dart';
 import '../../services/broker_session.dart';
 import '../widgets/value_chart.dart';
 import 'topic_detail_screen.dart';
+import '../../l10n/l10n.dart';
 
 /// A topic whose latest payload has a position.
 class _Located {
@@ -102,10 +103,10 @@ class _MapScreenState extends State<MapScreen> {
     final tiles = widget.showTiles && settings.mapImages;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Map'),
+        title: Text(l10n.mapView),
         actions: [
           IconButton(
-            tooltip: 'Show all',
+            tooltip: l10n.showAll,
             icon: const Icon(Icons.fit_screen_outlined),
             onPressed: () => _fit(_located()),
           ),
@@ -133,10 +134,8 @@ class _MapScreenState extends State<MapScreen> {
                   controller: _filter,
                   autocorrect: false,
                   decoration: InputDecoration(
-                    labelText: 'Topics',
-                    helperText:
-                        '${items.length} with a position · looks for lat/lon '
-                        '(lng, latitude…) and GeoJSON points',
+                    labelText: l10n.tabTopics,
+                    helperText: l10n.withAPositionLooksForLat(items.length),
                     isDense: true,
                   ),
                   onChanged: (_) => setState(() => _fitted = false),
@@ -146,7 +145,7 @@ class _MapScreenState extends State<MapScreen> {
                 child: Stack(
                   children: [
                     Semantics(
-                      label: 'Map with ${items.length} positions',
+                      label: l10n.mapWithPositions(items.length),
                       child: FlutterMap(
                         mapController: _map,
                         options: MapOptions(
@@ -194,8 +193,8 @@ class _MapScreenState extends State<MapScreen> {
                             ],
                           ),
                           if (tiles)
-                            const SimpleAttributionWidget(
-                              source: Text('OpenStreetMap contributors'),
+                            SimpleAttributionWidget(
+                              source: Text(l10n.openstreetmapContributors),
                             ),
                         ],
                       ),
@@ -207,26 +206,24 @@ class _MapScreenState extends State<MapScreen> {
                           padding: const EdgeInsets.all(12),
                           child: Card(
                             child: ListTile(
-                              title: const Text('Show streets?'),
-                              subtitle: const Text(
-                                'The images come from openstreetmap.org, '
-                                'which then sees which area you look at. '
-                                'Topics and values are not sent.',
+                              title: Text(l10n.showStreets),
+                              subtitle: Text(
+                                l10n.theImagesComeFromOpenstreetmapOrg,
                               ),
                               trailing: TextButton(
                                 onPressed: () => settings.mapImages = true,
-                                child: const Text('Show'),
+                                child: Text(l10n.showLabel),
                               ),
                             ),
                           ),
                         ),
                       ),
                     if (items.isEmpty)
-                      const Center(
+                      Center(
                         child: Card(
                           child: Padding(
-                            padding: EdgeInsets.all(16),
-                            child: Text('No topics with coordinates yet'),
+                            padding: const EdgeInsets.all(16),
+                            child: Text(l10n.noTopicsWithCoordinatesYet),
                           ),
                         ),
                       ),
@@ -242,7 +239,7 @@ class _MapScreenState extends State<MapScreen> {
                       title: Text(session.label(selected.topic)),
                       subtitle: Text(
                         '${selected.point} · ${Fmt.ago(selected.updated, DateTime.now())}'
-                        '${track.length >= 2 ? ' · track of ${track.length} points' : ''}',
+                        '${track.length >= 2 ? l10n.trackOfPoints(track.length) : ''}',
                       ),
                       trailing: FilledButton.tonal(
                         onPressed: () => Navigator.push(
@@ -254,7 +251,7 @@ class _MapScreenState extends State<MapScreen> {
                             ),
                           ),
                         ),
-                        child: const Text('Open'),
+                        child: Text(l10n.open),
                       ),
                     ),
                   ),

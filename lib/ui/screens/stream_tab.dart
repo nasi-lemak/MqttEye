@@ -10,6 +10,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/publish_safety.dart';
 import 'message_sheet.dart';
+import '../../l10n/l10n.dart';
 
 /// Chronological live log of every message, newest first.
 ///
@@ -177,10 +178,10 @@ class _StreamTabState extends State<StreamTab> {
                   ? EmptyState(
                       icon: Icons.format_list_bulleted,
                       title: total == 0
-                          ? 'No messages yet'
-                          : 'No messages match the filter',
+                          ? l10n.noMessagesYet
+                          : l10n.noMessagesMatchTheFilter,
                       message: total == 0
-                          ? 'Messages appear here as they arrive, newest first.'
+                          ? l10n.messagesAppearHereAsTheyArrive
                           : null,
                     )
                   : Stack(
@@ -223,8 +224,10 @@ class _StreamTabState extends State<StreamTab> {
                                 icon: const Icon(Icons.arrow_upward, size: 18),
                                 label: Text(
                                   _newWhileHeld == 0
-                                      ? 'Newest'
-                                      : '${Fmt.compact(_newWhileHeld)} new',
+                                      ? l10n.newest
+                                      : l10n.newLabel3(
+                                          Fmt.compact(_newWhileHeld),
+                                        ),
                                 ),
                               ),
                             ),
@@ -243,9 +246,9 @@ class _StreamTabState extends State<StreamTab> {
             Expanded(
               flex: 6,
               child: _selected == null
-                  ? const DetailPlaceholder(
+                  ? DetailPlaceholder(
                       icon: Icons.touch_app_outlined,
-                      text: 'Select a message to inspect it',
+                      text: l10n.selectAMessageToInspectIt,
                     )
                   : Padding(
                       padding: const EdgeInsets.only(top: 12),
@@ -265,10 +268,12 @@ class _StreamTabState extends State<StreamTab> {
   Widget _droppedNote(int dropped) => Padding(
     padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
     child: Text(
-      '${Fmt.compact(dropped)} older message${dropped == 1 ? '' : 's'} left '
-      'the stream, which holds ${Fmt.compact(session.streamLimit)} messages '
-      'or ${PayloadCodec.formatBytes(BrokerSession.maxStreamCost)}. To keep '
-      'everything, record to a file.',
+      l10n.olderMessageOlderMessagesLeftThe(
+        Fmt.compact(dropped),
+        Fmt.compact(session.streamLimit),
+        PayloadCodec.formatBytes(BrokerSession.maxStreamCost),
+        dropped,
+      ),
       style: Theme.of(context).textTheme.bodySmall
           ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
     ),
@@ -278,10 +283,10 @@ class _StreamTabState extends State<StreamTab> {
     final theme = Theme.of(context);
     final v = _view;
     final limits = [
-      if (!v.streamIncoming) 'published only',
-      if (!v.streamOutgoing) 'received only',
-      if (v.streamRetainedOnly) 'retained only',
-      if (v.streamPayloads) 'searching payloads',
+      if (!v.streamIncoming) l10n.publishedOnly,
+      if (!v.streamOutgoing) l10n.receivedOnly,
+      if (v.streamRetainedOnly) l10n.retainedOnly,
+      if (v.streamPayloads) l10n.searchingPayloads,
     ];
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 4, 4),
@@ -293,7 +298,7 @@ class _StreamTabState extends State<StreamTab> {
               Expanded(
                 child: FilterField(
                   controller: _filter,
-                  hint: 'Text or wildcard, e.g. home/#',
+                  hint: l10n.textOrWildcardEGHome,
                   onChanged: (q) {
                     v.streamQuery = q;
                     _refilter();
@@ -301,7 +306,7 @@ class _StreamTabState extends State<StreamTab> {
                 ),
               ),
               PopupMenuButton<VoidCallback>(
-                tooltip: 'Filter',
+                tooltip: l10n.filter,
                 icon: Icon(
                   Icons.filter_list,
                   color: limits.isEmpty ? null : theme.colorScheme.primary,
@@ -317,7 +322,7 @@ class _StreamTabState extends State<StreamTab> {
                       if (!v.streamIncoming) v.streamOutgoing = true;
                     },
                     checked: v.streamIncoming,
-                    child: const Text('Received'),
+                    child: Text(l10n.received),
                   ),
                   CheckedPopupMenuItem(
                     value: () {
@@ -325,17 +330,17 @@ class _StreamTabState extends State<StreamTab> {
                       if (!v.streamOutgoing) v.streamIncoming = true;
                     },
                     checked: v.streamOutgoing,
-                    child: const Text('Published here'),
+                    child: Text(l10n.publishedHere),
                   ),
                   CheckedPopupMenuItem(
                     value: () => v.streamRetainedOnly = !v.streamRetainedOnly,
                     checked: v.streamRetainedOnly,
-                    child: const Text('Retained only'),
+                    child: Text(l10n.retainedOnly2),
                   ),
                   CheckedPopupMenuItem(
                     value: () => v.streamPayloads = !v.streamPayloads,
                     checked: v.streamPayloads,
-                    child: const Text('Search in payloads'),
+                    child: Text(l10n.searchInPayloads),
                   ),
                   const PopupMenuDivider(),
                   PopupMenuItem(
@@ -343,7 +348,7 @@ class _StreamTabState extends State<StreamTab> {
                       session.clearStream();
                       if (v.pausedAt != null) v.pause(const []);
                     },
-                    child: const Text('Clear stream'),
+                    child: Text(l10n.clearStream),
                   ),
                 ],
               ),
@@ -354,8 +359,8 @@ class _StreamTabState extends State<StreamTab> {
             child: Text(
               [
                 shown == total
-                    ? '${Fmt.compact(total)} messages'
-                    : '${Fmt.compact(shown)} of ${Fmt.compact(total)} messages',
+                    ? l10n.messageMessages(Fmt.compact(total), total)
+                    : l10n.ofMessages(Fmt.compact(shown), Fmt.compact(total)),
                 ...limits,
               ].join(' · '),
               style: theme.textTheme.bodySmall?.copyWith(
@@ -415,7 +420,7 @@ class _StreamItem extends StatelessWidget {
                     Icons.north_east,
                     size: 14,
                     color: context.colors.outgoing,
-                    semanticLabel: 'Published here',
+                    semanticLabel: l10n.publishedHere,
                   ),
                   const SizedBox(width: 4),
                 ],
@@ -456,8 +461,8 @@ class _StreamItem extends StatelessWidget {
             Text(
               m.decoded.isEmpty
                   ? m.retain
-                        ? '(empty: deletes the retained message)'
-                        : '(empty)'
+                        ? l10n.emptyDeletesTheRetainedMessage
+                        : l10n.emptyPlaceholder
                   : PayloadCodec.preview(m.decoded, m.payload, maxLength: 240),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,

@@ -7,6 +7,7 @@ import '../../services/broker_session.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/topic_field.dart';
+import '../../l10n/l10n.dart';
 
 /// Opens the editor for [tile], or for a new tile (optionally for [topic]).
 Future<void> showTileEditor(
@@ -120,12 +121,12 @@ class _TileEditorState extends State<_TileEditor> with UnsavedEdits {
                   children: [
                     Expanded(
                       child: Text(
-                        widget.original == null ? 'Add tile' : 'Edit tile',
+                        widget.original == null ? l10n.addTile : l10n.editTile,
                         style: theme.textTheme.titleLarge,
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Close',
+                      tooltip: l10n.close,
                       icon: const Icon(Icons.close),
                       onPressed: () => Navigator.maybePop(context),
                     ),
@@ -160,23 +161,23 @@ class _TileEditorState extends State<_TileEditor> with UnsavedEdits {
                 ),
                 TextFormField(
                   initialValue: t.title,
-                  decoration: const InputDecoration(labelText: 'Title'),
+                  decoration: InputDecoration(labelText: l10n.title),
                   onSaved: (v) => t.title = v!.trim(),
                 ),
                 const SizedBox(height: 12),
                 TopicField(
                   controller: _topic,
                   topics: () => widget.session.tree.allTopicNames,
-                  label: _needsState ? 'State topic' : 'Topic',
+                  label: _needsState ? l10n.stateTopic : l10n.topic,
                   helper: _needsState
-                      ? 'Where the current value is read from'
-                      : 'Where commands are published',
+                      ? l10n.whereTheCurrentValueIsRead
+                      : l10n.whereCommandsArePublished,
                   onChanged: (_) => setState(() {}),
                   validator: (v) {
                     final s = v?.trim() ?? '';
                     if (s.isEmpty) {
                       return _needsState || t.commandTopic.trim().isEmpty
-                          ? 'Required'
+                          ? l10n.requiredLabel
                           : null;
                     }
                     return TopicMatcher.validateTopic(s);
@@ -188,9 +189,9 @@ class _TileEditorState extends State<_TileEditor> with UnsavedEdits {
                     controller: _field,
                     autocorrect: false,
                     style: AppTheme.mono(context, size: 14),
-                    decoration: const InputDecoration(
-                      labelText: 'JSON field (optional)',
-                      hintText: 'e.g. state or sensor.temperature',
+                    decoration: InputDecoration(
+                      labelText: l10n.jsonFieldOptional,
+                      hintText: l10n.eGStateOrSensorTemperature,
                     ),
                     onChanged: (_) => setState(() {}),
                   ),
@@ -221,8 +222,8 @@ class _TileEditorState extends State<_TileEditor> with UnsavedEdits {
                   TextFormField(
                     key: ValueKey('unit$_convVersion'),
                     initialValue: t.unit,
-                    decoration: const InputDecoration(
-                      labelText: 'Unit',
+                    decoration: InputDecoration(
+                      labelText: l10n.unit,
                       hintText: '°C, %, W…',
                     ),
                     onChanged: (v) => t.unit = v.trim(),
@@ -234,13 +235,13 @@ class _TileEditorState extends State<_TileEditor> with UnsavedEdits {
                   const SizedBox(height: 12),
                   Row(
                     children: [
-                      Expanded(child: _num('Min', t.min, (v) => t.min = v)),
+                      Expanded(child: _num(l10n.min, t.min, (v) => t.min = v)),
                       const SizedBox(width: 8),
-                      Expanded(child: _num('Max', t.max, (v) => t.max = v)),
+                      Expanded(child: _num(l10n.max, t.max, (v) => t.max = v)),
                       if (t.type == TileType.slider) ...[
                         const SizedBox(width: 8),
                         Expanded(
-                          child: _num('Step', t.step, (v) => t.step = v),
+                          child: _num(l10n.step2, t.step, (v) => t.step = v),
                         ),
                       ],
                     ],
@@ -253,8 +254,8 @@ class _TileEditorState extends State<_TileEditor> with UnsavedEdits {
                       Expanded(
                         child: TextFormField(
                           initialValue: t.onPayload,
-                          decoration: const InputDecoration(
-                            labelText: 'On payload',
+                          decoration: InputDecoration(
+                            labelText: l10n.onPayload,
                           ),
                           onSaved: (v) => t.onPayload = v!,
                         ),
@@ -263,8 +264,8 @@ class _TileEditorState extends State<_TileEditor> with UnsavedEdits {
                       Expanded(
                         child: TextFormField(
                           initialValue: t.offPayload,
-                          decoration: const InputDecoration(
-                            labelText: 'Off payload',
+                          decoration: InputDecoration(
+                            labelText: l10n.offPayload,
                           ),
                           onSaved: (v) => t.offPayload = v!,
                         ),
@@ -277,9 +278,9 @@ class _TileEditorState extends State<_TileEditor> with UnsavedEdits {
                       Expanded(
                         child: TextFormField(
                           initialValue: t.stateOn,
-                          decoration: const InputDecoration(
-                            labelText: 'State when on',
-                            hintText: 'Same as on payload',
+                          decoration: InputDecoration(
+                            labelText: l10n.stateWhenOn,
+                            hintText: l10n.sameAsOnPayload,
                           ),
                           onSaved: (v) => t.stateOn = v!.trim(),
                         ),
@@ -288,9 +289,9 @@ class _TileEditorState extends State<_TileEditor> with UnsavedEdits {
                       Expanded(
                         child: TextFormField(
                           initialValue: t.stateOff,
-                          decoration: const InputDecoration(
-                            labelText: 'State when off',
-                            hintText: 'Same as off payload',
+                          decoration: InputDecoration(
+                            labelText: l10n.stateWhenOff,
+                            hintText: l10n.sameAsOffPayload,
                           ),
                           onSaved: (v) => t.stateOff = v!.trim(),
                         ),
@@ -299,23 +300,23 @@ class _TileEditorState extends State<_TileEditor> with UnsavedEdits {
                   ),
                 ],
                 if (t.type.isControl) ...[
-                  const SectionHeader(
-                    'Command',
-                    padding: EdgeInsets.fromLTRB(0, 20, 0, 8),
+                  SectionHeader(
+                    l10n.command,
+                    padding: const EdgeInsets.fromLTRB(0, 20, 0, 8),
                   ),
                   TextFormField(
                     initialValue: t.commandTopic,
                     autocorrect: false,
                     style: AppTheme.mono(context, size: 14),
                     decoration: InputDecoration(
-                      labelText: 'Command topic',
+                      labelText: l10n.commandTopic,
                       hintText: _topic.text.isEmpty
                           ? 'devices/lamp/set'
                           : _topic.text,
                       helperText:
                           t.type == TileType.button || t.type == TileType.text
                           ? null
-                          : 'Leave empty to publish to the state topic',
+                          : l10n.leaveEmptyToPublishToThe,
                     ),
                     onChanged: (v) => t.commandTopic = v,
                     validator: (v) {
@@ -335,12 +336,14 @@ class _TileEditorState extends State<_TileEditor> with UnsavedEdits {
                       maxLines: 4,
                       decoration: InputDecoration(
                         labelText: t.type == TileType.button
-                            ? 'Payload'
-                            : 'Payload template',
+                            ? l10n.payload
+                            : l10n.payloadTemplate,
                         hintText: t.type == TileType.button
                             ? 'ON'
                             : '{"brightness": {{value}}}',
-                        helperText: t.type == TileType.button ? null : '{{value}} is replaced; empty sends the value as is',
+                        helperText: t.type == TileType.button
+                            ? null
+                            : l10n.isReplacedEmptySendsTheValue('{{value}}'),
                       ),
                       onSaved: (v) => t.payload = v!,
                     ),
@@ -365,7 +368,7 @@ class _TileEditorState extends State<_TileEditor> with UnsavedEdits {
                             setState(() => t.qos = s.first),
                       ),
                       const Spacer(),
-                      const Text('Retain'),
+                      Text(l10n.retain),
                       Switch(
                         value: t.retain,
                         onChanged: (v) => setState(() => t.retain = v),
@@ -374,18 +377,15 @@ class _TileEditorState extends State<_TileEditor> with UnsavedEdits {
                   ),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Ask before sending'),
-                    subtitle: const Text(
-                      'For things like doors, locks or pumps, where a mistaken tap '
-                      'matters',
-                    ),
+                    title: Text(l10n.askBeforeSending),
+                    subtitle: Text(l10n.forThingsLikeDoorsLocksOr),
                     value: t.confirm,
                     onChanged: (v) => setState(() => t.confirm = v),
                   ),
                 ],
-                const SectionHeader(
-                  'Look',
-                  padding: EdgeInsets.fromLTRB(0, 20, 0, 8),
+                SectionHeader(
+                  l10n.look,
+                  padding: const EdgeInsets.fromLTRB(0, 20, 0, 8),
                 ),
                 SizedBox(
                   height: 34,
@@ -425,14 +425,14 @@ class _TileEditorState extends State<_TileEditor> with UnsavedEdits {
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Full width'),
+                  title: Text(l10n.fullWidth),
                   value: t.wide,
                   onChanged: (v) => setState(() => t.wide = v),
                 ),
                 if (widget.session.pages.length > 1)
                   DropdownButtonFormField<String>(
                     initialValue: widget.session.pageOf(t),
-                    decoration: const InputDecoration(labelText: 'Page'),
+                    decoration: InputDecoration(labelText: l10n.page),
                     items: [
                       for (final p in widget.session.pages)
                         DropdownMenuItem(value: p.id, child: Text(p.name)),
@@ -452,10 +452,10 @@ class _TileEditorState extends State<_TileEditor> with UnsavedEdits {
                           Navigator.pop(context);
                         },
                         icon: const Icon(Icons.delete_outline),
-                        label: const Text('Delete'),
+                        label: Text(l10n.delete),
                       ),
                     const Spacer(),
-                    FilledButton(onPressed: _save, child: const Text('Save')),
+                    FilledButton(onPressed: _save, child: Text(l10n.save)),
                   ],
                 ),
               ],
@@ -478,29 +478,28 @@ class _TileEditorState extends State<_TileEditor> with UnsavedEdits {
       _convVersion++;
     });
     return [
-      const SectionHeader(
-        'Conversion',
-        padding: EdgeInsets.fromLTRB(0, 20, 0, 4),
+      SectionHeader(
+        l10n.conversion,
+        padding: const EdgeInsets.fromLTRB(0, 20, 0, 4),
       ),
       Text(
-        'Shown value = reported × multiply + add. For raw readings, other '
-        'units or percentages.',
+        l10n.shownValueReportedMultiplyAddFor,
         style: Theme.of(context).textTheme.bodySmall,
       ),
       const SizedBox(height: 8),
       Row(
         key: ValueKey('conv$_convVersion'),
         children: [
-          Expanded(child: _num('Multiply', t.scale, (v) => t.scale = v)),
+          Expanded(child: _num(l10n.multiply, t.scale, (v) => t.scale = v)),
           const SizedBox(width: 8),
-          Expanded(child: _num('Add', t.offset, (v) => t.offset = v)),
+          Expanded(child: _num(l10n.add, t.offset, (v) => t.offset = v)),
           const SizedBox(width: 8),
           Expanded(
             child: DropdownButtonFormField<int?>(
               initialValue: t.decimals,
-              decoration: const InputDecoration(labelText: 'Decimals'),
+              decoration: InputDecoration(labelText: l10n.decimals),
               items: [
-                const DropdownMenuItem(value: null, child: Text('Auto')),
+                DropdownMenuItem(value: null, child: Text(l10n.auto)),
                 for (var i = 0; i <= 4; i++)
                   DropdownMenuItem(value: i, child: Text('$i')),
               ],
@@ -515,11 +514,11 @@ class _TileEditorState extends State<_TileEditor> with UnsavedEdits {
         runSpacing: 4,
         children: [
           ActionChip(
-            label: const Text('°C to °F'),
+            label: Text(l10n.cToF),
             onPressed: () => preset(1.8, 32, '°F'),
           ),
           ActionChip(
-            label: const Text('°F to °C'),
+            label: Text(l10n.fToC),
             onPressed: () => preset(5 / 9, -160 / 9, '°C'),
           ),
           ActionChip(
@@ -527,11 +526,11 @@ class _TileEditorState extends State<_TileEditor> with UnsavedEdits {
             onPressed: () => preset(0.001, 0),
           ),
           ActionChip(
-            label: const Text('0–1 to %'),
+            label: Text(l10n.to2),
             onPressed: () => preset(100, 0, '%'),
           ),
           ActionChip(
-            label: const Text('No conversion'),
+            label: Text(l10n.noConversion),
             onPressed: () => preset(1, 0),
           ),
         ],
@@ -548,7 +547,7 @@ class _TileEditorState extends State<_TileEditor> with UnsavedEdits {
           signed: true,
         ),
         validator: (v) =>
-            double.tryParse(v?.trim() ?? '') == null ? 'Number' : null,
+            double.tryParse(v?.trim() ?? '') == null ? l10n.number : null,
         onSaved: (v) => set(double.parse(v!.trim())),
       );
 

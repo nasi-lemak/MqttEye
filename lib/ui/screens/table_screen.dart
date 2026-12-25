@@ -12,6 +12,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/topic_field.dart';
 import 'topic_detail_screen.dart';
+import '../../l10n/l10n.dart';
 
 /// Every topic matching a wildcard filter side by side, e.g. all
 /// `sensors/+/temperature` values in one sortable table.
@@ -65,7 +66,7 @@ class _TableScreenState extends State<TableScreen> {
         ? null
         : TopicMatcher.validateFilter(_filter.text.trim());
     return Scaffold(
-      appBar: AppBar(title: const Text('Table view')),
+      appBar: AppBar(title: Text(l10n.tableView)),
       body: ListenableBuilder(
         listenable: session,
         builder: (context, _) {
@@ -89,7 +90,7 @@ class _TableScreenState extends State<TableScreen> {
 
           final columns = <DataColumn>[
             DataColumn(
-              label: const Text('Topic'),
+              label: Text(l10n.topic),
               onSort: (_, asc) => setState(() {
                 _sortColumn = -1;
                 _ascending = asc;
@@ -97,7 +98,7 @@ class _TableScreenState extends State<TableScreen> {
             ),
             for (var i = 0; i < (fields.isEmpty ? 1 : fields.length); i++)
               DataColumn(
-                label: Text(fields.isEmpty ? 'Value' : fields[i]),
+                label: Text(fields.isEmpty ? l10n.value : fields[i]),
                 numeric:
                     rows.isNotEmpty &&
                     rows.every(
@@ -109,7 +110,7 @@ class _TableScreenState extends State<TableScreen> {
                 }),
               ),
             DataColumn(
-              label: const Text('Updated'),
+              label: Text(l10n.updated),
               onSort: (_, asc) => setState(() {
                 _sortColumn = -2;
                 _ascending = asc;
@@ -130,10 +131,9 @@ class _TableScreenState extends State<TableScreen> {
                 child: TopicField(
                   controller: _filter,
                   topics: () => session.tree.allTopicNames,
-                  label: 'Topic filter',
+                  label: l10n.topicFilter,
                   hint: 'sensors/+/temperature',
-                  helper:
-                      filterError ?? '+ matches one level, # everything below',
+                  helper: filterError ?? l10n.matchesOneLevelEverythingBelow,
                   onChanged: (_) => setState(() {}),
                 ),
               ),
@@ -142,10 +142,10 @@ class _TableScreenState extends State<TableScreen> {
                 child: TextField(
                   controller: _fields,
                   autocorrect: false,
-                  decoration: const InputDecoration(
-                    labelText: 'JSON fields (columns)',
+                  decoration: InputDecoration(
+                    labelText: l10n.jsonFieldsColumns,
                     hintText: 'temperature, humidity, battery',
-                    helperText: 'Empty shows the whole payload',
+                    helperText: l10n.emptyShowsTheWholePayload,
                   ),
                   onChanged: (_) => setState(() {}),
                 ),
@@ -171,8 +171,8 @@ class _TableScreenState extends State<TableScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
                 child: Text(
                   _filter.text.trim().isEmpty
-                      ? 'Enter a filter to compare topics side by side.'
-                      : '${rows.length} matching topic${rows.length == 1 ? '' : 's'}',
+                      ? l10n.enterAFilterToCompareTopics
+                      : l10n.matchingTopicMatchingTopics(rows.length),
                   style: theme.textTheme.labelMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -245,11 +245,11 @@ class _TableScreenState extends State<TableScreen> {
                   ),
                 )
               else if (_filter.text.trim().isNotEmpty && filterError == null)
-                const SizedBox(
+                SizedBox(
                   height: 240,
                   child: EmptyState(
                     icon: Icons.table_rows_outlined,
-                    title: 'No matching topics yet',
+                    title: l10n.noMatchingTopicsYet,
                   ),
                 ),
             ],

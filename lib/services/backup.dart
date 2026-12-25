@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:cryptography/cryptography.dart';
 
 import '../models/connection_profile.dart';
+import '../l10n/l10n.dart';
 
 /// Everything needed to move MqttEye to another phone, as one JSON file:
 /// connections with their dashboards, names, alerts, decoders, checks,
@@ -46,14 +47,14 @@ class Backup {
     try {
       j = jsonDecode(text);
     } on FormatException {
-      throw const FormatException('Not an MqttEye backup');
+      throw FormatException(l10n.notAnMqtteyeBackup);
     }
     if (j is! Map || j['format'] != format) {
-      throw const FormatException('Not an MqttEye backup');
+      throw FormatException(l10n.notAnMqtteyeBackup);
     }
     final version = j['version'];
     if (version is! int || version > 1) {
-      throw const FormatException('Backup from a newer version of MqttEye');
+      throw FormatException(l10n.backupFromANewerVersionOf);
     }
     return BackupContents._(
       created: DateTime.tryParse('${j['created']}'),
@@ -149,12 +150,10 @@ class BackupContents {
             e.key: e.value as Map<String, dynamic>,
       };
     } on SecretBoxAuthenticationError {
-      throw const FormatException('Wrong passphrase');
+      throw FormatException(l10n.wrongPassphrase);
     } catch (e) {
       if (e is FormatException) rethrow;
-      throw const FormatException(
-        'The encrypted part of the backup is damaged',
-      );
+      throw FormatException(l10n.theEncryptedPartOfTheBackup);
     }
   }
 

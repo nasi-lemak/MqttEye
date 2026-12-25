@@ -15,6 +15,7 @@ import 'package:mqtteye/models/dashboard.dart';
 import 'package:mqtteye/models/mqtt_message.dart';
 import 'package:mqtteye/services/broker_session.dart';
 import 'package:mqtteye/services/mqtt_transport.dart';
+import 'package:mqtteye/services/snapshot_store.dart';
 import 'package:mqtteye/ui/screens/connections_screen.dart';
 import 'package:mqtteye/ui/screens/kiosk_screen.dart';
 import 'package:mqtteye/ui/screens/profile_editor_screen.dart';
@@ -519,6 +520,48 @@ void main() {
     final end = tester.getRect(find.text('/temperature'));
     expect(end.right, lessThanOrEqualTo(531));
     expect(tester.widget<Text>(find.text('/temperature')).data, '/temperature');
+  });
+
+  testWidgets('a branch says what its number counts', (tester) async {
+    final (_, sessions, _) = await pumpApp(tester, profiles: [plant()]);
+    await tester.tap(find.text('Plant'));
+    await settle(tester);
+    FakeTransport.created.last
+      ..deliver('line/press/speed', '7')
+      ..deliver('line/press/heat', '8')
+      ..deliver('line/oven/heat', '9');
+    await settle(tester);
+    expect(find.text('3 topics'), findsOneWidget);
+    await leave(tester, sessions.dispose);
+  });
+
+  testWidgets('publishing with MQTT 3.1.1 says where MQTT 5 is', (
+    tester,
+  ) async {
+    for (final version in MqttVersion.values) {
+      final (_, sessions, _) = await pumpApp(
+        tester,
+        profiles: [plant()..version = version],
+      );
+      await tester.tap(find.text('Plant'));
+      await settle(tester);
+      await tester.tap(tab('Publish'));
+      await settle(tester);
+      expect(
+        find.textContaining('need MQTT 5', skipOffstage: false),
+        version == MqttVersion.v311 ? findsOneWidget : findsNothing,
+      );
+      await leave(tester, sessions.dispose);
+    }
+  });
+
+  test('an emptied topic is not brought back by the next start', () async {
+    final dir = Directory.systemTemp.createTempSync('mqtteye');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final store = SnapshotStore(dir);
+    final now = DateTime.now();
+    await store.save('p', [rec('kept', '1', now), rec('deleted', '', now)]);
+    expect((await store.load('p')).map((m) => m.topic), ['kept']);
   });
 
   test('lists show the measurement before the timestamp', () {

@@ -119,7 +119,7 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
                   ),
                 if (canPublish)
                   IconButton(
-                    tooltip: 'Publish to this topic',
+                    tooltip: l10n.publishToThisTopic,
                     icon: const Icon(Icons.send_outlined),
                     onPressed: () => showPublishSheet(
                       context,
@@ -137,11 +137,11 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
                 isScrollable:
                     MediaQuery.textScalerOf(context).scale(10) > 13 ||
                     MediaQuery.sizeOf(context).width < 350,
-                tabs: const [
-                  Tab(text: 'Value'),
-                  Tab(text: 'History'),
-                  Tab(text: 'Chart'),
-                  Tab(text: 'Diff'),
+                tabs: [
+                  Tab(text: l10n.value),
+                  Tab(text: l10n.history2),
+                  Tab(text: l10n.chart),
+                  Tab(text: l10n.diff),
                 ],
               ),
             ),
@@ -153,44 +153,44 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
                   StatusStrip(
                     icon: Icons.cloud_off,
                     color: context.colors.warning,
-                    text:
-                        'Not connected${session.offlineSince == null ? '' : ' since ${Fmt.time(session.offlineSince!, millis: false)}'}. '
-                        'No new messages can arrive.',
+                    text: l10n.notSelectSinceNoNewMessages(
+                      session.offlineSince == null
+                          ? 'none'
+                          : Fmt.time(session.offlineSince!, millis: false),
+                    ),
                   ),
                 if (_frozen != null)
                   StatusStrip(
                     icon: Icons.pause,
                     color: theme.colorScheme.primary,
-                    text:
-                        'Paused at ${Fmt.time(_frozen!.last.timestamp, millis: false)}'
-                        '${_newer(node) == 0 ? '' : ', ${_newer(node)} newer'}',
+                    text: l10n.pausedAtNewer(
+                      Fmt.time(_frozen!.last.timestamp, millis: false),
+                      _newer(node),
+                    ),
                     action: TextButton(
                       onPressed: _resume,
-                      child: const Text('Resume'),
+                      child: Text(l10n.resume),
                     ),
                   ),
                 if (session.checkFailures[widget.topic] case final f?)
                   StatusStrip(
                     icon: Icons.rule,
                     color: context.colors.danger,
-                    text:
-                        'Fails "${f.check.displayName}": '
-                        '${f.problems.join(' · ')}',
+                    text: l10n.fails(
+                      f.check.displayName,
+                      f.problems.join(' · '),
+                    ),
                   ),
                 Expanded(
                   child: node == null || history.isEmpty
                       ? EmptyState(
                           icon: Icons.layers_clear_outlined,
-                          title: 'No value',
+                          title: l10n.noValue,
                           message: node == null
                               ? session.wasDeleted(widget.topic)
-                                    ? 'The retained message was deleted from '
-                                          'the broker.'
-                                    : 'The data was cleared in this app. The '
-                                          'topic shows again when a message '
-                                          'arrives.'
-                              : 'Nothing was received on this topic itself, '
-                                    'only below it.',
+                                    ? l10n.theRetainedMessageWasDeletedFrom
+                                    : l10n.theDataWasClearedInThis
+                              : l10n.nothingWasReceivedOnThisTopic,
                         )
                       : TabBarView(
                           children: [
@@ -263,32 +263,32 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
       onSelected: (f) => f(),
       itemBuilder: (_) => [
         item(
-          'Copy topic',
-          () => copyToClipboard(context, widget.topic, what: 'Topic copied'),
+          l10n.copyTopic,
+          () => copyToClipboard(context, widget.topic, what: l10n.topicCopied),
         ),
-        item('Show in Stream', () {
+        item(l10n.showInStream, () {
           session.view.showInStream(widget.topic, WorkspaceTab.stream);
           if (!widget.embedded) returnToWorkspace(context, session);
         }),
-        item('Show in Topics', () {
+        item(l10n.showInTopics, () {
           session.view.showInTree(widget.topic, WorkspaceTab.topics);
           if (!widget.embedded) returnToWorkspace(context, session);
         }),
         const PopupMenuDivider(),
         item(
-          pinned ? 'Remove from dashboard' : 'Add to dashboard',
+          pinned ? l10n.removeFromDashboard : l10n.addToDashboard,
           () => togglePinWithUndo(context, session, widget.topic),
         ),
         item(
-          'Design a dashboard tile…',
+          l10n.designADashboardTile,
           () => showTileEditor(context, session, topic: widget.topic),
         ),
         item(
-          'Create alert…',
+          l10n.createAlert,
           () => showAlertRuleEditor(context, session, topic: widget.topic),
         ),
         item(
-          'Create decoder…',
+          l10n.createDecoder,
           () => Navigator.push(
             context,
             MaterialPageRoute(
@@ -298,12 +298,12 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
           ),
         ),
         item(
-          'Friendly name…',
+          l10n.friendlyName,
           () => renameTopic(context, session, widget.topic),
         ),
         if (node != null && node.hasValue)
           item(
-            'Export history…',
+            l10n.exportHistory,
             () => Navigator.push(
               context,
               MaterialPageRoute<void>(
@@ -321,13 +321,13 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
         if (canPublish) ...[
           if (SparkplugTopic.edgeNodeOf(widget.topic) != null)
             item(
-              'Request Sparkplug rebirth',
+              l10n.requestSparkplugRebirth,
               () => requestRebirth(context, session, widget.topic),
             ),
           if (node != null && node.hasValue) ...[
             const PopupMenuDivider(),
             item(
-              'Delete retained message',
+              l10n.deleteRetainedMessage,
               () => deleteRetainedWithConfirm(context, session, node),
             ),
           ],
@@ -350,15 +350,15 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
             children: [
               Expanded(
                 child: Text(switch (_compare.length) {
-                  0 => 'Hold two messages to compare them.',
-                  1 => 'Now pick the second one.',
-                  _ => 'Two picked. The Diff tab compares them.',
+                  0 => l10n.holdTwoMessagesToCompareThem,
+                  1 => l10n.nowPickTheSecondOne,
+                  _ => l10n.twoPickedTheDiffTabCompares,
                 }, style: muted),
               ),
               if (_compare.isNotEmpty)
                 TextButton(
                   onPressed: () => setState(_compare.clear),
-                  child: const Text('Clear'),
+                  child: Text(l10n.clear),
                 ),
             ],
           ),
@@ -382,9 +382,8 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
                     padding: const EdgeInsets.all(16),
                     child: Text(
                       gone > 0
-                          ? '${Fmt.compact(gone)} older messages are no longer '
-                                'in memory. Settings has the limit per topic.'
-                          : 'That is everything received since connecting.',
+                          ? l10n.olderMessagesAreNoLongerIn2(Fmt.compact(gone))
+                          : l10n.thatIsEverythingReceivedSinceConnecting,
                       style: muted,
                     ),
                   );
@@ -434,7 +433,7 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
                     Icons.north_east,
                     size: 14,
                     color: context.colors.outgoing,
-                    semanticLabel: 'Published here',
+                    semanticLabel: l10n.publishedHere,
                   ),
                   const SizedBox(width: 4),
                 ],
@@ -450,7 +449,7 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
                     Icons.history,
                     size: 14,
                     color: theme.colorScheme.onSurfaceVariant,
-                    semanticLabel: 'From an earlier session',
+                    semanticLabel: l10n.fromAnEarlierSession,
                   ),
                   const SizedBox(width: 6),
                 ],
@@ -464,7 +463,7 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
             const SizedBox(height: 2),
             Text(
               m.decoded.isEmpty
-                  ? '(empty)'
+                  ? l10n.emptyPlaceholder
                   : PayloadCodec.preview(m.decoded, m.payload),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
@@ -517,12 +516,10 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
       after ??= history.last;
     }
     if (before == null || after == null) {
-      return const EmptyState(
+      return EmptyState(
         icon: Icons.difference_outlined,
-        title: 'Nothing to compare yet',
-        message:
-            'The diff appears once this topic has received at least '
-            'two messages.',
+        title: l10n.nothingToCompareYet,
+        message: l10n.theDiffAppearsOnceThisTopic,
       );
     }
     final theme = Theme.of(context);
@@ -535,15 +532,17 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
           spacing: 12,
           children: [
             Text(
-              '${Fmt.time(before.timestamp)} to ${Fmt.time(after.timestamp)}, '
-              '${Fmt.interval(after.timestamp.difference(before.timestamp))} '
-              'apart',
+              l10n.toApart(
+                Fmt.time(before.timestamp),
+                Fmt.time(after.timestamp),
+                Fmt.interval(after.timestamp.difference(before.timestamp)),
+              ),
               style: theme.textTheme.bodyMedium,
             ),
             if (_compare.length == 2)
               TextButton(
                 onPressed: () => setState(_compare.clear),
-                child: const Text('Latest two'),
+                child: Text(l10n.latestTwo),
               ),
           ],
         ),
@@ -554,7 +553,7 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
   }
 }
 
-const noChange = 'Same as before';
+String get noChange => l10n.sameAsBefore;
 
 /// What differs between two payloads, in one line.
 String describeChange(MqttMessageRecord a, MqttMessageRecord b) {
@@ -570,15 +569,15 @@ String describeChange(MqttMessageRecord a, MqttMessageRecord b) {
         return s.length > 24 ? '${s.substring(0, 24)}…' : s;
       }
 
-      if (c.removed) return '${c.path} removed';
+      if (c.removed) return l10n.removed(c.path);
       return c.before == null
           ? '${c.path} ${v(c.after)}'
-          : '${c.path} was ${v(c.before)}, now ${v(c.after)}';
+          : l10n.wasNow(c.path, v(c.before), v(c.after));
     }
 
     final more = changes.length - 3;
     return '${changes.take(3).map(part).join(', ')}'
-        '${more > 0 ? ', $more more' : ''}';
+        '${more > 0 ? l10n.more2(more) : ''}';
   }
   final n = double.tryParse(a.decoded.text ?? '');
   final m = double.tryParse(b.decoded.text ?? '');
@@ -586,7 +585,7 @@ String describeChange(MqttMessageRecord a, MqttMessageRecord b) {
     final d = m - n;
     return '${d > 0 ? '+' : ''}${Fmt.number(d)}';
   }
-  return 'Changed';
+  return l10n.changed3;
 }
 
 bool _samePayload(MqttMessageRecord a, MqttMessageRecord b) {
@@ -629,7 +628,7 @@ class _ValueTab extends StatelessWidget {
           fieldActions: [
             (
               icon: Icons.show_chart,
-              label: 'Chart this field',
+              label: l10n.chartThisField,
               numeric: true,
               run: (path) => Navigator.push(
                 context,
@@ -643,7 +642,7 @@ class _ValueTab extends StatelessWidget {
             ),
             (
               icon: Icons.dashboard_customize_outlined,
-              label: 'Add to dashboard',
+              label: l10n.addToDashboard,
               numeric: false,
               run: (path) {
                 session.saveTile(
@@ -654,12 +653,12 @@ class _ValueTab extends StatelessWidget {
                     field: path,
                   ),
                 );
-                showSnack(context, 'Added to dashboard');
+                showSnack(context, l10n.addedToDashboard);
               },
             ),
             (
               icon: Icons.notifications_none,
-              label: 'Create alert…',
+              label: l10n.createAlert,
               numeric: false,
               run: (path) => showAlertRuleEditor(
                 context,
@@ -674,18 +673,25 @@ class _ValueTab extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text(switch (describeChange(prev, m)) {
-              noChange => 'Same as the message before.',
-              final c =>
-                'Before: ${prev.decoded.isEmpty ? '(empty)' : PayloadCodec.preview(prev.decoded, prev.payload, maxLength: 80)}'
-                    '${c == 'Changed' ? '' : ' ($c)'}',
+              final c when c == noChange => l10n.sameAsTheMessageBefore,
+              final c => l10n.before2(
+                prev.decoded.isEmpty
+                    ? l10n.emptyPlaceholder
+                    : PayloadCodec.preview(
+                        prev.decoded,
+                        prev.payload,
+                        maxLength: 80,
+                      ),
+                c == l10n.changed3 ? '' : ' ($c)',
+              ),
             }, style: muted),
           ),
         const SizedBox(height: 20),
-        const SectionHeader('Message', padding: EdgeInsets.only(bottom: 6)),
+        SectionHeader(l10n.message, padding: const EdgeInsets.only(bottom: 6)),
         MessageMetaTable(message: m),
-        FactRow('Received', Fmt.dateTime(m.timestamp)),
+        FactRow(l10n.received, Fmt.dateTime(m.timestamp)),
         const SizedBox(height: 16),
-        const SectionHeader('Timing', padding: EdgeInsets.only(bottom: 6)),
+        SectionHeader(l10n.timing, padding: const EdgeInsets.only(bottom: 6)),
         _TimingTable(node: node, history: history),
       ],
     );
@@ -730,8 +736,8 @@ class _FreshnessState extends State<_Freshness> {
     final m = widget.message;
     final age = DateTime.now().difference(m.timestamp);
     final ago = age.inSeconds < 1
-        ? 'just now'
-        : '${Fmt.shortDuration(age)} ago';
+        ? l10n.justNow
+        : l10n.ago3(Fmt.shortDuration(age));
     final usual = m.restored || m.retain
         ? null
         : QuietTopics.usualInterval(widget.node, recent: 20);
@@ -749,33 +755,33 @@ class _FreshnessState extends State<_Freshness> {
     final (icon, text, color) = m.restored
         ? (
             Icons.history,
-            'Saved from an earlier session, $ago. Nothing received since.',
+            l10n.savedFromAnEarlierSessionNothing(ago),
             theme.colorScheme.onSurfaceVariant,
           )
         : m.outgoing
         ? (
             Icons.north_east,
-            'Published from this app $ago',
+            l10n.publishedFromThisApp(ago),
             context.colors.outgoing,
           )
         : m.retain
         ? (
             Icons.inventory_2_outlined,
-            'Stored by the broker, delivered $ago. When it was published is '
-                'not known.',
+            l10n.storedByTheBrokerDeliveredWhen(ago),
             theme.colorScheme.onSurfaceVariant,
           )
         : late
         ? (
             Icons.timer_off_outlined,
-            'Received $ago. Messages usually come every '
-                '${Fmt.interval(usual)}, so this one is late.',
+            l10n.receivedMessagesUsuallyComeEverySo(ago, Fmt.interval(usual)),
             context.colors.warning,
           )
         : (
             Icons.sensors,
-            'Received $ago'
-                '${usual == null ? '' : ', usually every ${Fmt.interval(usual)}'}',
+            l10n.receivedUsuallyEvery(
+              ago,
+              usual == null ? 'none' : Fmt.interval(usual),
+            ),
             theme.colorScheme.onSurfaceVariant,
           );
     return Row(
@@ -815,12 +821,12 @@ class _TimingTable extends StatelessWidget {
     String ms(num v) => Fmt.interval(Duration(milliseconds: v.round()));
     return Column(
       children: [
-        FactRow('Messages', '${node.messageCount}'),
+        FactRow(l10n.messages, '${node.messageCount}'),
         if (gaps.isNotEmpty) ...[
-          FactRow('Usual interval', ms(gaps[gaps.length ~/ 2])),
-          FactRow('Shortest', ms(gaps.first)),
-          FactRow('Longest', ms(gaps.last)),
-          FactRow('Based on', 'the last ${live.length} live messages'),
+          FactRow(l10n.usualInterval, ms(gaps[gaps.length ~/ 2])),
+          FactRow(l10n.shortest, ms(gaps.first)),
+          FactRow(l10n.longest, ms(gaps.last)),
+          FactRow(l10n.basedOn, l10n.theLastLiveMessages(live.length)),
         ],
       ],
     );
@@ -854,12 +860,10 @@ class _ChartTabState extends State<_ChartTab> {
     ];
     final keys = <String>{for (final f in fieldsPer) ...f.keys}.toList();
     if (keys.isEmpty) {
-      return const EmptyState(
+      return EmptyState(
         icon: Icons.show_chart,
-        title: 'Nothing to chart',
-        message:
-            'Numbers, on/off values and numeric fields inside JSON can be '
-            'charted. This topic has none.',
+        title: l10n.nothingToChart,
+        message: l10n.numbersOnOffValuesAndNumeric,
       );
     }
     if (!keys.contains(_field)) _field = ChartFields.pick(fieldsPer);
@@ -892,13 +896,13 @@ class _ChartTabState extends State<_ChartTab> {
             key: ValueKey(field),
             initialValue: field,
             isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Field'),
+            decoration: InputDecoration(labelText: l10n.field),
             items: [
               for (final k in keys)
                 DropdownMenuItem(
                   value: k,
                   child: Text(
-                    k.isEmpty ? '(value)' : k,
+                    k.isEmpty ? l10n.wholeValue : k,
                     style: AppTheme.mono(context, size: 13),
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -912,29 +916,31 @@ class _ChartTabState extends State<_ChartTab> {
           spacing: 28,
           runSpacing: 8,
           children: [
-            stat('Latest', values.last),
-            stat('Lowest', values.reduce(min)),
-            stat('Highest', values.reduce(max)),
-            stat('Average', values.reduce((a, b) => a + b) / values.length),
+            stat(l10n.latest, values.last),
+            stat(l10n.lowest, values.reduce(min)),
+            stat(l10n.highest, values.reduce(max)),
+            stat(l10n.average, values.reduce((a, b) => a + b) / values.length),
           ],
         ),
         const SizedBox(height: 16),
         SizedBox(
           height: 260,
           child: points.length < 2
-              ? const Center(child: Text('One value so far.'))
+              ? Center(child: Text(l10n.oneValueSoFar))
               : ValueChart(points: points, stepped: _stepped),
         ),
         const SizedBox(height: 8),
         Text(
-          '${points.length} values'
-          '${gaps ? '. The line breaks where nothing arrived for a while.' : ''}',
+          l10n.selectTheLineBreaksWhereNothing(
+            points.length,
+            gaps ? 'yes' : 'no',
+          ),
           style: muted,
         ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: const Text('Hold each value until the next'),
-          subtitle: const Text('For topics that only send changes'),
+          title: Text(l10n.holdEachValueUntilTheNext),
+          subtitle: Text(l10n.forTopicsThatOnlySendChanges),
           value: _stepped,
           onChanged: (v) => setState(() => _stepped = v),
         ),
@@ -951,7 +957,7 @@ class _ChartTabState extends State<_ChartTab> {
               ),
             ),
             icon: const Icon(Icons.stacked_line_chart, size: 18),
-            label: const Text('Compare with other topics'),
+            label: Text(l10n.compareWithOtherTopics),
           ),
         ),
       ],

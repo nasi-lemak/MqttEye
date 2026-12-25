@@ -17,6 +17,7 @@ import '../widgets/common.dart';
 import 'diagnostics_screen.dart';
 import 'session_screen.dart';
 import 'subscriptions_screen.dart';
+import '../../l10n/l10n.dart';
 
 /// Create or edit a connection profile.
 class ProfileEditorScreen extends StatefulWidget {
@@ -123,7 +124,7 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
           // That section is not on screen.
         }
       }
-      showSnack(context, 'Check the marked fields', error: true);
+      showSnack(context, l10n.checkTheMarkedFields, error: true);
       return false;
     }
     form.save();
@@ -156,12 +157,8 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
       await showDialog<void>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Password not saved'),
-          content: const Text(
-            'The secure storage of this device refused the password or keys. '
-            'The connection works for now, but you will have to enter them '
-            'again after closing the app.',
-          ),
+          title: Text(l10n.passwordNotSaved),
+          content: Text(l10n.theSecureStorageOfThisDevice),
           actions: [
             FilledButton(
               onPressed: () => Navigator.pop(ctx),
@@ -193,9 +190,9 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
   Future<void> _leave() async {
     if (await confirm(
           context,
-          title: 'Discard changes?',
-          message: 'What you entered here is not saved.',
-          confirmLabel: 'Discard',
+          title: l10n.discardChanges,
+          message: l10n.whatYouEnteredHereIsNot,
+          confirmLabel: l10n.discard,
           destructive: true,
         ) &&
         mounted) {
@@ -214,7 +211,7 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(_isNew ? 'New connection' : 'Edit connection'),
+          title: Text(_isNew ? l10n.newConnection : l10n.editConnection),
         ),
         bottomNavigationBar: SafeArea(
           child: Padding(
@@ -234,7 +231,7 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
                       Expanded(
                         child: OutlinedButton(
                           onPressed: _save,
-                          child: const Text('Save'),
+                          child: Text(l10n.save),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -242,7 +239,7 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
                     Expanded(
                       child: FilledButton(
                         onPressed: () => _save(connect: _isNew),
-                        child: Text(_isNew ? 'Connect' : 'Save'),
+                        child: Text(_isNew ? l10n.connect : l10n.save),
                       ),
                     ),
                   ],
@@ -263,33 +260,29 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
             children: [
               if (_isNew) ..._presetSection(context),
               ..._brokerFields(context),
-              const SectionHeader('Sign-in'),
+              SectionHeader(l10n.signIn),
               ..._authFields(context),
-              const SectionHeader('Safety'),
+              SectionHeader(l10n.safety),
               SwitchListTile(
-                title: const Text('Read-only'),
-                subtitle: const Text(
-                  'Never publish on this connection, from any screen',
-                ),
+                title: Text(l10n.readOnly),
+                subtitle: Text(l10n.neverPublishOnThisConnectionFrom),
                 value: p.readOnly,
                 onChanged: (v) => _change(() => p.readOnly = v),
               ),
               SwitchListTile(
-                title: const Text('Production broker'),
-                subtitle: const Text(
-                  'Marked in red, and publishing asks for confirmation',
-                ),
+                title: Text(l10n.productionBroker),
+                subtitle: Text(l10n.markedInRedAndPublishingAsks),
                 value: p.production,
                 onChanged: (v) => _change(() => p.production = v),
               ),
               const SizedBox(height: 8),
               const Divider(),
               if (p.protocol.isSecure)
-                _section('Certificates', _tlsSummary, _tls, _tlsSection()),
+                _section(l10n.certificates, _tlsSummary, _tls, _tlsSection()),
               _section(
-                'Subscriptions',
+                l10n.subscriptions,
                 p.subscriptions.isEmpty
-                    ? 'None: nothing will be received'
+                    ? l10n.noneNothingWillBeReceived
                     : p.subscriptions
                           .where((s) => s.enabled)
                           .map((s) => s.filter)
@@ -298,19 +291,21 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
                 _subscriptions(context),
               ),
               _section(
-                'Protocol and session',
-                'MQTT ${p.version.label}, client ID ${p.clientId}'
-                    '${p.appendRandomSuffix ? '…' : ''}',
+                l10n.protocolAndSession,
+                l10n.mqttClientId(
+                  p.version.label,
+                  '${p.clientId}${p.appendRandomSuffix ? '…' : ''}',
+                ),
                 _connection,
                 _protocolFields(context),
               ),
               _section(
-                'Last will',
-                p.will.enabled ? p.will.topic : 'Off',
+                l10n.lastWill,
+                p.will.enabled ? p.will.topic : l10n.off,
                 _will,
                 _willFields(context),
               ),
-              _section('Colour', 'Shown in the list', null, [
+              _section(l10n.colour, l10n.shownInTheList, null, [
                 _pad(_colorPicker(theme)),
               ]),
               const SizedBox(height: 12),
@@ -320,7 +315,7 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
                   child: OutlinedButton.icon(
                     onPressed: _test,
                     icon: const Icon(Icons.network_check, size: 18),
-                    label: const Text('Check connection'),
+                    label: Text(l10n.checkConnection),
                   ),
                 ),
               ),
@@ -347,33 +342,33 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
     children: children,
   );
 
-  static const _protocolLabels = {
-    MqttProtocol.tcp: 'MQTT, not encrypted',
-    MqttProtocol.tls: 'MQTT with TLS',
-    MqttProtocol.ws: 'WebSocket, not encrypted',
-    MqttProtocol.wss: 'WebSocket with TLS',
+  static Map<MqttProtocol, String> get _protocolLabels => {
+    MqttProtocol.tcp: l10n.mqttNotEncrypted,
+    MqttProtocol.tls: l10n.mqttWithTls,
+    MqttProtocol.ws: l10n.websocketNotEncrypted,
+    MqttProtocol.wss: l10n.websocketWithTls,
   };
 
   List<Widget> _brokerFields(BuildContext context) {
     final theme = Theme.of(context);
     return [
-      const SectionHeader('Broker'),
+      SectionHeader(l10n.broker),
       _pad(
         TextFormField(
           controller: _host,
-          decoration: const InputDecoration(
-            labelText: 'Host or URL',
+          decoration: InputDecoration(
+            labelText: l10n.hostOrUrl,
             hintText: 'broker.example.com',
           ),
           keyboardType: TextInputType.url,
           autocorrect: false,
           validator: (v) {
             final t = v?.trim() ?? '';
-            if (t.isEmpty) return 'Enter the name or IP address of the broker';
-            if (t.contains('://')) return 'This address was not understood';
+            if (t.isEmpty) return l10n.enterTheNameOrIpAddress;
+            if (t.contains('://')) return l10n.thisAddressWasNotUnderstood;
             if (t.contains(RegExp(r'[\s/@]')) ||
                 ':'.allMatches(t).length == 1) {
-              return 'Only the host name or IP address';
+              return l10n.onlyTheHostNameOrIp;
             }
             return null;
           },
@@ -385,7 +380,7 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
           key: ValueKey(p.protocol),
           initialValue: p.protocol,
           isExpanded: true,
-          decoration: const InputDecoration(labelText: 'Transport'),
+          decoration: InputDecoration(labelText: l10n.transport),
           items: [
             for (final proto in MqttProtocol.values)
               DropdownMenuItem(
@@ -402,11 +397,11 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
       _pad(
         TextFormField(
           controller: _port,
-          decoration: const InputDecoration(labelText: 'Port'),
+          decoration: InputDecoration(labelText: l10n.port),
           keyboardType: TextInputType.number,
           validator: (v) {
             final n = int.tryParse(v?.trim() ?? '');
-            return n == null || n < 1 || n > 65535 ? '1 to 65535' : null;
+            return n == null || n < 1 || n > 65535 ? l10n.to65535 : null;
           },
         ),
       ),
@@ -414,8 +409,8 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
         _pad(
           TextFormField(
             controller: _path,
-            decoration: const InputDecoration(
-              labelText: 'WebSocket path',
+            decoration: InputDecoration(
+              labelText: l10n.websocketPath,
               hintText: '/mqtt',
             ),
             autocorrect: false,
@@ -424,9 +419,9 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
       _pad(
         TextFormField(
           initialValue: p.name,
-          decoration: const InputDecoration(
-            labelText: 'Name (optional)',
-            hintText: 'Same as the host',
+          decoration: InputDecoration(
+            labelText: l10n.nameOptional,
+            hintText: l10n.sameAsTheHost,
           ),
           textCapitalization: TextCapitalization.sentences,
           onSaved: (v) => p.name = v!.trim(),
@@ -443,8 +438,7 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
             }
             return _pad(
               Text(
-                'The password travels unencrypted to this host. Use TLS if '
-                'the broker offers it.',
+                l10n.thePasswordTravelsUnencryptedToThis,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: context.colors.warning,
                 ),
@@ -456,7 +450,7 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
   }
 
   Widget _eye() => IconButton(
-    tooltip: _showPassword ? 'Hide' : 'Show',
+    tooltip: _showPassword ? l10n.hideLabel : l10n.showLabel,
     icon: Icon(_showPassword ? Icons.visibility_off : Icons.visibility),
     onPressed: () => setState(() => _showPassword = !_showPassword),
   );
@@ -468,7 +462,7 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
       _pad(
         TextFormField(
           controller: _user,
-          decoration: const InputDecoration(labelText: 'Username (optional)'),
+          decoration: InputDecoration(labelText: l10n.usernameOptional),
           autocorrect: false,
           enableSuggestions: false,
           autofillHints: const [AutofillHints.username],
@@ -478,8 +472,8 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
         TextFormField(
           controller: _pass,
           decoration: InputDecoration(
-            labelText: 'Password (optional)',
-            helperText: "Kept in this device's secure storage",
+            labelText: l10n.passwordOptional,
+            helperText: l10n.keptInThisDevicesSecureStorage,
             suffixIcon: _eye(),
           ),
           obscureText: !_showPassword,
@@ -490,8 +484,8 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
       ),
     ],
     SwitchListTile(
-      title: const Text('Azure IoT Hub token'),
-      subtitle: const Text('Sign in with a device key instead'),
+      title: Text(l10n.azureIotHubToken),
+      subtitle: Text(l10n.signInWithADeviceKey),
       value: p.authMode == AuthMode.azureSas,
       onChanged: (v) =>
           _change(() => p.authMode = v ? AuthMode.azureSas : AuthMode.password),
@@ -504,7 +498,7 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
       _pad(
         DropdownButtonFormField<MqttVersion>(
           initialValue: p.version,
-          decoration: const InputDecoration(labelText: 'MQTT version'),
+          decoration: InputDecoration(labelText: l10n.mqttVersion),
           items: [
             for (final v in MqttVersion.values)
               DropdownMenuItem(value: v, child: Text(v.label)),
@@ -518,10 +512,10 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
           initialValue: p.clientId,
           decoration: InputDecoration(
             labelText: p.authMode == AuthMode.azureSas
-                ? 'Device ID'
-                : 'Client ID',
+                ? l10n.deviceId
+                : l10n.clientId,
             suffixIcon: IconButton(
-              tooltip: 'Generate',
+              tooltip: l10n.generate,
               icon: const Icon(Icons.casino_outlined),
               onPressed: () => _change(() {
                 p.clientId = ConnectionProfile.generateClientId();
@@ -535,30 +529,25 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
         ),
       ),
       SwitchListTile(
-        title: const Text('Add a random ending'),
-        subtitle: const Text(
-          'A broker allows each client ID only once. Keep this on unless the '
-          'broker expects an exact ID.',
-        ),
+        title: Text(l10n.addARandomEnding),
+        subtitle: Text(l10n.aBrokerAllowsEachClientId),
         value: p.appendRandomSuffix,
         onChanged: (v) => _change(() => p.appendRandomSuffix = v),
       ),
       SwitchListTile(
-        title: Text(isV5 ? 'Clean start' : 'Clean session'),
-        subtitle: const Text(
-          'Off: the broker keeps messages for this client ID while it is away',
-        ),
+        title: Text(isV5 ? l10n.cleanStart : l10n.cleanSession),
+        subtitle: Text(l10n.offTheBrokerKeepsMessagesFor),
         value: p.cleanSession,
         onChanged: (v) => _change(() => p.cleanSession = v),
       ),
       SwitchListTile(
-        title: const Text('Reconnect automatically'),
+        title: Text(l10n.reconnectAutomatically),
         value: p.autoReconnect,
         onChanged: (v) => _change(() => p.autoReconnect = v),
       ),
       _pad(
         _intField(
-          'Keep alive in seconds',
+          l10n.keepAliveInSeconds,
           p.keepAlive,
           0,
           65535,
@@ -567,7 +556,7 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
       ),
       _pad(
         _intField(
-          'Give up connecting after seconds',
+          l10n.giveUpConnectingAfterSeconds,
           p.connectTimeout,
           2,
           120,
@@ -577,7 +566,7 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
       if (isV5)
         _pad(
           _intField(
-            'Session expiry in seconds',
+            l10n.sessionExpiryInSeconds,
             p.sessionExpiry,
             0,
             0xFFFFFFFF,
@@ -591,11 +580,11 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
 
   List<Widget> _willFields(BuildContext context) => [
     SwitchListTile(
-      title: const Text('Register a last will'),
+      title: Text(l10n.registerALastWill),
       subtitle: Text(
         p.readOnly
-            ? 'Not used while the connection is read-only'
-            : 'The broker publishes this if the connection is lost',
+            ? l10n.notUsedWhileTheConnectionIs
+            : l10n.theBrokerPublishesThisIfThe,
       ),
       value: p.will.enabled,
       onChanged: (v) => _change(() => p.will.enabled = v),
@@ -604,7 +593,7 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
       _pad(
         TextFormField(
           initialValue: p.will.topic,
-          decoration: const InputDecoration(labelText: 'Will topic'),
+          decoration: InputDecoration(labelText: l10n.willTopic),
           autocorrect: false,
           validator: (v) => p.will.enabled
               ? TopicMatcher.validateTopic(v?.trim() ?? '')
@@ -615,7 +604,7 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
       _pad(
         TextFormField(
           initialValue: p.will.payload,
-          decoration: const InputDecoration(labelText: 'Will payload'),
+          decoration: InputDecoration(labelText: l10n.willPayload),
           maxLines: 3,
           minLines: 1,
           onSaved: (v) => p.will.payload = v!,
@@ -641,7 +630,7 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
         ),
       ),
       SwitchListTile(
-        title: const Text('Retain the will'),
+        title: Text(l10n.retainTheWill),
         value: p.will.retain,
         onChanged: (v) => _change(() => p.will.retain = v),
       ),
@@ -670,7 +659,7 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
             }
           },
           trailing: IconButton(
-            tooltip: 'Remove',
+            tooltip: l10n.remove,
             icon: const Icon(Icons.close),
             onPressed: () => _change(() => p.subscriptions.remove(s)),
           ),
@@ -690,7 +679,7 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
               }
             },
             icon: const Icon(Icons.add, size: 18),
-            label: const Text('Add subscription'),
+            label: Text(l10n.addSubscription),
           ),
         ),
       ),
@@ -704,7 +693,7 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
         Semantics(
           button: true,
           selected: p.color == c,
-          label: 'Colour ${i + 1}',
+          label: l10n.colour2(i + 1),
           child: InkResponse(
             onTap: () => _change(() => p.color = c),
             child: SizedBox.square(
@@ -732,9 +721,9 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
   );
 
   String get _tlsSummary => [
-    if (p.allowUntrusted) 'Not checked' else 'Checked',
-    if (_ca.text.isNotEmpty) 'own CA',
-    if (_cert.text.isNotEmpty || p.clientP12.isNotEmpty) 'client certificate',
+    if (p.allowUntrusted) l10n.notChecked else l10n.checked,
+    if (_ca.text.isNotEmpty) l10n.ownCa,
+    if (_cert.text.isNotEmpty || p.clientP12.isNotEmpty) l10n.clientCertificate,
   ].join(', ');
 
   @override
@@ -771,13 +760,13 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
         showSnack(
           context,
           c.pkcs12 != null
-              ? 'Loaded PKCS#12 bundle ${f.name}'
-              : 'Loaded ${f.name}',
+              ? l10n.loadedPkcs12Bundle(f.name)
+              : l10n.loaded(f.name),
         );
       }
     } catch (e) {
       if (mounted) {
-        showSnack(context, 'Could not read ${f.name}: $e', error: true);
+        showSnack(context, l10n.couldNotRead(f.name, e), error: true);
       }
     }
   }
@@ -829,8 +818,8 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
     return [
       ListTile(
         leading: Icon(_preset?.icon ?? Icons.hub_outlined),
-        title: Text(_preset?.name ?? 'Any MQTT broker'),
-        subtitle: const Text('Pick a service to fill in its usual settings'),
+        title: Text(_preset?.name ?? l10n.anyMqttBroker),
+        subtitle: Text(l10n.pickAServiceToFillIn),
         trailing: const Icon(Icons.arrow_drop_down),
         onTap: _pickPreset,
       ),
@@ -866,10 +855,8 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
       TextFormField(
         initialValue: p.sasKey,
         decoration: InputDecoration(
-          labelText: 'Device primary key',
-          helperText:
-              "Base64 key from IoT Hub, Devices. Kept in this device's secure "
-              'storage',
+          labelText: l10n.devicePrimaryKey,
+          helperText: l10n.base64KeyFromIotHubDevices,
           suffixIcon: _eye(),
         ),
         obscureText: !_showPassword,
@@ -877,11 +864,11 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
         enableSuggestions: false,
         validator: (v) {
           final t = v?.trim() ?? '';
-          if (t.isEmpty) return 'Required for SAS authentication';
+          if (t.isEmpty) return l10n.requiredForSasAuthentication;
           try {
             base64Decode(t);
           } on FormatException {
-            return 'Not valid Base64';
+            return l10n.notValidBase64;
           }
           return null;
         },
@@ -890,7 +877,7 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
     ),
     _pad(
       _intField(
-        'Token lifetime (minutes)',
+        l10n.tokenLifetimeMinutes,
         p.sasTtlMinutes,
         1,
         525600,
@@ -899,8 +886,7 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
     ),
     _pad(
       Text(
-        'Username is generated as <host>/<device ID>/?api-version=… and a '
-        'new SAS token is created on every connect.',
+        l10n.usernameIsGeneratedAsHostDevice,
         style: Theme.of(context).textTheme.bodySmall,
       ),
     ),
@@ -908,45 +894,41 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
 
   List<Widget> _tlsSection() => [
     SwitchListTile(
-      title: const Text('Accept any certificate'),
-      subtitle: const Text(
-        'Skips the check that this is really your broker. For a self-signed '
-        'broker, adding its CA certificate below is safer.',
-      ),
+      title: Text(l10n.acceptAnyCertificate),
+      subtitle: Text(l10n.skipsTheCheckThatThisIs),
       value: p.allowUntrusted,
       onChanged: (v) => _change(() => p.allowUntrusted = v),
     ),
     _pad(
       TextFormField(
         initialValue: p.alpn,
-        decoration: const InputDecoration(
-          labelText: 'ALPN protocols (optional)',
+        decoration: InputDecoration(
+          labelText: l10n.alpnProtocolsOptional,
           hintText: 'x-amzn-mqtt-ca',
-          helperText:
-              'Comma separated. AWS IoT Core on port 443 needs x-amzn-mqtt-ca',
+          helperText: l10n.commaSeparatedAwsIotCoreOn,
         ),
         autocorrect: false,
         onSaved: (v) => p.alpn = v!.trim(),
       ),
     ),
     _pem(
-      'CA certificate',
+      l10n.caCertificate,
       _ca,
-      'For brokers with a private or self-signed certificate',
+      l10n.forBrokersWithAPrivateOr,
       CertCheck.ca,
       () => _loadCertFile(forCa: true),
     ),
     _pem(
-      'Client certificate',
+      l10n.clientCertificate2,
       _cert,
-      'If the broker asks clients for one. Also reads .p12 and .pfx',
+      l10n.ifTheBrokerAsksClientsFor,
       CertCheck.certificate,
       () => _loadCertFile(forCa: false),
     ),
     _pem(
-      'Client private key',
+      l10n.clientPrivateKey,
       _key,
-      "Kept in this device's secure storage",
+      l10n.keptInThisDevicesSecureStorage,
       (t) => CertCheck.key(
         t,
         certificate: _cert.text,
@@ -959,13 +941,14 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
         Card(
           child: ListTile(
             leading: const Icon(Icons.key_outlined),
-            title: const Text('PKCS#12 client certificate'),
+            title: Text(l10n.pkcs12ClientCertificate),
             subtitle: Text(
-              '${(base64Decode(p.clientP12).length / 1024).toStringAsFixed(1)} KB · '
-              'kept in secure storage',
+              l10n.kbKeptInSecureStorage(
+                (base64Decode(p.clientP12).length / 1024).toStringAsFixed(1),
+              ),
             ),
             trailing: IconButton(
-              tooltip: 'Remove',
+              tooltip: l10n.remove,
               icon: const Icon(Icons.close),
               onPressed: () => _change(() => p.clientP12 = ''),
             ),
@@ -978,8 +961,8 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
           initialValue: p.clientKeyPassword,
           decoration: InputDecoration(
             labelText: p.clientP12.isNotEmpty
-                ? 'PKCS#12 / key password'
-                : 'Private key password',
+                ? l10n.pkcs12KeyPassword
+                : l10n.privateKeyPassword,
           ),
           obscureText: true,
           onChanged: (v) => p.clientKeyPassword = v,
@@ -1001,10 +984,10 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
         labelText: label,
         helperText: helper,
         helperMaxLines: 2,
-        hintText: 'Paste PEM or load a file',
+        hintText: l10n.pastePemOrLoadAFile,
         alignLabelWithHint: true,
         suffixIcon: IconButton(
-          tooltip: 'Load from file',
+          tooltip: l10n.loadFromFile,
           icon: const Icon(Icons.upload_file),
           onPressed: onLoad,
         ),
@@ -1031,7 +1014,7 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
     keyboardType: TextInputType.number,
     validator: (v) {
       final n = int.tryParse(v ?? '');
-      return n == null || n < min || n > max ? '$min to $max' : null;
+      return n == null || n < min || n > max ? l10n.to(min, max) : null;
     },
     onSaved: (v) {
       // Saved without validation by presets; keep the old value if invalid.

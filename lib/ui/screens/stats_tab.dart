@@ -12,6 +12,7 @@ import '../../services/broker_session.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'topic_detail_screen.dart';
+import '../../l10n/l10n.dart';
 
 /// Live traffic statistics, broker info and the connection log.
 class StatsTab extends StatefulWidget {
@@ -83,17 +84,17 @@ class _StatsTabState extends State<StatsTab> {
                   ],
                 ),
                 const SizedBox(height: 12),
-                _kv(context, 'Broker', session.profile.uri),
+                _kv(context, l10n.broker, session.profile.uri),
                 _kv(
                   context,
-                  'Protocol',
+                  l10n.protocol,
                   'MQTT ${session.profile.version.label}',
                 ),
                 if (session.connectedClientId != null)
-                  _kv(context, 'Client ID', session.connectedClientId!),
+                  _kv(context, l10n.clientId, session.connectedClientId!),
                 if (s.latencyMs != null)
-                  _kv(context, 'Ping latency', '${s.latencyMs} ms'),
-                _kv(context, 'Reconnects', '${s.reconnects}'),
+                  _kv(context, l10n.pingLatency, '${s.latencyMs} ms'),
+                _kv(context, l10n.reconnects, '${s.reconnects}'),
               ],
             ),
           ),
@@ -103,42 +104,42 @@ class _StatsTabState extends State<StatsTab> {
           children: [
             _tile(
               context,
-              'Received',
+              l10n.received,
               Fmt.compact(s.messagesIn),
               Icons.south_west,
               context.colors.success,
             ),
             _tile(
               context,
-              'Published',
+              l10n.published,
               Fmt.compact(s.messagesOut),
               Icons.north_east,
               context.colors.outgoing,
             ),
             _tile(
               context,
-              'Topics',
+              l10n.tabTopics,
               Fmt.compact(session.tree.topicCount),
               Icons.account_tree_outlined,
               theme.colorScheme.primary,
             ),
             _tile(
               context,
-              'Data in',
+              l10n.dataIn,
               PayloadCodec.formatBytes(s.bytesIn),
               Icons.download,
               context.colors.success,
             ),
             _tile(
               context,
-              'Data out',
+              l10n.dataOut,
               PayloadCodec.formatBytes(s.bytesOut),
               Icons.upload,
               context.colors.outgoing,
             ),
             _tile(
               context,
-              'Retained',
+              l10n.retained2,
               Fmt.compact(session.tree.retainedCount),
               Icons.inventory_2_outlined,
               context.colors.warning,
@@ -148,10 +149,11 @@ class _StatsTabState extends State<StatsTab> {
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
           child: Text(
-            'History in memory: '
-            '${PayloadCodec.formatBytes(session.tree.historyCost)} of at most '
-            '${PayloadCodec.formatBytes(session.tree.maxHistoryCost)}.'
-            '${session.tree.memoryTrims > 0 ? ' The limit was reached, so older messages were dropped. Every topic keeps its latest value.' : ''}',
+            l10n.historyInMemoryOfAtMost(
+              PayloadCodec.formatBytes(session.tree.historyCost),
+              PayloadCodec.formatBytes(session.tree.maxHistoryCost),
+              session.tree.memoryTrims > 0 ? 'yes' : 'no',
+            ),
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -168,7 +170,7 @@ class _StatsTabState extends State<StatsTab> {
                   children: [
                     Expanded(
                       child: Text(
-                        'Messages per second',
+                        l10n.messagesPerSecond,
                         style: theme.textTheme.titleSmall,
                       ),
                     ),
@@ -181,8 +183,10 @@ class _StatsTabState extends State<StatsTab> {
                   ],
                 ),
                 Text(
-                  '${PayloadCodec.formatBytes(s.bytesRate(now).round())}/s · '
-                  'peak ${Fmt.compact(history.fold<double>(0, max).round())} msg/s in last 60 s',
+                  l10n.sPeakMsgSInLast(
+                    PayloadCodec.formatBytes(s.bytesRate(now).round()),
+                    Fmt.compact(history.fold<double>(0, max).round()),
+                  ),
                   style: theme.textTheme.bodySmall,
                 ),
                 const SizedBox(height: 12),
@@ -192,9 +196,9 @@ class _StatsTabState extends State<StatsTab> {
           ),
         ),
         if (busiest.isNotEmpty) ...[
-          const SectionHeader(
-            'Busiest topics',
-            padding: EdgeInsets.fromLTRB(4, 20, 4, 8),
+          SectionHeader(
+            l10n.busiestTopics,
+            padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
           ),
           Card(
             child: Column(
@@ -251,20 +255,20 @@ class _StatsTabState extends State<StatsTab> {
         ],
         ..._brokerInfo(context),
         SectionHeader(
-          'Connection log',
+          l10n.connectionLog,
           padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
           trailing: TextButton(
             onPressed: session.clearEvents,
-            child: const Text('Clear'),
+            child: Text(l10n.clear),
           ),
         ),
         Card(
           child: Column(
             children: [
               if (session.events.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Text('No events'),
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(l10n.noEvents),
                 ),
               for (final e in session.events.toList().reversed.take(100))
                 Padding(
@@ -323,15 +327,12 @@ class _StatsTabState extends State<StatsTab> {
         Card(
           child: ListTile(
             leading: const Icon(Icons.dns_outlined),
-            title: const Text('See the broker\'s own statistics'),
-            subtitle: const Text(
-              r'Many brokers (Mosquitto, EMQX…) publish version, uptime, '
-              r'clients and load under $SYS, which "#" does not include.',
-            ),
+            title: Text(l10n.seeTheBrokersOwnStatistics),
+            subtitle: Text(l10n.manyBrokersMosquittoEmqxPublishVersion),
             trailing: FilledButton.tonal(
               onPressed: () =>
                   session.addSubscription(SubscriptionSpec(filter: r'$SYS/#')),
-              child: const Text('Subscribe'),
+              child: Text(l10n.subscribe),
             ),
           ),
         ),

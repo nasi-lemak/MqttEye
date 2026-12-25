@@ -1,0 +1,3 @@
+NSFaceIDUsageDescription = "Unlock MqttEye when app lock is turned on.";
+NSLocalNetworkUsageDescription = "Connect to MQTT brokers on your own network.";
+NSCameraUsageDescription = "Scan QR codes to import MQTT connections.";

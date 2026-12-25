@@ -1,4 +1,5 @@
 import 'formatters.dart';
+import '../l10n/l10n.dart';
 
 /// Recognises Unix timestamps in payload values.
 class Epoch {
@@ -37,9 +38,9 @@ class Epoch {
   /// `5m ago` or `in 2h`.
   static String relative(DateTime t, DateTime now) {
     final d = t.difference(now);
-    if (d.inSeconds.abs() < 1) return 'now';
+    if (d.inSeconds.abs() < 1) return l10n.nowShort;
     final s = Fmt.shortDuration(d.abs());
-    return d.isNegative ? '$s ago' : 'in $s';
+    return d.isNegative ? l10n.ago(s) : l10n.inTime(s);
   }
 
   /// `2026-09-25 11:40:00` in local time (milliseconds when present).

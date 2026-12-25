@@ -8,6 +8,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import 'app_settings.dart';
 import 'broker_session.dart';
 import 'session_manager.dart';
+import '../l10n/l10n.dart';
 
 /// Keeps MQTT connections alive while the app is in the background.
 ///
@@ -41,8 +42,8 @@ class BackgroundConnection {
     FlutterForegroundTask.init(
       androidNotificationOptions: AndroidNotificationOptions(
         channelId: 'mqtteye_connection',
-        channelName: 'Background connection',
-        channelDescription: 'Shown while MqttEye keeps broker connections open in the background.',
+        channelName: l10n.backgroundConnection,
+        channelDescription: l10n.shownWhileMqtteyeKeepsBrokerConnections,
         onlyAlertOnce: true,
       ),
       iosNotificationOptions: const IOSNotificationOptions(
@@ -81,8 +82,8 @@ class BackgroundConnection {
       final want = _settings.backgroundConnection && connected.isNotEmpty;
       if (want) {
         final text = connected.length == 1
-            ? 'Connected to ${connected.first.profile.name}'
-            : 'Connected to ${connected.length} brokers';
+            ? l10n.connectedTo2(connected.first.profile.name)
+            : l10n.connectedToBrokers(connected.length);
         if (!_running) {
           _init();
           final perm =
@@ -92,7 +93,7 @@ class BackgroundConnection {
           }
           await FlutterForegroundTask.startService(
             serviceId: 1883,
-            notificationTitle: 'MqttEye is watching',
+            notificationTitle: l10n.mqtteyeIsWatching,
             notificationText: text,
             callback: _startCallback,
           );

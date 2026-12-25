@@ -9,6 +9,7 @@ import '../widgets/payload_view.dart';
 import 'publish_tab.dart';
 import 'session_screen.dart';
 import 'topic_detail_screen.dart';
+import '../../l10n/l10n.dart';
 
 /// Bottom sheet showing a single message in full.
 Future<void> showMessageSheet(
@@ -115,14 +116,14 @@ class MessageDetails extends StatelessWidget {
           children: [
             ActionChip(
               avatar: const Icon(Icons.copy, size: 16),
-              label: const Text('Copy topic'),
+              label: Text(l10n.copyTopic),
               onPressed: () =>
-                  copyToClipboard(context, m.topic, what: 'Topic copied'),
+                  copyToClipboard(context, m.topic, what: l10n.topicCopied),
             ),
             if (showOpenTopic && session.tree.find(m.topic) != null)
               ActionChip(
                 avatar: const Icon(Icons.open_in_new, size: 16),
-                label: const Text('Open topic'),
+                label: Text(l10n.openTopic),
                 onPressed: () {
                   onNavigate?.call();
                   Navigator.push(
@@ -139,7 +140,7 @@ class MessageDetails extends StatelessWidget {
                 (m.responseTopic?.isNotEmpty ?? false))
               ActionChip(
                 avatar: const Icon(Icons.reply, size: 16),
-                label: const Text('Reply'),
+                label: Text(l10n.reply),
                 onPressed: () {
                   onNavigate?.call();
                   showPublishSheet(nav, session, replyTo: m);
@@ -148,7 +149,7 @@ class MessageDetails extends StatelessWidget {
             if (session.tree.find(m.topic) != null)
               ActionChip(
                 avatar: const Icon(Icons.account_tree_outlined, size: 16),
-                label: const Text('Show in Topics'),
+                label: Text(l10n.showInTopics),
                 onPressed: () {
                   onNavigate?.call();
                   session.view.showInTree(m.topic, WorkspaceTab.topics);
@@ -158,7 +159,7 @@ class MessageDetails extends StatelessWidget {
             if (session.canPublish)
               ActionChip(
                 avatar: const Icon(Icons.edit_outlined, size: 16),
-                label: const Text('Edit and publish'),
+                label: Text(l10n.editAndPublish),
                 onPressed: () {
                   onNavigate?.call();
                   showPublishSheet(nav, session, fromMessage: m);
@@ -169,7 +170,7 @@ class MessageDetails extends StatelessWidget {
         const SizedBox(height: 16),
         PayloadView(key: ValueKey(m.id), message: m),
         const SizedBox(height: 16),
-        const SectionHeader('Details', padding: EdgeInsets.only(bottom: 6)),
+        SectionHeader(l10n.details, padding: const EdgeInsets.only(bottom: 6)),
         MessageMetaTable(message: m),
       ],
     );

@@ -28,6 +28,7 @@ class AppSettings extends ChangeNotifier {
     'backgroundConnection',
     'treeSort',
     'mapImages',
+    'language',
   };
 
   Map<String, Object> toBackup() => {
@@ -43,6 +44,8 @@ class AppSettings extends ChangeNotifier {
           await _prefs.setBool(e.key, v);
         case int v:
           await _prefs.setInt(e.key, v);
+        case String v:
+          await _prefs.setString(e.key, v);
       }
     }
     _load();
@@ -55,6 +58,7 @@ class AppSettings extends ChangeNotifier {
           0,
           ThemeMode.values.length - 1,
         )];
+    _language = _prefs.getString('language') ?? '';
     _historyPerTopic = _prefs.getInt('historyPerTopic') ?? 200;
     _streamLimit = _prefs.getInt('streamLimit') ?? 5000;
     _highlightUpdates = _prefs.getBool('highlightUpdates') ?? true;
@@ -87,6 +91,7 @@ class AppSettings extends ChangeNotifier {
   final SharedPreferences _prefs;
 
   late ThemeMode _themeMode;
+  late String _language;
   late int _historyPerTopic;
   late int _streamLimit;
   late bool _highlightUpdates;
@@ -94,6 +99,14 @@ class AppSettings extends ChangeNotifier {
   late int _chartHistoryHours;
   late bool _appLock;
   late int _appLockGraceSeconds;
+
+  /// Language code of `appLanguages`; empty follows the system.
+  String get language => _language;
+  set language(String v) {
+    _language = v;
+    _prefs.setString('language', v);
+    notifyListeners();
+  }
 
   /// Ask for fingerprint/face/screen lock to open the app (off by default).
   bool get appLock => _appLock;

@@ -1,3 +1,5 @@
+import '../l10n/l10n.dart';
+
 /// MQTT topic / topic-filter utilities.
 ///
 /// Implements the matching rules from the MQTT 3.1.1 and 5.0 specs:
@@ -33,17 +35,17 @@ class TopicMatcher {
   /// Returns a human readable error when [filter] is not a valid
   /// subscription filter, or null when it is valid.
   static String? validateFilter(String filter) {
-    if (filter.isEmpty) return 'Topic filter cannot be empty';
-    if (filter.contains('\u0000')) return 'Topic filter cannot contain NUL';
+    if (filter.isEmpty) return l10n.topicFilterCannotBeEmpty;
+    if (filter.contains('\u0000')) return l10n.topicFilterCannotContainNul;
     final levels = filter.split('/');
     for (var i = 0; i < levels.length; i++) {
       final l = levels[i];
       if (l.contains('#')) {
-        if (l != '#') return "'#' must occupy an entire level";
-        if (i != levels.length - 1) return "'#' must be the last level";
+        if (l != '#') return l10n.mustOccupyAnEntireLevel;
+        if (i != levels.length - 1) return l10n.mustBeTheLastLevel;
       }
       if (l.contains('+') && l != '+') {
-        return "'+' must occupy an entire level";
+        return l10n.mustOccupyAnEntireLevel2;
       }
     }
     return null;
@@ -52,11 +54,11 @@ class TopicMatcher {
   /// Returns a human readable error when [topic] is not a valid topic name
   /// for publishing, or null when it is valid.
   static String? validateTopic(String topic) {
-    if (topic.isEmpty) return 'Topic cannot be empty';
+    if (topic.isEmpty) return l10n.topicCannotBeEmpty;
     if (topic.contains('+') || topic.contains('#')) {
-      return 'Wildcards are not allowed when publishing';
+      return l10n.wildcardsAreNotAllowedWhenPublishing;
     }
-    if (topic.contains('\u0000')) return 'Topic cannot contain NUL';
+    if (topic.contains('\u0000')) return l10n.topicCannotContainNul;
     return null;
   }
 

@@ -137,10 +137,10 @@ class _SessionScreenState extends State<SessionScreen> {
           StatusStrip(
             icon: Icons.pause,
             color: Theme.of(context).colorScheme.primary,
-            text: 'Paused. Messages are still being received.',
+            text: l10n.pausedMessagesAreStillBeingReceived,
             action: TextButton(
               onPressed: view.resume,
-              child: const Text('Resume'),
+              child: Text(l10n.resume),
             ),
           ),
         Expanded(
@@ -282,10 +282,10 @@ class BrokerTitle extends StatelessWidget {
       builder: (context, _) {
         final p = session.profile;
         final notes = [
-          if (session.isReplay) 'Recording' else stateLabel(session.state),
-          if (p.production) 'Production',
-          if (p.readOnly) 'Read-only',
-          if (p.isDemo) 'Simulated',
+          if (session.isReplay) l10n.recording else stateLabel(session.state),
+          if (p.production) l10n.production,
+          if (p.readOnly) l10n.readOnly,
+          if (p.isDemo) l10n.simulated,
         ];
         final column = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -454,7 +454,7 @@ class _AlertsButton extends StatelessWidget {
       final unseen = session.unseenAlerts;
       if (unseen == 0) return const SizedBox.shrink();
       return IconButton(
-        tooltip: '$unseen new alert${unseen == 1 ? '' : 's'}',
+        tooltip: l10n.newAlertNewAlerts(unseen),
         icon: Badge(
           label: Text(unseen > 99 ? '99+' : '$unseen'),
           child: const Icon(Icons.notifications_active_outlined),
@@ -541,12 +541,9 @@ class _WorkspaceMenu extends StatelessWidget {
         if (settings.confirmDestructive &&
             !await confirm(
               context,
-              title: 'Clear all data?',
-              message:
-                  'Removes the topics, messages and statistics shown here. '
-                  'Nothing is deleted on the broker. Values it stores come '
-                  'back when you reconnect, others with their next message.',
-              confirmLabel: 'Clear',
+              title: l10n.clearAllData2,
+              message: l10n.removesTheTopicsMessagesAndStatistics,
+              confirmLabel: l10n.clear,
               destructive: true,
             )) {
           return;
@@ -564,10 +561,7 @@ Future<void> toggleRecording(
   if (session.isRecording) {
     final info = await session.stopRecording();
     if (context.mounted && info != null) {
-      showSnack(
-        context,
-        'Saved ${info.messages} messages. Find them under Tools, Recordings.',
-      );
+      showSnack(context, l10n.savedMessageMessagesFindThemUnder(info.messages));
     }
     return;
   }
@@ -579,24 +573,18 @@ Future<void> toggleRecording(
     builder: (ctx) => DisposeWith(
       controllers: [filter],
       child: AlertDialog(
-        title: const Text('Record messages'),
+        title: Text(l10n.startRecording),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Writes every message to a file on this device until you stop '
-                '(200 MB at most). Payloads are stored as they are, without '
-                'encryption.',
-              ),
+              Text(l10n.writesEveryMessageToAFile),
               const SizedBox(height: 16),
               TextField(
                 controller: filter,
                 autocorrect: false,
-                decoration: const InputDecoration(
-                  labelText: 'Only topics matching',
-                ),
+                decoration: InputDecoration(labelText: l10n.onlyTopicsMatching),
               ),
             ],
           ),
@@ -604,11 +592,11 @@ Future<void> toggleRecording(
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+            child: Text(l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Start'),
+            child: Text(l10n.start),
           ),
         ],
       ),
@@ -625,7 +613,7 @@ Future<void> toggleRecording(
     await session.startRecording(dir, filter: f);
   } catch (e) {
     if (context.mounted) {
-      showSnack(context, 'Could not start recording: $e', error: true);
+      showSnack(context, l10n.couldNotStartRecording(e), error: true);
     }
   }
 }
@@ -655,12 +643,14 @@ class _RecordingStrip extends StatelessWidget {
       return StatusStrip(
         icon: Icons.fiber_manual_record,
         color: context.colors.danger,
-        text:
-            'Recording ${r.filter == '#' ? '' : '${r.filter} '}· '
-            '${r.messages} messages · ${PayloadCodec.formatBytes(r.bytes)}',
+        text: l10n.recordingMessageMessages(
+          r.filter == '#' ? '' : '${r.filter} ',
+          r.messages,
+          PayloadCodec.formatBytes(r.bytes),
+        ),
         action: TextButton(
           onPressed: () => toggleRecording(context, session),
-          child: const Text('Stop'),
+          child: Text(l10n.stop),
         ),
       );
     },
@@ -712,24 +702,22 @@ class _ConnectionStripState extends State<_ConnectionStrip> {
       return StatusStrip(
         icon: Icons.history,
         color: theme.colorScheme.outline,
-        text: 'Recording with ${s.streamLength} messages. Not connected.',
+        text: l10n.recordingWithMessageMessagesNotConnected(s.streamLength),
       );
     }
     if (s.connectionOutdated) {
       return StatusStrip(
         icon: Icons.settings_ethernet,
         color: theme.colorScheme.primary,
-        text: 'The changed connection settings apply after reconnecting.',
-        action: button('Reconnect', s.reconnectWithNewSettings),
+        text: l10n.theChangedConnectionSettingsApplyAfter,
+        action: button(l10n.reconnect, s.reconnectWithNewSettings),
       );
     }
     if (s.isBehind) {
       return StatusStrip(
         icon: Icons.speed,
         color: context.colors.warning,
-        text:
-            'More messages arrive than this device can process. Values are '
-            'shown late; fewer subscriptions would help.',
+        text: l10n.moreMessagesArriveThanThisDevice,
       );
     }
     if (s.state != SessionState.connected && s.keepsDropping) {
@@ -737,13 +725,13 @@ class _ConnectionStripState extends State<_ConnectionStrip> {
         icon: Icons.people_outline,
         color: context.colors.warning,
         text: s.clientIdTaken
-            ? 'Another client connected with the client ID '
-                  '"${s.connectedClientId}", so the broker closed this '
-                  'connection.'
-            : 'The broker keeps closing this connection right after accepting '
-                  'it. Often another client is using the same client ID, '
-                  '"${s.connectedClientId}".',
-        action: button('Use a new ID', s.useNewClientId),
+            ? l10n.anotherClientConnectedWithTheClient(
+                s.connectedClientId ?? '',
+              )
+            : l10n.theBrokerKeepsClosingThisConnection(
+                s.connectedClientId ?? '',
+              ),
+        action: button(l10n.useANewId, s.useNewClientId),
       );
     }
     switch (s.state) {
@@ -759,9 +747,9 @@ class _ConnectionStripState extends State<_ConnectionStrip> {
           icon: Icons.sync_problem,
           color: context.colors.warning,
           text:
-              '${secs <= 0 ? 'Reconnecting…' : '${s.offlineSince == null ? 'Could not connect' : 'Connection lost'}. Trying again in $secs s.'}'
+              '${secs <= 0 ? l10n.reconnecting : l10n.connectionLostCouldNotConnectTrying(s.offlineSince == null ? 'no' : 'yes', secs)}'
               '${s.error == null ? '' : ' ${s.error}'}',
-          action: button('Now', s.reconnectNow),
+          action: button(l10n.now, s.reconnectNow),
         );
       case SessionState.disconnected:
         if (s.error case final error?) {
@@ -773,10 +761,10 @@ class _ConnectionStripState extends State<_ConnectionStrip> {
               children: [
                 if (s.failure == ConnectFailure.authentication ||
                     s.failure == ConnectFailure.clientId)
-                  button('Edit', edit)
+                  button(l10n.edit, edit)
                 else if (!s.profile.isDemo)
                   button(
-                    'Diagnose',
+                    l10n.diagnose,
                     () => Navigator.push(
                       context,
                       MaterialPageRoute(
@@ -784,7 +772,7 @@ class _ConnectionStripState extends State<_ConnectionStrip> {
                       ),
                     ),
                   ),
-                button('Retry', s.connect),
+                button(l10n.retry, s.connect),
               ],
             ),
           );
@@ -793,19 +781,17 @@ class _ConnectionStripState extends State<_ConnectionStrip> {
           icon: Icons.cloud_off_outlined,
           color: theme.colorScheme.outline,
           text: s.tree.topicCount == 0
-              ? 'Not connected.'
-              : 'Not connected. Showing the last values received.',
-          action: button('Connect', s.connect),
+              ? l10n.notConnected2
+              : l10n.notConnectedShowingTheLastValues,
+          action: button(l10n.connect, s.connect),
         );
     }
   }
 
   static String _advice(ConnectFailure? f) => switch (f) {
-    ConnectFailure.authentication =>
-      '. Check the username and password; some brokers also limit which '
-          'client IDs may connect.',
-    ConnectFailure.clientId => '. Try another client ID.',
-    ConnectFailure.protocol => '. Try the other MQTT version.',
+    ConnectFailure.authentication => l10n.checkTheUsernameAndPasswordSome,
+    ConnectFailure.clientId => l10n.tryAnotherClientId,
+    ConnectFailure.protocol => l10n.tryTheOtherMqttVersion,
     _ => '',
   };
 }

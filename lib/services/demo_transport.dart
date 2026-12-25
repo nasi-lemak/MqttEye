@@ -7,6 +7,7 @@ import '../core/sparkplug.dart';
 import '../core/topic_matcher.dart';
 import '../models/connection_profile.dart';
 import 'mqtt_transport.dart';
+import '../l10n/l10n.dart';
 
 /// A small simulated broker with a home, a factory line and a few devices
 /// that answer commands. Runs entirely in memory: it never opens a socket.
@@ -278,7 +279,7 @@ class DemoTransport extends MqttTransport {
 
   @override
   int? doPublish(PublishRequest request) {
-    if (!_open) throw StateError('Not connected');
+    if (!_open) throw StateError(l10n.notConnected);
     final id = request.qos > 0 ? _packetId = _packetId % 65535 + 1 : null;
     _timers.add(
       Timer(const Duration(milliseconds: 40), () {

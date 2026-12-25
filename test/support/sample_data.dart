@@ -32,6 +32,9 @@ Future<void> loadFonts() async {
       Platform.environment['MQTTEYE_MONO_FONT'] ??
       '/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf';
   if (File(mono).existsSync()) await loadFont('monospace', [mono]);
+  // Chinese shows as boxes of the right size where this is missing.
+  const chinese = '/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc';
+  if (File(chinese).existsSync()) await loadFont('Chinese', [chinese]);
 }
 
 int _id = 0;

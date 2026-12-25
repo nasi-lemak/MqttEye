@@ -43,8 +43,8 @@ class ToolsTab extends StatelessWidget {
         final failing = s.checkFailures.length;
         final refused = s.refusedSubscriptions.length;
         final responders = s.responders.where((r) => r.enabled).length;
-        String count(int n, String hint, String noun) =>
-            n == 0 ? hint : '$n $noun${n == 1 ? '' : 's'}';
+        String count(int n, String hint, String Function(num) text) =>
+            n == 0 ? hint : text(n);
 
         final groups = <(String, List<_Tool>)>[
           (
@@ -102,8 +102,8 @@ class ToolsTab extends StatelessWidget {
                 Icons.notifications_none,
                 l.alerts,
                 s.unseenAlerts > 0
-                    ? '${s.unseenAlerts} new'
-                    : count(enabledAlerts, l.alertsHint, 'active rule'),
+                    ? l10n.newLabel4(s.unseenAlerts)
+                    : count(enabledAlerts, l.alertsHint, l.activeRules),
                 (_) => AlertsScreen(
                   session: s,
                   initialTab: s.unseenAlerts > 0 ? 1 : 0,
@@ -114,8 +114,8 @@ class ToolsTab extends StatelessWidget {
                 Icons.rule,
                 l.payloadChecks,
                 failing > 0
-                    ? '$failing topic${failing == 1 ? '' : 's'} failing'
-                    : count(s.checks.length, l.payloadChecksHint, 'check'),
+                    ? l10n.topicTopicsFailing(failing)
+                    : count(s.checks.length, l.payloadChecksHint, l.checkCount),
                 (_) => ChecksScreen(session: s),
                 attention: failing > 0,
               ),
@@ -131,8 +131,10 @@ class ToolsTab extends StatelessWidget {
                       : Icons.fiber_manual_record_outlined,
                   s.isRecording ? l.stopRecording : l.startRecording,
                   s.isRecording
-                      ? '${s.recording!.messages} messages, '
-                            '${PayloadCodec.formatBytes(s.recording!.bytes)}'
+                      ? l10n.messageMessages2(
+                          s.recording!.messages,
+                          PayloadCodec.formatBytes(s.recording!.bytes),
+                        )
                       : l.recordingHint,
                   (c) => toggleRecording(c, s),
                 ),
@@ -148,7 +150,7 @@ class ToolsTab extends StatelessWidget {
                 l.exportMessages,
                 s.streamLength == 0
                     ? l.exportMessagesHint
-                    : '${Fmt.compact(s.streamLength)} messages, JSON or CSV',
+                    : l10n.messagesJsonOrCsv(Fmt.compact(s.streamLength)),
                 (c) => exportStream(c, s),
               ),
             ],
@@ -161,16 +163,20 @@ class ToolsTab extends StatelessWidget {
                   Icons.playlist_play,
                   l.sequences,
                   s.runningSequence != null
-                      ? 'Running "${s.runningSequence!.name}"'
-                      : count(s.sequences.length, l.sequencesHint, 'sequence'),
+                      ? l10n.running(s.runningSequence!.name)
+                      : count(
+                          s.sequences.length,
+                          l.sequencesHint,
+                          l.sequenceCount,
+                        ),
                   (_) => SequencesScreen(session: s),
                 ),
                 _Tool(
                   Icons.quickreply_outlined,
                   l.autoResponders,
                   s.respondersPaused && responders > 0
-                      ? 'Paused, $responders ready'
-                      : count(responders, l.autoRespondersHint, 'active'),
+                      ? l10n.pausedReady(responders)
+                      : count(responders, l.autoRespondersHint, l.activeCount),
                   (_) => RespondersScreen(session: s),
                 ),
               ],
@@ -183,7 +189,7 @@ class ToolsTab extends StatelessWidget {
                   Icons.filter_alt_outlined,
                   l.subscriptions,
                   refused > 0
-                      ? '$refused refused by the broker'
+                      ? l10n.refusedByTheBroker(refused)
                       : l.subscriptionsHint,
                   (_) => SubscriptionsScreen(session: s),
                   attention: refused > 0,
@@ -191,7 +197,7 @@ class ToolsTab extends StatelessWidget {
               _Tool(
                 Icons.data_object,
                 l.payloadDecoders,
-                count(s.decoders.length, l.payloadDecodersHint, 'decoder'),
+                count(s.decoders.length, l.payloadDecodersHint, l.decoderCount),
                 (_) => DecodersScreen(session: s),
               ),
               if (live)
@@ -315,7 +321,7 @@ class StatsScreen extends StatelessWidget {
 /// Shares the messages in the stream as a file.
 Future<void> exportStream(BuildContext context, BrokerSession session) async {
   if (session.streamLength == 0) {
-    showSnack(context, 'No messages to export');
+    showSnack(context, l10n.noMessagesToExport);
     return;
   }
   await Navigator.push(
@@ -328,8 +334,9 @@ Future<void> exportStream(BuildContext context, BrokerSession session) async {
         ),
         formats: const [ExportFormat.json, ExportFormat.csv],
         note: session.streamDropped > 0
-            ? '${Fmt.compact(session.streamDropped)} older messages are no '
-                  'longer in memory and are not included.'
+            ? l10n.olderMessagesAreNoLongerIn(
+                Fmt.compact(session.streamDropped),
+              )
             : null,
       ),
     ),

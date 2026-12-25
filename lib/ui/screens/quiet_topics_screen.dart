@@ -10,15 +10,20 @@ import '../../services/broker_session.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'topic_detail_screen.dart';
+import '../../l10n/l10n.dart';
 
 enum _QuietFilter {
-  overdue('Overdue'),
-  fiveMinutes('Quiet > 5 min'),
-  hour('Quiet > 1 h'),
-  all('All');
+  overdue,
+  fiveMinutes,
+  hour,
+  all;
 
-  const _QuietFilter(this.label);
-  final String label;
+  String get label => switch (this) {
+    overdue => l10n.overdue,
+    fiveMinutes => l10n.quietMin,
+    hour => l10n.quietH,
+    all => l10n.all,
+  };
 }
 
 /// Topics sorted by how long they have been silent, to spot devices that
@@ -68,7 +73,7 @@ class _QuietTopicsScreenState extends State<QuietTopicsScreen> {
     final theme = Theme.of(context);
     final showSys = context.watch<AppSettings>().showSysTopics;
     return Scaffold(
-      appBar: AppBar(title: const Text('Quiet topics')),
+      appBar: AppBar(title: Text(l10n.quietTopics)),
       body: ListenableBuilder(
         listenable: session,
         builder: (context, _) {
@@ -87,18 +92,20 @@ class _QuietTopicsScreenState extends State<QuietTopicsScreen> {
                 StatusStrip(
                   icon: Icons.cloud_off,
                   color: context.colors.warning,
-                  text:
-                      'Not connected${session.offlineSince == null ? '' : ' since ${Fmt.time(session.offlineSince!, millis: false)}'}. '
-                      'Nothing can arrive, so nothing counts as overdue.',
+                  text: l10n.notSelectSinceNothingCanArrive(
+                    session.offlineSince == null
+                        ? 'none'
+                        : Fmt.time(session.offlineSince!, millis: false),
+                  ),
                 ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                 child: Text(
                   _filter == _QuietFilter.overdue
-                      ? 'Topics silent for more than '
-                            '${QuietTopics.overdueFactor}× their usual interval, '
-                            'and values only known from the last session.'
-                      : 'Longest silent first.',
+                      ? l10n.topicsSilentForMoreThanTheir(
+                          QuietTopics.overdueFactor,
+                        )
+                      : l10n.longestSilentFirst,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -118,10 +125,8 @@ class _QuietTopicsScreenState extends State<QuietTopicsScreen> {
                         onSelected: (_) => setState(() => _filter = f),
                       ),
                     FilterChip(
-                      label: const Text('Static retained'),
-                      tooltip:
-                          'Include retained topics that were only sent once, '
-                          'such as configuration',
+                      label: Text(l10n.staticRetained),
+                      tooltip: l10n.includeRetainedTopicsThatWereOnly,
                       selected: _includeStatic,
                       onSelected: (v) => setState(() => _includeStatic = v),
                     ),
@@ -135,15 +140,15 @@ class _QuietTopicsScreenState extends State<QuietTopicsScreen> {
                   child: EmptyState(
                     icon: Icons.check_circle_outline,
                     title: all.isEmpty
-                        ? 'No topics yet'
+                        ? l10n.noTopicsYet
                         : _filter == _QuietFilter.overdue
-                        ? 'Nothing overdue'
-                        : 'No topics this quiet',
+                        ? l10n.nothingOverdue
+                        : l10n.noTopicsThisQuiet,
                     message:
                         _filter == _QuietFilter.overdue &&
                             all.isNotEmpty &&
                             session.isConnected
-                        ? 'Every topic with a regular rhythm has reported on time.'
+                        ? l10n.everyTopicWithARegularRhythm
                         : null,
                   ),
                 )
@@ -190,13 +195,13 @@ class _QuietTile extends StatelessWidget {
         [
           if (name != null) topic,
           if (item.notSeenThisSession)
-            'not seen since the last session'
+            l10n.notSeenSinceTheLastSession
           else if (usual != null)
-            'usually every ${Fmt.interval(usual)}'
+            l10n.usuallyEvery(Fmt.interval(usual))
           else if (item.isStatic)
-            'retained, sent once'
+            l10n.retainedSentOnce
           else
-            'not enough messages to know its rhythm',
+            l10n.notEnoughMessagesToKnowIts,
         ].join(' · '),
         maxLines: 2,
         overflow: TextOverflow.ellipsis,

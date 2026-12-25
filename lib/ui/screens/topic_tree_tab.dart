@@ -21,6 +21,7 @@ import 'session_screen.dart';
 import 'subscriptions_screen.dart';
 import 'table_screen.dart';
 import 'topic_detail_screen.dart';
+import '../../l10n/l10n.dart';
 
 /// Hierarchical topic browser with the latest value of every topic.
 class TopicTreeTab extends StatefulWidget {
@@ -206,9 +207,9 @@ class _TopicTreeTabState extends State<TopicTreeTab> {
               const VerticalDivider(width: 1),
               Expanded(
                 child: selected == null
-                    ? const DetailPlaceholder(
+                    ? DetailPlaceholder(
                         icon: Icons.touch_app_outlined,
-                        text: 'Select a topic to see its value, history and chart',
+                        text: l10n.selectATopicToSeeIts,
                       )
                     : TopicDetailScreen(
                         key: ValueKey(selected),
@@ -230,10 +231,8 @@ class _TopicTreeTabState extends State<TopicTreeTab> {
       icon: Icons.block,
       color: context.colors.warning,
       text: refused.length == 1
-          ? 'The broker refused the subscription to ${refused.single}. '
-                'Topics may be missing.'
-          : 'The broker refused ${refused.length} subscriptions. '
-                'Topics may be missing.',
+          ? l10n.theBrokerRefusedTheSubscriptionTo(refused.single)
+          : l10n.theBrokerRefusedSubscriptionsTopicsMay(refused.length),
       action: TextButton(
         onPressed: () => Navigator.push(
           context,
@@ -241,7 +240,7 @@ class _TopicTreeTabState extends State<TopicTreeTab> {
             builder: (_) => SubscriptionsScreen(session: session),
           ),
         ),
-        child: const Text('Review'),
+        child: Text(l10n.review),
       ),
     );
   }
@@ -260,7 +259,7 @@ class _TopicTreeTabState extends State<TopicTreeTab> {
               Expanded(
                 child: FilterField(
                   controller: _search,
-                  hint: 'Find a topic',
+                  hint: l10n.findATopic,
                   onChanged: _setQuery,
                 ),
               ),
@@ -271,7 +270,7 @@ class _TopicTreeTabState extends State<TopicTreeTab> {
                       ? null
                       : theme.colorScheme.primary,
                 ),
-                tooltip: 'Sort and expand',
+                tooltip: l10n.sortAndExpand,
                 onSelected: (v) => setState(() {
                   _recompute = true;
                   if (v is TopicSort) {
@@ -288,13 +287,10 @@ class _TopicTreeTabState extends State<TopicTreeTab> {
                       child: Text(s.label),
                     ),
                   const PopupMenuDivider(),
-                  const PopupMenuItem(
-                    value: 'expand',
-                    child: Text('Expand all'),
-                  ),
-                  const PopupMenuItem(
+                  PopupMenuItem(value: 'expand', child: Text(l10n.expandAll)),
+                  PopupMenuItem(
                     value: 'collapse',
-                    child: Text('Collapse all'),
+                    child: Text(l10n.collapseAll),
                   ),
                 ],
               ),
@@ -303,8 +299,8 @@ class _TopicTreeTabState extends State<TopicTreeTab> {
           Padding(
             padding: const EdgeInsets.only(top: 4, left: 4, right: 8),
             child: Text(
-              '${Fmt.count(tree.topicCount, 'topic')} · '
-              '${Fmt.count(tree.totalMessages, 'message')}'
+              '${l10n.topicCount(tree.topicCount, Fmt.compact(tree.topicCount))} · '
+              '${l10n.messageCount(tree.totalMessages, Fmt.compact(tree.totalMessages))}'
               '${session.isConnected ? ' · ${session.stats.incomingRate(DateTime.now()).toStringAsFixed(1)}/s' : ''}',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
@@ -315,10 +311,10 @@ class _TopicTreeTabState extends State<TopicTreeTab> {
             Padding(
               padding: const EdgeInsets.only(top: 4, left: 4, right: 8),
               child: Text(
-                'Topic limit reached (${Fmt.compact(tree.maxTopics)}). '
-                '${Fmt.compact(tree.messagesOnIgnoredTopics)} messages on '
-                'other topics are only in the stream. Subscribe to fewer '
-                'topics to see them here.',
+                l10n.topicLimitReachedMessagesOnOther(
+                  Fmt.compact(tree.maxTopics),
+                  Fmt.compact(tree.messagesOnIgnoredTopics),
+                ),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: context.colors.warning,
                 ),
@@ -333,8 +329,8 @@ class _TopicTreeTabState extends State<TopicTreeTab> {
     if (_query.isNotEmpty) {
       return EmptyState(
         icon: Icons.search_off,
-        title: 'No topics match "$_query"',
-        message: 'Only topics and friendly names are searched here.',
+        title: l10n.noTopicsMatch(_query),
+        message: l10n.onlyTopicsAndFriendlyNamesAre,
         action: Wrap(
           alignment: WrapAlignment.center,
           spacing: 8,
@@ -342,14 +338,14 @@ class _TopicTreeTabState extends State<TopicTreeTab> {
             FilledButton.tonal(
               onPressed: () =>
                   session.view.searchPayloads(_query, WorkspaceTab.stream),
-              child: const Text('Search payloads in Stream'),
+              child: Text(l10n.searchPayloadsInStream),
             ),
             TextButton(
               onPressed: () {
                 _search.clear();
                 _setQuery('');
               },
-              child: const Text('Clear'),
+              child: Text(l10n.clear),
             ),
           ],
         ),
@@ -362,11 +358,10 @@ class _TopicTreeTabState extends State<TopicTreeTab> {
           .join(', ');
       return EmptyState(
         icon: Icons.hourglass_empty,
-        title: filters.isEmpty ? 'No subscriptions' : 'Nothing received yet',
+        title: filters.isEmpty ? l10n.noSubscriptions : l10n.nothingReceivedYet,
         message: filters.isEmpty
-            ? 'Add a subscription to choose which topics to receive.'
-            : 'Subscribed to $filters. Topics appear as soon as something '
-                  'is published to them.',
+            ? l10n.addASubscriptionToChooseWhich
+            : l10n.subscribedToTopicsAppearAsSoon(filters),
         action: OutlinedButton(
           onPressed: () => Navigator.push(
             context,
@@ -374,19 +369,16 @@ class _TopicTreeTabState extends State<TopicTreeTab> {
               builder: (_) => SubscriptionsScreen(session: session),
             ),
           ),
-          child: const Text('Subscriptions'),
+          child: Text(l10n.subscriptions),
         ),
       );
     }
     return EmptyState(
       icon: Icons.account_tree_outlined,
-      title: 'No topics yet',
-      message: 'Connect to the broker to build the topic tree.',
+      title: l10n.noTopicsYet,
+      message: l10n.connectToTheBrokerToBuild,
       action: session.state == SessionState.disconnected
-          ? FilledButton(
-              onPressed: session.connect,
-              child: const Text('Connect'),
-            )
+          ? FilledButton(onPressed: session.connect, child: Text(l10n.connect))
           : null,
     );
   }
@@ -440,22 +432,22 @@ class _TopicTreeTabState extends State<TopicTreeTab> {
               ),
               item(
                 Icons.copy,
-                'Copy topic',
-                () => copyToClipboard(context, n.path, what: 'Topic copied'),
+                l10n.copyTopic,
+                () => copyToClipboard(context, n.path, what: l10n.topicCopied),
               ),
               if (n.hasValue)
                 item(
                   Icons.copy_all,
-                  'Copy value',
+                  l10n.copyValue,
                   () => copyToClipboard(
                     context,
                     n.last!.decoded.text ?? PayloadCodec.toHex(n.last!.payload),
-                    what: 'Value copied',
+                    what: l10n.valueCopied,
                   ),
                 ),
               item(
                 Icons.format_list_bulleted,
-                'Show in Stream',
+                l10n.showInStream,
                 () => session.view.showInStream(
                   n.hasChildren ? '${n.path}/#' : n.path,
                   WorkspaceTab.stream,
@@ -464,7 +456,7 @@ class _TopicTreeTabState extends State<TopicTreeTab> {
               if (canPublish)
                 item(
                   Icons.send_outlined,
-                  'Publish to this topic',
+                  l10n.publishToThisTopic,
                   () => showPublishSheet(
                     context,
                     session,
@@ -479,21 +471,21 @@ class _TopicTreeTabState extends State<TopicTreeTab> {
                       ? Icons.push_pin
                       : Icons.push_pin_outlined,
                   session.isPinned(n.path)
-                      ? 'Remove from dashboard'
-                      : 'Add to dashboard',
+                      ? l10n.removeFromDashboard
+                      : l10n.addToDashboard,
                   () => togglePinWithUndo(context, session, n.path),
                 ),
               item(
                 Icons.label_outline,
                 session.nameOf(n.path) == null
-                    ? 'Give it a friendly name'
-                    : 'Rename "${session.nameOf(n.path)}"',
+                    ? l10n.giveItAFriendlyName
+                    : l10n.rename2(session.nameOf(n.path)!),
                 () => renameTopic(context, session, n.path),
               ),
               if (n.hasChildren) ...[
                 item(
                   Icons.table_chart_outlined,
-                  'Show as table',
+                  l10n.showAsTable,
                   () => Navigator.push(
                     context,
                     MaterialPageRoute(
@@ -506,7 +498,7 @@ class _TopicTreeTabState extends State<TopicTreeTab> {
                 ),
                 item(
                   Icons.data_object,
-                  'Copy branch as JSON…',
+                  l10n.copyBranchAsJson,
                   () => Navigator.push(
                     context,
                     MaterialPageRoute<void>(
@@ -522,7 +514,7 @@ class _TopicTreeTabState extends State<TopicTreeTab> {
                 ),
                 item(
                   Icons.unfold_more,
-                  'Expand everything below',
+                  l10n.expandEverythingBelow,
                   () => setState(() {
                     session.tree.setExpandedAll(true, from: n);
                     _recompute = true;
@@ -533,21 +525,21 @@ class _TopicTreeTabState extends State<TopicTreeTab> {
                 if (SparkplugTopic.edgeNodeOf(n.path) case (final g, final e))
                   item(
                     Icons.restart_alt,
-                    'Request rebirth from $e',
+                    l10n.requestRebirthFrom(e),
                     () => requestRebirth(context, session, n.path),
-                    subtitle: 'Sparkplug NCMD to group $g',
+                    subtitle: l10n.sparkplugNcmdToGroup(g),
                   ),
               if (canPublish && n.hasValue)
                 item(
                   Icons.delete_outline,
-                  'Delete retained message',
+                  l10n.deleteRetainedMessage,
                   () => deleteRetainedWithConfirm(context, session, n),
                   danger: true,
                 ),
               if (canPublish && n.hasChildren && retainedBelow > 0)
                 item(
                   Icons.delete_sweep_outlined,
-                  'Delete $retainedBelow retained below',
+                  l10n.deleteRetainedBelow(retainedBelow),
                   () => deleteRetainedWithConfirm(
                     context,
                     session,
@@ -641,9 +633,9 @@ class _TopicRowState extends State<_TopicRow>
       color: scheme.onSurfaceVariant,
     );
     final value = last == null
-        ? (n.hasValue ? '(no longer in memory)' : null)
+        ? (n.hasValue ? l10n.noLongerInMemory : null)
         : last.decoded.isEmpty
-        ? '(empty)'
+        ? l10n.emptyPlaceholder
         : PayloadCodec.summary(last.decoded, last.payload, maxLength: 80);
     // Deep trees keep room for text: indentation stops growing.
     final indent = 14.0 * widget.row.depth.clamp(0, 8);
@@ -671,7 +663,7 @@ class _TopicRowState extends State<_TopicRow>
                   height: double.infinity,
                   child: IconButton(
                     padding: EdgeInsets.zero,
-                    tooltip: expanded ? 'Collapse' : 'Expand',
+                    tooltip: expanded ? l10n.collapse : l10n.expand,
                     icon: Icon(
                       expanded ? Icons.expand_more : Icons.chevron_right,
                       size: 22,
@@ -722,7 +714,7 @@ class _TopicRowState extends State<_TopicRow>
                             Icons.push_pin,
                             size: 12,
                             color: scheme.onSurfaceVariant,
-                            semanticLabel: 'On dashboard',
+                            semanticLabel: l10n.onDashboard,
                           ),
                         ],
                       ],
@@ -803,21 +795,17 @@ class TopicAge extends StatelessWidget {
           usual,
           observed: session.observedSilence(node.path, m.timestamp, at: at),
         ).isOverdue;
-    final when = age.inSeconds < 1 ? 'now' : Fmt.shortDuration(age);
-    final ago = when == 'now' ? 'just now' : '$when ago';
+    final when = age.inSeconds < 1 ? l10n.nowShort : Fmt.shortDuration(age);
+    final ago = when == l10n.nowShort ? l10n.justNow : l10n.ago4(when);
     final String tooltip;
     if (m.restored) {
-      tooltip = 'Saved $ago, before this session. Nothing newer received.';
+      tooltip = l10n.savedBeforeThisSessionNothingNewer(ago);
     } else if (m.retain) {
-      tooltip =
-          'Retained: stored by the broker and delivered $ago. The '
-          'broker does not say when it was published.';
+      tooltip = l10n.retainedStoredByTheBrokerAnd(ago);
     } else if (late) {
-      tooltip =
-          'Last message $ago; they usually come every '
-          '${Fmt.interval(usual)}.';
+      tooltip = l10n.lastMessageTheyUsuallyComeEvery(ago, Fmt.interval(usual));
     } else {
-      tooltip = 'Received $ago';
+      tooltip = l10n.received2(ago);
     }
     final color = late
         ? context.colors.warning
@@ -838,7 +826,7 @@ class TopicAge extends StatelessWidget {
               Icon(Icons.timer_off_outlined, size: 13, color: color),
             const SizedBox(width: 3),
             Text(
-              when == 'now' ? when : '$when$suffix',
+              when == l10n.nowShort ? when : '$when$suffix',
               style: theme.textTheme.bodySmall?.copyWith(color: color),
             ),
           ],
@@ -848,4 +836,4 @@ class TopicAge extends StatelessWidget {
   }
 }
 
-String _topicCount(int n) => n == 1 ? '1 topic' : '${Fmt.compact(n)} topics';
+String _topicCount(int n) => n == 1 ? l10n.topic2 : l10n.topics(Fmt.compact(n));

@@ -4,6 +4,7 @@ import '../../models/connection_profile.dart';
 import '../../services/diagnostics.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../../l10n/l10n.dart';
 
 /// Step-by-step connection check with explanations.
 class DiagnosticsScreen extends StatefulWidget {
@@ -39,29 +40,29 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Connection check'),
+        title: Text(l10n.connectionCheck),
         actions: [
           ListenableBuilder(
             listenable: _diag,
             builder: (context, _) => PopupMenuButton<bool>(
-              tooltip: 'Copy report',
+              tooltip: l10n.copyReport,
               icon: const Icon(Icons.copy_all_outlined),
               enabled: _diag.finished,
               onSelected: (full) => copyToClipboard(
                 context,
                 _diag.report(includeAddress: full),
                 what: full
-                    ? 'Report copied, with addresses'
-                    : 'Report copied, addresses hidden',
+                    ? l10n.reportCopiedWithAddresses
+                    : l10n.reportCopiedAddressesHidden,
               ),
-              itemBuilder: (_) => const [
+              itemBuilder: (_) => [
                 PopupMenuItem(
                   value: false,
-                  child: Text('Copy report, addresses hidden'),
+                  child: Text(l10n.copyReportAddressesHidden),
                 ),
                 PopupMenuItem(
                   value: true,
-                  child: Text('Copy report with addresses'),
+                  child: Text(l10n.copyReportWithAddresses),
                 ),
               ],
             ),
@@ -92,7 +93,7 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
             FilledButton.icon(
               onPressed: _diag.running ? null : _diag.run,
               icon: const Icon(Icons.refresh),
-              label: Text(_diag.running ? 'Checking…' : 'Run again'),
+              label: Text(_diag.running ? l10n.checking : l10n.runAgain),
             ),
           ],
         ),
@@ -116,11 +117,11 @@ class _Summary extends StatelessWidget {
           passed ? Icons.check_circle : Icons.error_outline,
           color: color,
         ),
-        title: Text(passed ? 'Connection works' : 'Connection failed'),
+        title: Text(passed ? l10n.connectionWorks : l10n.connectionFailed),
         subtitle: Text(
           passed
-              ? 'All checks passed. Warnings (if any) are listed below.'
-              : 'See the failed step below for what went wrong.',
+              ? l10n.allChecksPassedWarningsIfAny
+              : l10n.seeTheFailedStepBelowFor,
         ),
       ),
     );

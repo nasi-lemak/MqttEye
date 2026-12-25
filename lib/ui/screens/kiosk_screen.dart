@@ -9,6 +9,7 @@ import '../../services/keep_alive.dart';
 import '../theme.dart';
 import '../widgets/publish_safety.dart';
 import 'dashboard_tab.dart';
+import '../../l10n/l10n.dart';
 
 /// Full-screen dashboard for a wall-mounted tablet or a workbench: no
 /// system bars, screen kept on, controls still work. Hold the clock to
@@ -44,9 +45,9 @@ class _KioskScreenState extends State<KioskScreen> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        const SnackBar(
-          content: Text('Hold the clock to leave kiosk mode'),
-          duration: Duration(seconds: 2),
+        SnackBar(
+          content: Text(l10n.holdTheClockToLeaveKiosk),
+          duration: const Duration(seconds: 2),
         ),
       );
   }
@@ -135,10 +136,10 @@ class _StatusDot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (color, label) = switch (state) {
-      SessionState.connected => (context.colors.success, 'Connected'),
+      SessionState.connected => (context.colors.success, l10n.connected),
       SessionState.connecting ||
-      SessionState.reconnecting => (context.colors.warning, 'Reconnecting'),
-      _ => (context.colors.danger, 'Offline'),
+      SessionState.reconnecting => (context.colors.warning, l10n.reconnecting),
+      _ => (context.colors.danger, l10n.offline),
     };
     return Tooltip(
       message: label,

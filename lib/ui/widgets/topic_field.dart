@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
+import '../../l10n/l10n.dart';
 
 /// Text field for a topic with suggestions from [topics].
 class TopicField extends StatefulWidget {
@@ -8,7 +9,7 @@ class TopicField extends StatefulWidget {
     super.key,
     required this.controller,
     required this.topics,
-    this.label = 'Topic',
+    this.label,
     this.helper,
     this.hint,
     this.validator,
@@ -17,7 +18,7 @@ class TopicField extends StatefulWidget {
 
   final TextEditingController controller;
   final Iterable<String> Function() topics;
-  final String label;
+  final String? label;
   final String? helper;
   final String? hint;
   final String? Function(String?)? validator;
@@ -56,7 +57,7 @@ class _TopicFieldState extends State<TopicField> {
         autocorrect: false,
         style: AppTheme.mono(context, size: 14),
         decoration: InputDecoration(
-          labelText: widget.label,
+          labelText: widget.label ?? l10n.topic,
           helperText: widget.helper,
           hintText: widget.hint,
         ),

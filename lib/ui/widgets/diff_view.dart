@@ -4,6 +4,7 @@ import '../../core/payload_codec.dart';
 import '../../core/text_diff.dart';
 import '../../models/mqtt_message.dart';
 import '../theme.dart';
+import '../../l10n/l10n.dart';
 
 /// Line diff between two payloads (JSON is pretty printed first so that
 /// changed fields line up).
@@ -30,8 +31,8 @@ class DiffView extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: 8),
           child: Text(
             added == 0 && removed == 0
-                ? 'Payloads are identical'
-                : '+$added  −$removed lines',
+                ? l10n.payloadsAreIdentical
+                : l10n.lines(added, removed),
             style: theme.textTheme.labelMedium,
           ),
         ),

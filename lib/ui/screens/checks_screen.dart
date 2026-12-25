@@ -8,6 +8,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/topic_field.dart';
 import 'topic_detail_screen.dart';
+import '../../l10n/l10n.dart';
 
 /// Payload checks for one connection, with the latest problems found.
 class ChecksScreen extends StatelessWidget {
@@ -27,10 +28,10 @@ class ChecksScreen extends StatelessWidget {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Payload checks'),
+        title: Text(l10n.payloadChecks),
         actions: [
           IconButton(
-            tooltip: 'Clear results',
+            tooltip: l10n.clearResults,
             icon: const Icon(Icons.clear_all),
             onPressed: session.clearCheckLog,
           ),
@@ -39,22 +40,17 @@ class ChecksScreen extends StatelessWidget {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _edit(context),
         icon: const Icon(Icons.add),
-        label: const Text('New check'),
+        label: Text(l10n.newCheck),
       ),
       body: ListenableBuilder(
         listenable: session,
         builder: (context, _) {
           final checks = session.checks;
           if (checks.isEmpty) {
-            return const EmptyState(
+            return EmptyState(
               icon: Icons.rule,
-              title: 'No payload checks',
-              message:
-                  'Describe what payloads on a topic should look like '
-                  '(valid JSON, required fields, types, ranges, allowed '
-                  'values, maximum size) and every message is checked as it '
-                  'arrives. Catches devices sending broken or out-of-range '
-                  'data. "Learn from data" fills the fields in for you.',
+              title: l10n.noPayloadChecks,
+              message: l10n.describeWhatPayloadsOnATopic,
             );
           }
           final now = DateTime.now();
@@ -82,18 +78,18 @@ class ChecksScreen extends StatelessWidget {
                   subtitle: Text(
                     [
                       c.topicFilter,
-                      '${c.fields.length} field${c.fields.length == 1 ? '' : 's'}',
+                      l10n.fieldFields(c.fields.length),
                       if (session.checkStats[c.id] case (final n, final bad))
-                        '${Fmt.compact(n)} checked, ${Fmt.compact(bad)} failed'
+                        l10n.checkedFailed(Fmt.compact(n), Fmt.compact(bad))
                       else if (c.enabled)
-                        'no message yet',
-                      if (!c.enabled) 'off',
+                        l10n.noMessageYet,
+                      if (!c.enabled) l10n.offShort,
                     ].join(' · '),
                     style: theme.textTheme.bodySmall,
                   ),
                   onTap: () => _edit(context, c),
                 ),
-              if (log.isNotEmpty) const SectionHeader('Recent problems'),
+              if (log.isNotEmpty) SectionHeader(l10n.recentProblems),
               for (final f in log)
                 ListTile(
                   dense: true,
@@ -163,7 +159,7 @@ class _CheckEditorScreenState extends State<CheckEditorScreen>
   void _learn() {
     final f = _filter.text.trim();
     if (TopicMatcher.validateFilter(f) != null || f.isEmpty) {
-      showSnack(context, 'Enter a valid topic filter first', error: true);
+      showSnack(context, l10n.enterAValidTopicFilterFirst, error: true);
       return;
     }
     final samples = [
@@ -172,11 +168,7 @@ class _CheckEditorScreenState extends State<CheckEditorScreen>
     ];
     final learned = PayloadCheck.learn(samples);
     if (learned.isEmpty) {
-      showSnack(
-        context,
-        'No JSON payloads on matching topics yet',
-        error: true,
-      );
+      showSnack(context, l10n.noJsonPayloadsOnMatchingTopics, error: true);
       return;
     }
     setState(() {
@@ -186,8 +178,7 @@ class _CheckEditorScreenState extends State<CheckEditorScreen>
     });
     showSnack(
       context,
-      'Found ${learned.length} field${learned.length == 1 ? '' : 's'} in '
-      '${samples.length} message${samples.length == 1 ? '' : 's'}',
+      l10n.foundFieldFieldsInMessageMessages(learned.length, samples.length),
     );
   }
 
@@ -197,11 +188,11 @@ class _CheckEditorScreenState extends State<CheckEditorScreen>
     return guardEdits(
       Scaffold(
         appBar: AppBar(
-          title: Text(widget.initial == null ? 'New check' : 'Edit check'),
+          title: Text(widget.initial == null ? l10n.newCheck : l10n.editCheck),
           actions: [
             if (widget.initial != null)
               IconButton(
-                tooltip: 'Delete',
+                tooltip: l10n.delete,
                 icon: const Icon(Icons.delete_outline),
                 onPressed: () {
                   widget.session.removeCheck(_c.id);
@@ -210,7 +201,7 @@ class _CheckEditorScreenState extends State<CheckEditorScreen>
               ),
             Padding(
               padding: const EdgeInsets.only(right: 8),
-              child: FilledButton(onPressed: _save, child: const Text('Save')),
+              child: FilledButton(onPressed: _save, child: Text(l10n.save)),
             ),
           ],
         ),
@@ -223,9 +214,9 @@ class _CheckEditorScreenState extends State<CheckEditorScreen>
             children: [
               TextFormField(
                 initialValue: _c.name,
-                decoration: const InputDecoration(
-                  labelText: 'Name (optional)',
-                  hintText: 'e.g. Thermostat telemetry',
+                decoration: InputDecoration(
+                  labelText: l10n.nameOptional,
+                  hintText: l10n.eGThermostatTelemetry,
                 ),
                 onSaved: (v) => _c.name = v!.trim(),
               ),
@@ -233,31 +224,31 @@ class _CheckEditorScreenState extends State<CheckEditorScreen>
               TopicField(
                 controller: _filter,
                 topics: () => widget.session.tree.allTopicNames,
-                label: 'Topic filter',
+                label: l10n.topicFilter,
                 hint: 'sensors/+/state',
                 validator: (v) {
                   final s = v?.trim() ?? '';
-                  if (s.isEmpty) return 'Required';
+                  if (s.isEmpty) return l10n.requiredLabel;
                   return TopicMatcher.validateFilter(s);
                 },
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('On'),
+                title: Text(l10n.onLabel2),
                 value: _c.enabled,
                 onChanged: (v) => setState(() => _c.enabled = v),
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Must be valid JSON'),
+                title: Text(l10n.mustBeValidJson),
                 value: _c.mustBeJson,
                 onChanged: (v) => setState(() => _c.mustBeJson = v),
               ),
               TextFormField(
                 initialValue: _c.maxBytes == 0 ? '' : '${_c.maxBytes ~/ 1024}',
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'Maximum size (KB, optional)',
+                decoration: InputDecoration(
+                  labelText: l10n.maximumSizeKbOptional,
                 ),
                 validator: (v) {
                   final s = v?.trim() ?? '';
@@ -270,25 +261,23 @@ class _CheckEditorScreenState extends State<CheckEditorScreen>
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Alert me about problems'),
-                subtitle: const Text(
-                  'System notification, at most once a minute per topic',
-                ),
+                title: Text(l10n.alertMeAboutProblems),
+                subtitle: Text(l10n.systemNotificationAtMostOnceA),
                 value: _c.notify,
                 onChanged: (v) => setState(() => _c.notify = v),
               ),
               SectionHeader(
-                'Fields',
+                l10n.fields,
                 padding: const EdgeInsets.fromLTRB(0, 16, 0, 4),
                 trailing: TextButton.icon(
                   onPressed: _learn,
                   icon: const Icon(Icons.auto_fix_high, size: 18),
-                  label: const Text('Learn from data'),
+                  label: Text(l10n.learnFromData),
                 ),
               ),
               if (_c.fields.isEmpty)
                 Text(
-                  'No field rules: only JSON validity and size are checked.',
+                  l10n.noFieldRulesOnlyJsonValidity,
                   style: theme.textTheme.bodySmall,
                 ),
               for (final (i, f) in _c.fields.indexed)
@@ -307,7 +296,7 @@ class _CheckEditorScreenState extends State<CheckEditorScreen>
                   _c.fields.add(FieldExpectation());
                 }),
                 icon: const Icon(Icons.add),
-                label: const Text('Add field'),
+                label: Text(l10n.addField),
               ),
             ],
           ),
@@ -346,12 +335,12 @@ class _FieldRowState extends State<_FieldRow> {
                     initialValue: f.path,
                     autocorrect: false,
                     style: AppTheme.mono(context, size: 13),
-                    decoration: const InputDecoration(labelText: 'JSON field'),
+                    decoration: InputDecoration(labelText: l10n.jsonField),
                     onChanged: (v) => f.path = v.trim(),
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Remove',
+                  tooltip: l10n.remove,
                   icon: const Icon(Icons.close, size: 20),
                   onPressed: widget.onRemove,
                 ),
@@ -366,7 +355,7 @@ class _FieldRowState extends State<_FieldRow> {
                       Expanded(
                         child: DropdownButtonFormField<FieldType>(
                           initialValue: f.type,
-                          decoration: const InputDecoration(labelText: 'Type'),
+                          decoration: InputDecoration(labelText: l10n.type),
                           items: [
                             for (final t in FieldType.values)
                               DropdownMenuItem(value: t, child: Text(t.label)),
@@ -375,7 +364,7 @@ class _FieldRowState extends State<_FieldRow> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      const Text('Required'),
+                      Text(l10n.requiredLabel),
                       Switch(
                         value: f.required,
                         onChanged: (v) => setState(() => f.required = v),
@@ -392,7 +381,7 @@ class _FieldRowState extends State<_FieldRow> {
                               decimal: true,
                               signed: true,
                             ),
-                            decoration: const InputDecoration(labelText: 'Min'),
+                            decoration: InputDecoration(labelText: l10n.min),
                             onChanged: (v) => f.min = double.tryParse(v.trim()),
                           ),
                         ),
@@ -404,7 +393,7 @@ class _FieldRowState extends State<_FieldRow> {
                               decimal: true,
                               signed: true,
                             ),
-                            decoration: const InputDecoration(labelText: 'Max'),
+                            decoration: InputDecoration(labelText: l10n.max),
                             onChanged: (v) => f.max = double.tryParse(v.trim()),
                           ),
                         ),
@@ -413,8 +402,8 @@ class _FieldRowState extends State<_FieldRow> {
                   if (f.type != FieldType.object && f.type != FieldType.array)
                     TextFormField(
                       initialValue: f.allowed,
-                      decoration: const InputDecoration(
-                        labelText: 'Allowed values (optional)',
+                      decoration: InputDecoration(
+                        labelText: l10n.allowedValuesOptional,
                         hintText: 'on, off',
                       ),
                       onChanged: (v) => f.allowed = v.trim(),

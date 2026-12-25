@@ -8,6 +8,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/topic_field.dart';
 import '../widgets/value_chart.dart';
+import '../../l10n/l10n.dart';
 
 /// Points of one series, reused until its topic's history changes (charts
 /// rebuild several times a second on busy brokers).
@@ -83,11 +84,11 @@ class _CompareScreenState extends State<CompareScreen> {
   Duration? _window;
   bool _normalize = false;
 
-  static const _windows = <(String, Duration?)>[
-    ('All', null),
-    ('5 min', Duration(minutes: 5)),
-    ('15 min', Duration(minutes: 15)),
-    ('1 h', Duration(hours: 1)),
+  static List<(String, Duration?)> get _windows => [
+    (l10n.all, null),
+    (l10n.min2, const Duration(minutes: 5)),
+    (l10n.n15Min, const Duration(minutes: 15)),
+    ('1 h', const Duration(hours: 1)),
   ];
 
   Future<void> _add() async {
@@ -105,14 +106,14 @@ class _CompareScreenState extends State<CompareScreen> {
     widget.session.saveTile(
       DashboardTile(
         type: TileType.chart,
-        title: _refs.length == 1 ? _refs.first.label : 'Comparison',
+        title: _refs.length == 1 ? _refs.first.label : l10n.comparison,
         topic: _refs.first.topic,
         field: _refs.first.field,
         series: _refs.skip(1).toList(),
         wide: true,
       ),
     );
-    showSnack(context, 'Added to dashboard');
+    showSnack(context, l10n.addedToDashboard);
   }
 
   @override
@@ -120,10 +121,10 @@ class _CompareScreenState extends State<CompareScreen> {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Compare'),
+        title: Text(l10n.compare),
         actions: [
           IconButton(
-            tooltip: 'Add to dashboard',
+            tooltip: l10n.addToDashboard,
             icon: const Icon(Icons.dashboard_customize_outlined),
             onPressed: _refs.isEmpty ? null : _pin,
           ),
@@ -132,7 +133,7 @@ class _CompareScreenState extends State<CompareScreen> {
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _add,
         icon: const Icon(Icons.add),
-        label: const Text('Add topic'),
+        label: Text(l10n.addTopic),
       ),
       body: ListenableBuilder(
         listenable: widget.session,
@@ -155,10 +156,8 @@ class _CompareScreenState extends State<CompareScreen> {
                       onSelected: (_) => setState(() => _window = w),
                     ),
                   FilterChip(
-                    label: const Text('Own scale each'),
-                    tooltip:
-                        'Stretch every line to the full height, to compare '
-                        'shapes of values with different units',
+                    label: Text(l10n.ownScaleEach),
+                    tooltip: l10n.stretchEveryLineToTheFull,
                     selected: _normalize,
                     onSelected: (v) => setState(() => _normalize = v),
                   ),
@@ -168,14 +167,13 @@ class _CompareScreenState extends State<CompareScreen> {
               SizedBox(
                 height: 280,
                 child: _refs.isEmpty
-                    ? const EmptyState(
+                    ? EmptyState(
                         icon: Icons.stacked_line_chart,
-                        title: 'Pick topics to compare',
-                        message:
-                            'Add two or more numeric topics or JSON fields.',
+                        title: l10n.pickTopicsToCompare,
+                        message: l10n.addTwoOrMoreNumericTopics,
                       )
                     : plotted.isEmpty
-                    ? const Center(child: Text('Waiting for numeric data…'))
+                    ? Center(child: Text(l10n.waitingForNumericData))
                     : MultiChart(series: plotted, normalize: _normalize),
               ),
               const SizedBox(height: 16),
@@ -204,17 +202,17 @@ class _CompareScreenState extends State<CompareScreen> {
         title: Text(s.label, style: AppTheme.mono(context, size: 12.5)),
         subtitle: Text(
           values.isEmpty
-              ? 'No numeric data in the selected window'
+              ? l10n.noNumericDataInTheSelected
               : [
-                  stat('last', values.last),
-                  stat('min', values.reduce((a, b) => a < b ? a : b)),
-                  stat('max', values.reduce((a, b) => a > b ? a : b)),
-                  '${values.length} pts',
+                  stat(l10n.statLast, values.last),
+                  stat(l10n.statMin, values.reduce((a, b) => a < b ? a : b)),
+                  stat(l10n.statMax, values.reduce((a, b) => a > b ? a : b)),
+                  l10n.pts(values.length),
                 ].join(' · '),
           style: theme.textTheme.bodySmall,
         ),
         trailing: IconButton(
-          tooltip: 'Remove ${s.label}',
+          tooltip: l10n.remove2(s.label),
           icon: const Icon(Icons.close),
           onPressed: () => setState(() => _refs.removeAt(i)),
         ),
@@ -258,7 +256,7 @@ class _SeriesPickerState extends State<_SeriesPicker> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Add topic', style: theme.textTheme.titleLarge),
+          Text(l10n.addTopic, style: theme.textTheme.titleLarge),
           const SizedBox(height: 12),
           TopicField(
             controller: _topic,
@@ -271,13 +269,10 @@ class _SeriesPickerState extends State<_SeriesPicker> {
           ),
           const SizedBox(height: 12),
           if (m == null)
-            Text(
-              'Type or pick a topic that carries numbers.',
-              style: theme.textTheme.bodySmall,
-            )
+            Text(l10n.typeOrPickATopicThat, style: theme.textTheme.bodySmall)
           else if (fields.isEmpty)
             Text(
-              'The latest value on this topic is not numeric.',
+              l10n.theLatestValueOnThisTopic,
               style: theme.textTheme.bodySmall,
             )
           else
@@ -288,7 +283,7 @@ class _SeriesPickerState extends State<_SeriesPicker> {
                 for (final f in fields)
                   ActionChip(
                     label: Text(
-                      f.isEmpty ? '(value)' : f,
+                      f.isEmpty ? l10n.wholeValue : f,
                       style: AppTheme.mono(context, size: 12),
                     ),
                     onPressed: () => Navigator.pop(

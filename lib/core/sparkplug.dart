@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'protobuf.dart';
+import '../l10n/l10n.dart';
 
 /// Parsed Sparkplug B topic: `spBv1.0/<group>/<type>/<edge>[/<device>]`.
 class SparkplugTopic {
@@ -178,7 +179,7 @@ class SparkplugCodec {
     } on FormatException {
       rethrow;
     } on Error catch (e) {
-      throw FormatException('Invalid Sparkplug payload: $e');
+      throw FormatException(l10n.invalidSparkplugPayload(e));
     }
   }
 

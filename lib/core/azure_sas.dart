@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 
+import '../l10n/l10n.dart';
+
 /// Shared access signature tokens for Azure IoT Hub device authentication.
 class AzureSas {
   AzureSas._();
@@ -26,7 +28,7 @@ class AzureSas {
     try {
       key = base64Decode(keyBase64.trim());
     } on FormatException {
-      throw const FormatException('The device key is not valid Base64');
+      throw FormatException(l10n.theDeviceKeyIsNotValid);
     }
     final sig = base64Encode(
       Hmac(sha256, key).convert(utf8.encode('$resource\n$se')).bytes,

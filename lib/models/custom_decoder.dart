@@ -5,28 +5,43 @@ import 'dart:typed_data';
 import '../core/json_path.dart';
 import '../core/topic_matcher.dart';
 import 'mqtt_message.dart';
+import '../l10n/l10n.dart';
 
 enum DecoderKind {
-  binary('Binary struct', 'Fixed layout of integers/floats (sensors, LoRaWAN)'),
-  delimited('Delimited text', 'e.g. 23.5,45,OK split into named fields'),
-  regex('Regular expression', 'Named groups become fields'),
-  keyValue('Key = value', 'e.g. temp=21.5;hum=40');
+  binary,
+  delimited,
+  regex,
+  keyValue;
 
-  const DecoderKind(this.label, this.description);
-  final String label;
-  final String description;
+  String get label => switch (this) {
+    binary => l10n.binaryStruct,
+    delimited => l10n.delimitedText,
+    regex => l10n.regularExpression,
+    keyValue => l10n.keyValue,
+  };
+  String get description => switch (this) {
+    binary => l10n.fixedLayoutOfIntegersFloatsSensors,
+    delimited => l10n.eG2345OkSplit,
+    regex => l10n.namedGroupsBecomeFields,
+    keyValue => l10n.eGTemp21Hum40,
+  };
 }
 
 /// Where the bytes for a binary decoder come from.
 enum BinarySource {
-  payload('Raw payload bytes'),
-  payloadHex('Payload is hex text'),
-  payloadBase64('Payload is Base64 text'),
-  jsonBase64('Base64 in a JSON field'),
-  jsonHex('Hex in a JSON field');
+  payload,
+  payloadHex,
+  payloadBase64,
+  jsonBase64,
+  jsonHex;
 
-  const BinarySource(this.label);
-  final String label;
+  String get label => switch (this) {
+    payload => l10n.rawPayloadBytes,
+    payloadHex => l10n.payloadIsHexText,
+    payloadBase64 => l10n.payloadIsBase64Text,
+    jsonBase64 => l10n.base64InAJsonField,
+    jsonHex => l10n.hexInAJsonField,
+  };
   bool get fromJson => this == jsonBase64 || this == jsonHex;
 }
 
@@ -143,8 +158,9 @@ class CustomDecoder {
   static String _newId() =>
       'd${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}${_rand.nextInt(1 << 20).toRadixString(36)}';
 
-  String get displayName =>
-      name.trim().isNotEmpty ? name.trim() : '${kind.label} on $topicFilter';
+  String get displayName => name.trim().isNotEmpty
+      ? name.trim()
+      : l10n.onLabel(kind.label, topicFilter);
 
   bool matches(String topic) =>
       enabled && TopicMatcher.matches(topicFilter, topic);
@@ -200,7 +216,7 @@ class CustomDecoder {
   static Uint8List _fromHex(String s) {
     final clean = s.replaceAll(RegExp(r'(0x)|[\s,:]'), '');
     if (clean.length.isOdd || !RegExp(r'^[0-9a-fA-F]*$').hasMatch(clean)) {
-      throw const FormatException('Invalid hex');
+      throw FormatException(l10n.invalidHex);
     }
     return Uint8List.fromList([
       for (var i = 0; i < clean.length; i += 2)

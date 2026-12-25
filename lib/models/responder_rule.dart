@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'alert_rule.dart';
+import '../l10n/l10n.dart';
 
 /// "When a message like this arrives, publish that": auto-replies that make
 /// the app act as a simple device or service while testing.
@@ -44,7 +45,7 @@ class ResponderRule {
 
   String get displayName => name.trim().isNotEmpty
       ? name.trim()
-      : '${when.describe()} → ${replyTopic.isEmpty ? 'response topic' : replyTopic}';
+      : '${when.describe()} → ${replyTopic.isEmpty ? l10n.responseTopic : replyTopic}';
 
   ResponderRule copy() => ResponderRule.fromJson(toJson());
 

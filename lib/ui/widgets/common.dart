@@ -9,6 +9,7 @@ import '../../services/app_settings.dart';
 import '../../services/broker_session.dart';
 import 'publish_safety.dart';
 import '../theme.dart';
+import '../../l10n/l10n.dart';
 
 Color stateColor(BuildContext context, SessionState s) {
   switch (s) {
@@ -25,13 +26,13 @@ Color stateColor(BuildContext context, SessionState s) {
 String stateLabel(SessionState s) {
   switch (s) {
     case SessionState.connected:
-      return 'Connected';
+      return l10n.connected;
     case SessionState.connecting:
-      return 'Connecting…';
+      return l10n.connecting;
     case SessionState.reconnecting:
-      return 'Reconnecting…';
+      return l10n.reconnecting;
     case SessionState.disconnected:
-      return 'Disconnected';
+      return l10n.disconnected;
   }
 }
 
@@ -152,23 +153,23 @@ class ProfileFlags extends StatelessWidget {
     final tags = [
       if (p.production)
         Tag(
-          'Production',
+          l10n.production,
           color: context.colors.danger,
-          tooltip: 'Publishing asks for confirmation',
+          tooltip: l10n.publishingAsksForConfirmation,
         ),
       if (p.readOnly)
-        const Tag(
-          'Read-only',
+        Tag(
+          l10n.readOnly,
           icon: Icons.lock_outline,
-          tooltip: 'This app never publishes on this connection',
+          tooltip: l10n.thisAppNeverPublishesOnThis,
         ),
       if (p.isDemo)
-        const Tag('Demo', tooltip: 'Simulated on this device, no network'),
+        Tag(l10n.demo, tooltip: l10n.simulatedOnThisDeviceNoNetwork),
       if (p.protocol.isSecure && p.allowUntrusted)
         Tag(
-          'Certificate not checked',
+          l10n.certificateNotChecked,
           color: context.colors.warning,
-          tooltip: 'Anyone on the network could impersonate this broker',
+          tooltip: l10n.anyoneOnTheNetworkCouldImpersonate,
         ),
     ];
     if (tags.isEmpty) return const SizedBox.shrink();
@@ -235,21 +236,16 @@ class QosTag extends StatelessWidget {
   final int qos;
   @override
   Widget build(BuildContext context) =>
-      Tag('QoS $qos', tooltip: 'Quality of service $qos');
+      Tag('QoS $qos', tooltip: l10n.qualityOfService(qos));
 }
 
 class RetainTag extends StatelessWidget {
   const RetainTag({super.key});
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'Retained',
+    label: l10n.retained2,
     excludeSemantics: true,
-    child: const Tag(
-      'R',
-      tooltip:
-          'Delivered as a retained message: the broker had stored it, so it '
-          'may be old',
-    ),
+    child: Tag('R', tooltip: l10n.deliveredAsARetainedMessageThe),
   );
 }
 
@@ -314,7 +310,7 @@ class FilterField extends StatelessWidget {
         suffixIcon: controller.text.isEmpty
             ? null
             : IconButton(
-                tooltip: 'Clear',
+                tooltip: l10n.clear,
                 icon: const Icon(Icons.close, size: 18),
                 onPressed: () {
                   controller.clear();
@@ -337,7 +333,7 @@ void togglePinWithUndo(
   session.togglePin(topic);
   showSnack(
     context,
-    session.isPinned(topic) ? 'Added to dashboard' : 'Removed from dashboard',
+    session.isPinned(topic) ? l10n.addedToDashboard : l10n.removedFromDashboard,
   );
 }
 
@@ -391,7 +387,7 @@ class EmptyState extends StatelessWidget {
 Future<void> copyToClipboard(
   BuildContext context,
   String text, {
-  String what = 'Copied',
+  String? what,
 }) async {
   await Clipboard.setData(ClipboardData(text: text));
   if (!context.mounted) return;
@@ -399,7 +395,7 @@ Future<void> copyToClipboard(
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
-        content: Text(what),
+        content: Text(what ?? l10n.copied),
         duration: const Duration(milliseconds: 1200),
       ),
     );
@@ -444,9 +440,9 @@ mixin UnsavedEdits<T extends StatefulWidget> on State<T> {
       if (didPop) return;
       final leave = await confirm(
         context,
-        title: 'Discard changes?',
-        message: 'What you entered here has not been saved.',
-        confirmLabel: 'Discard',
+        title: l10n.discardChanges,
+        message: l10n.whatYouEnteredHereHasNot,
+        confirmLabel: l10n.discard,
         destructive: true,
       );
       if (leave && mounted) Navigator.pop(context);
@@ -470,7 +466,7 @@ Future<bool> confirm(
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(ctx, false),
-          child: const Text('Cancel'),
+          child: Text(l10n.cancel),
         ),
         FilledButton(
           style: destructive
@@ -524,7 +520,7 @@ Future<String?> promptText(
   String? label,
   String? hint,
   String? helper,
-  String confirmLabel = 'Save',
+  String? confirmLabel,
 }) {
   final controller = TextEditingController(text: initial);
   return showDialog<String>(
@@ -547,11 +543,11 @@ Future<String?> promptText(
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
+            child: Text(l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, controller.text),
-            child: Text(confirmLabel),
+            child: Text(confirmLabel ?? l10n.save),
           ),
         ],
       ),
@@ -572,13 +568,10 @@ Future<void> requestRebirth(
   if (!await mayPublish(
         context,
         session,
-        action: 'Request rebirth from $edge?',
+        action: l10n.requestRebirthFrom2(edge),
         topic: SparkplugTopic.ncmdTopic(group, edge),
-        note:
-            'This is a command to the device: "Node Control/Rebirth = true". '
-            'It is expected to resend its birth certificates with all metric '
-            'names and values.',
-        confirmLabel: 'Send command',
+        note: l10n.thisIsACommandToThe,
+        confirmLabel: l10n.sendCommand,
       ) ||
       !context.mounted) {
     return;
@@ -586,10 +579,7 @@ Future<void> requestRebirth(
   try {
     final t = session.requestSparkplugRebirth(group, edge, confirmed: true);
     if (context.mounted) {
-      showSnack(
-        context,
-        'Rebirth request sent to $t. Watch for a new NBIRTH message.',
-      );
+      showSnack(context, l10n.rebirthRequestSentToWatchFor(t));
     }
   } catch (e) {
     if (context.mounted) showSnack(context, '$e', error: true);
@@ -614,15 +604,11 @@ Future<void> deleteRetainedWithConfirm(
         context,
         session,
         action: n == 1
-            ? 'Delete the retained message?'
-            : 'Delete $n retained messages?',
+            ? l10n.deleteTheRetainedMessage
+            : l10n.deleteRetainedMessages(n),
         topic: subtree ? '${node.path}/#' : node.path,
         danger: ask
-            ? 'If the broker has stored '
-                  '${n == 1 ? 'a message for this topic, it' : 'messages for these topics, they'} '
-                  'will be gone for everyone, and new subscribers get nothing '
-                  'until something is published again.'
-                  '${subtree ? '\n\nThese are the topics known to have one. There may be more: brokers do not mark live messages as stored.' : ''}'
+            ? l10n.ifTheBrokerHasStoredA(n, subtree ? 'yes' : 'no')
             : null,
       ) ||
       !context.mounted) {
@@ -634,12 +620,7 @@ Future<void> deleteRetainedWithConfirm(
     } else {
       session.deleteRetained(node.path, confirmed: true);
     }
-    showSnack(
-      context,
-      '${n == 1 ? 'Delete request' : '$n delete requests'} sent. '
-      '${n == 1 ? 'The topic disappears' : 'Topics disappear'} once the '
-      'broker acknowledges.',
-    );
+    showSnack(context, l10n.deleteRequestSentTheTopicDisappears(n));
   } catch (e) {
     showSnack(context, '$e', error: true);
   }
@@ -653,13 +634,11 @@ Future<void> renameTopic(
 ) async {
   final name = await promptText(
     context,
-    title: 'Friendly name',
+    title: l10n.friendlyName2,
     initial: session.nameOf(topic) ?? '',
-    label: 'Name',
-    hint: 'e.g. Kitchen sensor',
-    helper:
-        'Shown instead of "$topic" in the tree, stream, charts and alerts. '
-        'Leave empty to remove.',
+    label: l10n.name,
+    hint: l10n.eGKitchenSensor,
+    helper: l10n.shownInsteadOfInTheTree(topic),
   );
   if (name != null) session.setTopicName(topic, name);
 }

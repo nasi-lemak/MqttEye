@@ -7,6 +7,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../models/alert_rule.dart';
 import 'session_manager.dart';
+import '../l10n/l10n.dart';
 
 /// Shows fired alerts: a snackbar while the app is in front and a system
 /// notification otherwise (for rules with notifications enabled).
@@ -52,7 +53,7 @@ class AlertNotifier {
             action: onOpen == null
                 ? null
                 : SnackBarAction(
-                    label: 'View',
+                    label: l10n.view,
                     onPressed: () => onOpen!(e.profileId),
                   ),
           ),
@@ -120,15 +121,15 @@ class SystemNotifications {
         id: _id++ % 1000,
         title: title,
         body: body,
-        notificationDetails: const NotificationDetails(
+        notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
             'mqtteye_alerts',
-            'Alerts',
-            channelDescription: 'Alerts from your MQTT rules',
+            l10n.alerts,
+            channelDescription: l10n.alertsFromYourMqttRules,
             importance: Importance.high,
             priority: Priority.high,
           ),
-          iOS: DarwinNotificationDetails(),
+          iOS: const DarwinNotificationDetails(),
         ),
       );
     } catch (e) {

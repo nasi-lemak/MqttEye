@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import '../l10n/l10n.dart';
+
 /// One step of a [PublishSequence]: publish a message, then wait.
 class SequenceStep {
   SequenceStep({
@@ -44,10 +46,11 @@ class SequenceStep {
 class PublishSequence {
   PublishSequence({
     String? id,
-    this.name = 'New sequence',
+    String? name,
     List<SequenceStep>? steps,
     this.repeat = 1,
   }) : id = id ?? _newId(),
+       name = name ?? l10n.newSequence,
        steps = steps ?? [];
 
   final String id;

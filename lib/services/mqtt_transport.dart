@@ -13,6 +13,7 @@ import 'package:typed_data/typed_buffers.dart';
 import '../core/packet_framer.dart';
 import '../models/connection_profile.dart';
 import 'demo_transport.dart';
+import '../l10n/l10n.dart';
 
 /// A message as delivered by the transport, before it is stored.
 class IncomingMessage {
@@ -75,9 +76,18 @@ enum ConnectFailure { authentication, clientId, protocol, tls, other }
 
 /// Thrown when a connection attempt fails, with a user facing message.
 class MqttConnectError implements Exception {
-  MqttConnectError(this.message, {this.kind = ConnectFailure.other});
+  MqttConnectError(
+    this.message, {
+    this.kind = ConnectFailure.other,
+    this.cause,
+  });
+
+  /// In the user's language. Never decide anything by its wording.
   final String message;
   final ConnectFailure kind;
+
+  /// The error underneath, for [Diagnostics.explain].
+  final Object? cause;
 
   @override
   String toString() => message;
@@ -88,9 +98,8 @@ class PublishBlocked implements Exception {
   const PublishBlocked(this.message);
   final String message;
 
-  static const readOnly = PublishBlocked(
-    'This connection is read-only. Nothing was sent.',
-  );
+  static PublishBlocked get readOnly =>
+      PublishBlocked(l10n.thisConnectionIsReadOnlyNothing);
 
   @override
   String toString() => message;
@@ -186,7 +195,7 @@ abstract class MqttTransport {
       },
       (e, st) {
         if (!done.isCompleted) {
-          done.completeError(MqttConnectError(describeError(e)), st);
+          done.completeError(MqttConnectError(describeError(e), cause: e), st);
         } else if (!_closing) {
           connectionLost(describeError(e));
         }
@@ -298,7 +307,7 @@ abstract class MqttTransport {
       }
     } on TlsException catch (e) {
       throw MqttConnectError(
-        'Invalid TLS certificate or key: ${e.message}',
+        l10n.invalidTlsCertificateOrKey(e.message),
         kind: ConnectFailure.tls,
       );
     }
@@ -312,27 +321,25 @@ abstract class MqttTransport {
     if (e is MqttConnectError) return e.message;
     if (e is Error && e is! StateError && e is! ArgumentError) {
       // A bug in a library, not something the user can act on.
-      return 'Connection lost';
+      return l10n.connectionLost;
     }
-    if (e is TimeoutException) return 'Connection timed out';
+    if (e is TimeoutException) return l10n.connectionTimedOut;
     if (e is SocketException) {
       final os = e.osError?.message;
-      return 'Network error: ${os != null && os.isNotEmpty ? os : e.message}';
+      return l10n.networkError(os != null && os.isNotEmpty ? os : e.message);
     }
     if (e is HandshakeException) {
       final why = '${e.message} ${e.osError?.message ?? ''}';
       if (why.contains('CERTIFICATE_VERIFY_FAILED')) {
-        return 'The certificate of the broker is not trusted by this device. '
-            'Diagnose shows the certificate and what to do.';
+        return l10n.theCertificateOfTheBrokerIs;
       }
       if (why.contains('WRONG_VERSION_NUMBER')) {
-        return 'This port does not use TLS. Check the port and the transport.';
+        return l10n.thisPortDoesNotUseTls;
       }
-      return 'The secure connection could not be set up (TLS handshake '
-          'failed). Diagnose shows the details.';
+      return l10n.theSecureConnectionCouldNotBe;
     }
-    if (e is TlsException) return 'TLS error: ${e.message}';
-    if (e is WebSocketException) return 'WebSocket error: ${e.message}';
+    if (e is TlsException) return l10n.tlsError(e.message);
+    if (e is WebSocketException) return l10n.websocketError(e.message);
     final s = e.toString();
     return s.replaceFirst(RegExp(r'^[A-Za-z]*Exception:?\s*'), '');
   }
@@ -363,10 +370,7 @@ class _Inflow {
     framer.add(data);
     if (framer.pending > MqttTransport.maxBacklog) {
       transport
-        ..connectionLost(
-          'More arrives than this device can process. Subscribe to fewer '
-          'topics.',
-        )
+        ..connectionLost(l10n.moreArrivesThanThisDeviceCan)
         ..disconnectClient();
       return;
     }
@@ -516,7 +520,7 @@ class _Mqtt3Transport extends MqttTransport {
           code != m3.MqttConnectReturnCode.connectionAccepted) {
         throw _refused(code);
       }
-      throw MqttConnectError(MqttTransport.describeError(e));
+      throw MqttConnectError(MqttTransport.describeError(e), cause: e);
     }
     if (c.connectionStatus?.state != m3.MqttConnectionState.connected) {
       _closing = true;
@@ -525,7 +529,7 @@ class _Mqtt3Transport extends MqttTransport {
         c.disconnect();
       } catch (_) {}
       throw code == null
-          ? MqttConnectError('Connection refused')
+          ? MqttConnectError(l10n.connectionRefused)
           : _refused(code);
     }
 
@@ -557,9 +561,9 @@ class _Mqtt3Transport extends MqttTransport {
   String _disconnectReason(m3s.MqttServerClient c) {
     final origin = c.connectionStatus?.disconnectionOrigin;
     if (origin == m3.MqttDisconnectionOrigin.unsolicited) {
-      return 'Connection lost';
+      return l10n.connectionLost;
     }
-    return 'Disconnected';
+    return l10n.disconnected;
   }
 
   static MqttConnectError _refused(
@@ -579,17 +583,17 @@ class _Mqtt3Transport extends MqttTransport {
   static String _returnCodeText(m3.MqttConnectReturnCode code) {
     switch (code) {
       case m3.MqttConnectReturnCode.unacceptedProtocolVersion:
-        return 'Broker refused connection: unacceptable protocol version';
+        return l10n.brokerRefusedConnectionUnacceptableProtocolVersion;
       case m3.MqttConnectReturnCode.identifierRejected:
-        return 'Broker refused connection: client identifier rejected';
+        return l10n.brokerRefusedConnectionClientIdentifierRejected;
       case m3.MqttConnectReturnCode.brokerUnavailable:
-        return 'Broker refused connection: server unavailable';
+        return l10n.brokerRefusedConnectionServerUnavailable;
       case m3.MqttConnectReturnCode.badUsernameOrPassword:
-        return 'Broker refused connection: bad username or password';
+        return l10n.brokerRefusedConnectionBadUsernameOr;
       case m3.MqttConnectReturnCode.notAuthorized:
-        return 'Broker refused connection: not authorized';
+        return l10n.brokerRefusedConnectionNotAuthorized;
       default:
-        return 'Broker refused connection (${code.name})';
+        return l10n.brokerRefusedConnection(code.name);
     }
   }
 
@@ -608,7 +612,7 @@ class _Mqtt3Transport extends MqttTransport {
     final c = _client;
     // The library ignores messages sent while the socket is down.
     if (c?.connectionStatus?.state != m3.MqttConnectionState.connected) {
-      throw StateError('Not connected');
+      throw StateError(l10n.notConnected);
     }
     final buf = Uint8Buffer()..addAll(r.payload);
     final id = c!.publishMessage(
@@ -706,10 +710,10 @@ class _Mqtt5Transport extends MqttTransport {
       if (_closing) return;
       final reason = _brokerDisconnect;
       connectionLost(switch (reason) {
-        null => 'Connection lost',
+        null => l10n.connectionLost,
         m5.MqttDisconnectReasonCode.sessionTakenOver =>
-          'Another client connected with the same client ID',
-        _ => 'Broker disconnected: ${_humanize(reason.name)}',
+          l10n.anotherClientConnectedWithTheSame,
+        _ => l10n.brokerDisconnected(_humanize(reason.name)),
       });
     };
     c.onSubscribed = (s) =>
@@ -729,7 +733,7 @@ class _Mqtt5Transport extends MqttTransport {
         c.disconnect();
       } catch (_) {}
       throw _refused(status) ??
-          MqttConnectError(MqttTransport.describeError(e));
+          MqttConnectError(MqttTransport.describeError(e), cause: e);
     }
     if (c.connectionStatus?.state != m5.MqttConnectionState.connected) {
       _closing = true;
@@ -737,7 +741,7 @@ class _Mqtt5Transport extends MqttTransport {
       try {
         c.disconnect();
       } catch (_) {}
-      throw refused ?? MqttConnectError('Connection refused');
+      throw refused ?? MqttConnectError(l10n.connectionRefused);
     }
     _takeOverInput(c);
     _watchAcks(c);
@@ -886,9 +890,9 @@ class _Mqtt5Transport extends MqttTransport {
       return null;
     }
     final reason = status?.reasonString;
-    return 'Broker refused connection: '
-        '${_humanize(code.name)}'
-        '${reason != null && reason.isNotEmpty ? ' ($reason)' : ''}';
+    return l10n.brokerRefusedConnection2(
+      '${_humanize(code.name)}${reason != null && reason.isNotEmpty ? ' ($reason)' : ''}',
+    );
   }
 
   @override
@@ -914,7 +918,7 @@ class _Mqtt5Transport extends MqttTransport {
     final c = _client;
     // The library ignores messages sent while the socket is down.
     if (c?.connectionStatus?.state != m5.MqttConnectionState.connected) {
-      throw StateError('Not connected');
+      throw StateError(l10n.notConnected);
     }
     final msg = m5.MqttPublishMessage()
         .toTopic(r.topic)

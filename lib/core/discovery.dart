@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import '../models/dashboard.dart';
 import 'topic_tree.dart';
+import '../l10n/l10n.dart';
 
 /// One thing a device offers (a sensor, switch, light...), ready to become a
 /// dashboard tile.
@@ -308,7 +309,7 @@ class Discovery {
       final friendly = '${d['friendly_name'] ?? ieee}';
       final def = d['definition'] as Map? ?? const {};
       final label = friendly == ieee
-          ? '${def['description'] ?? def['model'] ?? 'Zigbee device'}'
+          ? '${def['description'] ?? def['model'] ?? l10n.zigbeeDevice}'
           : friendly;
       final device = devices.putIfAbsent(
         'z2m:$ieee',

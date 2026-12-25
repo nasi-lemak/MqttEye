@@ -6,10 +6,12 @@ import '../../core/image_sniffer.dart';
 import '../../core/payload_codec.dart';
 import '../../models/mqtt_message.dart';
 import '../../services/app_settings.dart';
+import '../../services/broker_session.dart';
 import '../theme.dart';
 import 'common.dart';
 import 'json_tree.dart';
 import 'publish_safety.dart';
+import '../../l10n/l10n.dart';
 
 /// Produces syntax highlighted spans for (pretty printed) JSON text.
 class JsonHighlighter {
@@ -134,10 +136,10 @@ class _PayloadViewState extends State<PayloadView> {
 
   static String _kind(DecodedPayload d) {
     if (d.isEmpty) return '';
-    return ' (${d.decoder ?? switch (d.kind) {
+    return ' (${BrokerSession.decoderLabel(d) ?? switch (d.kind) {
           PayloadKind.json => 'JSON',
-          PayloadKind.text => 'text',
-          _ => 'binary',
+          PayloadKind.text => l10n.kindText,
+          _ => l10n.kindBinary,
         }})';
   }
 
@@ -184,7 +186,7 @@ class _PayloadViewState extends State<PayloadView> {
         ? ImagePayload(image: image)
         : d.isEmpty
         ? Text(
-            '(empty payload)',
+            l10n.emptyPayload,
             style: base.copyWith(
               fontStyle: FontStyle.italic,
               color: theme.colorScheme.onSurfaceVariant,
@@ -240,8 +242,8 @@ class _PayloadViewState extends State<PayloadView> {
                           value: f,
                           child: Text(
                             f == PayloadFormat.auto
-                                ? 'Decoded${_kind(d)}'
-                                : 'As ${f.label}',
+                                ? l10n.text2(_kind(d))
+                                : l10n.asLabel(f.label),
                           ),
                         ),
                     ],
@@ -252,19 +254,19 @@ class _PayloadViewState extends State<PayloadView> {
             ),
             if (!asTree)
               IconButton(
-                tooltip: _wrap ? 'Do not wrap lines' : 'Wrap lines',
+                tooltip: _wrap ? l10n.doNotWrapLines : l10n.wrapLines,
                 icon: Icon(_wrap ? Icons.wrap_text : Icons.notes),
                 onPressed: () => setState(() => _wrap = !_wrap),
               ),
             IconButton(
-              tooltip: 'Copy payload',
+              tooltip: l10n.copyPayload,
               icon: const Icon(Icons.copy_all_outlined),
               onPressed: () => copyToClipboard(
                 context,
                 format == PayloadFormat.auto && !d.isBinary
                     ? (d.text ?? '')
                     : text,
-                what: truncated ? 'Copied the part shown' : 'Payload copied',
+                what: truncated ? l10n.copiedThePartShown : l10n.payloadCopied,
               ),
             ),
           ],
@@ -283,8 +285,10 @@ class _PayloadViewState extends State<PayloadView> {
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    'As a timestamp: ${Epoch.format(plainDate)} '
-                    '(${Epoch.relative(plainDate, DateTime.now())})',
+                    l10n.asATimestamp(
+                      Epoch.format(plainDate),
+                      Epoch.relative(plainDate, DateTime.now()),
+                    ),
                     style: theme.textTheme.bodySmall,
                   ),
                 ),
@@ -295,8 +299,9 @@ class _PayloadViewState extends State<PayloadView> {
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Text(
-              'Showing the first ${PayloadCodec.formatBytes(_renderLimit)}. Export the '
-              'message to get all of it.',
+              l10n.showingTheFirstExportTheMessage(
+                PayloadCodec.formatBytes(_renderLimit),
+              ),
               style: theme.textTheme.bodySmall,
             ),
           ),
@@ -314,28 +319,32 @@ class MessageMetaTable extends StatelessWidget {
   Widget build(BuildContext context) {
     final m = message;
     final rows = <(String, String)>[
-      ('Direction', m.outgoing ? 'Published from this app' : 'Received'),
+      (l10n.direction, m.outgoing ? l10n.publishedFromThisApp2 : l10n.received),
       if (m.outgoing && m.delivery != null)
-        ('Delivery', describeDelivery(m).label),
+        (l10n.delivery, describeDelivery(m).label),
       ('QoS', '${m.qos}'),
       (
-        'Retained',
+        l10n.retained2,
         m.outgoing
-            ? (m.retain ? 'Yes, the broker was asked to keep it' : 'No')
+            ? (m.retain ? l10n.yesTheBrokerWasAskedTo : l10n.no)
             : m.retain
-            ? 'Yes, it may have been published long before it arrived'
-            : 'Not marked. Brokers leave the mark out for live messages.',
+            ? l10n.yesItMayHaveBeenPublished
+            : l10n.notMarkedBrokersLeaveTheMark,
       ),
-      if (m.duplicate) ('Duplicate', 'Yes'),
-      ('Size', PayloadCodec.formatBytes(m.size)),
-      ('Type', m.decoded.decoder ?? m.decoded.kind.name.toUpperCase()),
-      if (m.contentType != null) ('Content type', m.contentType!),
-      if (m.responseTopic != null) ('Response topic', m.responseTopic!),
+      if (m.duplicate) (l10n.duplicate, l10n.yes),
+      (l10n.size, PayloadCodec.formatBytes(m.size)),
+      (
+        l10n.type,
+        BrokerSession.decoderLabel(m.decoded) ??
+            m.decoded.kind.name.toUpperCase(),
+      ),
+      if (m.contentType != null) (l10n.contentType, m.contentType!),
+      if (m.responseTopic != null) (l10n.responseTopic2, m.responseTopic!),
       if (m.correlationData != null)
-        ('Correlation data', PayloadCodec.toHex(m.correlationData!)),
+        (l10n.correlationData, PayloadCodec.toHex(m.correlationData!)),
       if (m.messageExpiryInterval != null)
-        ('Message expiry', '${m.messageExpiryInterval}s'),
-      if (m.payloadFormatUtf8 != null) ('Payload format', 'UTF-8'),
+        (l10n.messageExpiry, '${m.messageExpiryInterval}s'),
+      if (m.payloadFormatUtf8 != null) (l10n.payloadFormat, 'UTF-8'),
       for (final e in m.userProperties.entries) ('⟨${e.key}⟩', e.value),
     ];
     return Column(children: [for (final r in rows) FactRow(r.$1, r.$2)]);
@@ -358,7 +367,7 @@ class ImagePayload extends StatelessWidget {
       errorBuilder: (_, _, _) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 12),
         child: Text(
-          'Could not decode this ${image.format} image',
+          l10n.couldNotDecodeThisImage(image.format),
           style: theme.textTheme.bodySmall,
         ),
       ),
@@ -394,8 +403,11 @@ class ImagePayload extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Text(
-          '${image.format} image · ${PayloadCodec.formatBytes(image.bytes.length)}'
-          '${image.base64 ? ' · sent as base64' : ''} · tap to zoom',
+          l10n.imageSentAsBase64TapTo(
+            image.format,
+            PayloadCodec.formatBytes(image.bytes.length),
+            image.base64 ? 'yes' : 'no',
+          ),
           style: theme.textTheme.bodySmall,
         ),
       ],

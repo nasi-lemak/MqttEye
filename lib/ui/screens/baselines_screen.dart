@@ -13,6 +13,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/diff_view.dart';
 import 'topic_detail_screen.dart';
+import '../../l10n/l10n.dart';
 
 /// Saved broker snapshots for one connection.
 class BaselinesScreen extends StatefulWidget {
@@ -34,7 +35,7 @@ class _BaselinesScreenState extends State<BaselinesScreen> {
 
   Future<void> _take() async {
     final name = TextEditingController(
-      text: 'Snapshot ${Fmt.dateTime(DateTime.now()).substring(0, 16)}',
+      text: l10n.snapshot(Fmt.dateTime(DateTime.now()).substring(0, 16)),
     );
     final filter = TextEditingController(text: '#');
     var retainedOnly = false;
@@ -44,27 +45,27 @@ class _BaselinesScreenState extends State<BaselinesScreen> {
         controllers: [name, filter],
         child: StatefulBuilder(
           builder: (ctx, setLocal) => AlertDialog(
-            title: const Text('Take snapshot'),
+            title: Text(l10n.takeSnapshot),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 TextField(
                   controller: name,
-                  decoration: const InputDecoration(labelText: 'Name'),
+                  decoration: InputDecoration(labelText: l10n.name),
                 ),
                 const SizedBox(height: 8),
                 TextField(
                   controller: filter,
                   autocorrect: false,
-                  decoration: const InputDecoration(
-                    labelText: 'Topics',
-                    helperText: 'A filter such as # or devices/#',
+                  decoration: InputDecoration(
+                    labelText: l10n.tabTopics,
+                    helperText: l10n.aFilterSuchAsOrDevices,
                   ),
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Retained topics only'),
-                  subtitle: const Text('The broker\'s stored state'),
+                  title: Text(l10n.retainedTopicsOnly),
+                  subtitle: Text(l10n.theBrokersStoredState),
                   value: retainedOnly,
                   onChanged: (v) => setLocal(() => retainedOnly = v),
                 ),
@@ -73,11 +74,11 @@ class _BaselinesScreenState extends State<BaselinesScreen> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Cancel'),
+                child: Text(l10n.cancel),
               ),
               FilledButton(
                 onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('Save'),
+                child: Text(l10n.save),
               ),
             ],
           ),
@@ -91,14 +92,14 @@ class _BaselinesScreenState extends State<BaselinesScreen> {
       return;
     }
     final b = BrokerSnapshot.capture(
-      name.text.trim().isEmpty ? 'Snapshot' : name.text.trim(),
+      name.text.trim().isEmpty ? l10n.snapshot2 : name.text.trim(),
       session.latestValues,
       filter: f,
       retainedOnly: retainedOnly,
     );
     await _store?.save(session.profile.id, b);
     if (!mounted) return;
-    showSnack(context, 'Saved ${b.values.length} topic values');
+    showSnack(context, l10n.savedTopicValueTopicValues(b.values.length));
     setState(() => _list = _load());
   }
 
@@ -106,11 +107,11 @@ class _BaselinesScreenState extends State<BaselinesScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Snapshots')),
+      appBar: AppBar(title: Text(l10n.snapshots)),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _store == null ? null : _take,
         icon: const Icon(Icons.add_a_photo_outlined),
-        label: const Text('Take snapshot'),
+        label: Text(l10n.takeSnapshot),
       ),
       body: FutureBuilder<List<BrokerSnapshot>>(
         future: _list,
@@ -120,13 +121,10 @@ class _BaselinesScreenState extends State<BaselinesScreen> {
           }
           final items = snap.data!;
           if (items.isEmpty) {
-            return const EmptyState(
+            return EmptyState(
               icon: Icons.compare_outlined,
-              title: 'No snapshots yet',
-              message:
-                  'Save the value of every topic now, then come back after a '
-                  'firmware update, config change or restart to see exactly '
-                  'what changed, appeared or disappeared.',
+              title: l10n.noSnapshotsYet,
+              message: l10n.saveTheValueOfEveryTopic,
             );
           }
           return CenteredList(
@@ -137,18 +135,21 @@ class _BaselinesScreenState extends State<BaselinesScreen> {
                   leading: const Icon(Icons.photo_camera_back_outlined),
                   title: Text(b.name),
                   subtitle: Text(
-                    '${Fmt.dateTime(b.created).substring(0, 16)} · '
-                    '${b.values.length} topics · ${b.filter}',
+                    l10n.topicTopics(
+                      Fmt.dateTime(b.created).substring(0, 16),
+                      b.values.length,
+                      b.filter,
+                    ),
                     style: theme.textTheme.bodySmall,
                   ),
                   trailing: IconButton(
-                    tooltip: 'Delete',
+                    tooltip: l10n.delete,
                     icon: const Icon(Icons.delete_outline),
                     onPressed: () async {
                       if (!await confirm(
                         context,
-                        title: 'Delete "${b.name}"?',
-                        confirmLabel: 'Delete',
+                        title: l10n.delete2(b.name),
+                        confirmLabel: l10n.delete,
                         destructive: true,
                       )) {
                         return;
@@ -205,7 +206,7 @@ class BaselineDiffScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text('Since ${baseline.name}')),
+      appBar: AppBar(title: Text(l10n.since(baseline.name))),
       body: ListenableBuilder(
         listenable: session,
         builder: (context, _) {
@@ -249,38 +250,37 @@ class BaselineDiffScreen extends StatelessWidget {
                   runSpacing: 6,
                   children: [
                     Tag(
-                      '${diff.changed.length} changed',
+                      l10n.changed2(diff.changed.length),
                       color: context.colors.warning,
                     ),
                     Tag(
-                      '${diff.added.length} new',
+                      l10n.newLabel(diff.added.length),
                       color: context.colors.success,
                     ),
                     Tag(
-                      '${diff.removed.length} gone',
+                      l10n.gone(diff.removed.length),
                       color: context.colors.danger,
                     ),
-                    Tag('${diff.unchanged} unchanged'),
+                    Tag(l10n.unchanged(diff.unchanged)),
                   ],
                 ),
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
                 child: Text(
-                  'Compared with the latest value of each topic in the app. Topics '
-                  'that haven\'t been received (or restored) since count as gone.',
+                  l10n.comparedWithTheLatestValueOf,
                   style: theme.textTheme.bodySmall,
                 ),
               ),
               if (diff.isEmpty)
-                const SizedBox(
+                SizedBox(
                   height: 260,
                   child: EmptyState(
                     icon: Icons.check_circle_outline,
-                    title: 'Nothing changed',
+                    title: l10n.nothingChanged,
                   ),
                 ),
-              if (diff.changed.isNotEmpty) const SectionHeader('Changed'),
+              if (diff.changed.isNotEmpty) SectionHeader(l10n.changed3),
               for (final t in diff.changed)
                 ListTile(
                   leading: Icon(
@@ -314,7 +314,7 @@ class BaselineDiffScreen extends StatelessWidget {
                     ),
                   ),
                 ),
-              if (diff.added.isNotEmpty) const SectionHeader('New'),
+              if (diff.added.isNotEmpty) SectionHeader(l10n.newLabel2),
               for (final t in diff.added)
                 ListTile(
                   leading: Icon(
@@ -331,7 +331,7 @@ class BaselineDiffScreen extends StatelessWidget {
                     ),
                   ),
                 ),
-              if (diff.removed.isNotEmpty) const SectionHeader('Gone'),
+              if (diff.removed.isNotEmpty) SectionHeader(l10n.gone2),
               for (final t in diff.removed)
                 ListTile(
                   leading: Icon(

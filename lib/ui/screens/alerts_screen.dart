@@ -9,6 +9,7 @@ import '../../services/broker_session.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/topic_field.dart';
+import '../../l10n/l10n.dart';
 
 /// Alert rules and the history of fired alerts for one connection.
 class AlertsScreen extends StatefulWidget {
@@ -40,17 +41,17 @@ class _AlertsScreenState extends State<AlertsScreen> {
         listenable: session,
         builder: (context, _) => Scaffold(
           appBar: AppBar(
-            title: const Text('Alerts'),
+            title: Text(l10n.alerts),
             bottom: TabBar(
               tabs: [
-                Tab(text: 'Rules (${session.alertRules.length})'),
-                Tab(text: 'History (${session.alertLog.length})'),
+                Tab(text: l10n.rules(session.alertRules.length)),
+                Tab(text: l10n.history(session.alertLog.length)),
               ],
             ),
           ),
           floatingActionButton: FloatingActionButton.extended(
             icon: const Icon(Icons.add_alert_outlined),
-            label: const Text('New rule'),
+            label: Text(l10n.newRule),
             onPressed: () => showAlertRuleEditor(context, session),
           ),
           body: TabBarView(children: [_rules(context), _history(context)]),
@@ -62,12 +63,10 @@ class _AlertsScreenState extends State<AlertsScreen> {
   Widget _rules(BuildContext context) {
     final rules = session.alertRules;
     if (rules.isEmpty) {
-      return const EmptyState(
+      return EmptyState(
         icon: Icons.notifications_none,
-        title: 'No alert rules',
-        message:
-            'Get notified when a value crosses a threshold, a sensor stops '
-            'reporting, or any message arrives on a topic.',
+        title: l10n.noAlertRules,
+        message: l10n.getNotifiedWhenAValueCrosses,
       );
     }
     return ListView.separated(
@@ -78,7 +77,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
         final r = rules[i];
         return ListTile(
           leading: Semantics(
-            label: 'Alert ${r.displayName}',
+            label: l10n.alert2(r.displayName),
             child: Switch(
               value: r.enabled,
               onChanged: (v) {
@@ -90,8 +89,8 @@ class _AlertsScreenState extends State<AlertsScreen> {
           title: Text(r.displayName),
           subtitle: Text(
             '${r.describe()} · '
-            '${r.condition == AlertCondition.silent ? 'once per silence' : 'at most every ${Fmt.interval(Duration(seconds: r.cooldownSeconds))}'}'
-            '${r.notify ? '' : ' · in-app only'}',
+            '${r.condition == AlertCondition.silent ? l10n.oncePerSilence : l10n.atMostEvery(Fmt.interval(Duration(seconds: r.cooldownSeconds)))}'
+            '${r.notify ? '' : l10n.inAppOnly}',
             style: AppTheme.mono(context, size: 11.5),
           ),
           onTap: () => showAlertRuleEditor(context, session, rule: r),
@@ -103,10 +102,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
   Widget _history(BuildContext context) {
     final events = session.alertLog.toList();
     if (events.isEmpty) {
-      return const EmptyState(
-        icon: Icons.history,
-        title: 'Nothing has fired yet',
-      );
+      return EmptyState(icon: Icons.history, title: l10n.nothingHasFiredYet);
     }
     final theme = Theme.of(context);
     return Column(
@@ -115,7 +111,7 @@ class _AlertsScreenState extends State<AlertsScreen> {
           alignment: Alignment.centerRight,
           child: TextButton(
             onPressed: session.clearAlertLog,
-            child: const Text('Clear history'),
+            child: Text(l10n.clearHistory),
           ),
         ),
         Expanded(
@@ -244,14 +240,16 @@ class _RuleEditorState extends State<_RuleEditor> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                widget.original == null ? 'New alert rule' : 'Edit alert rule',
+                widget.original == null
+                    ? l10n.newAlertRule
+                    : l10n.editAlertRule,
                 style: theme.textTheme.titleLarge,
               ),
               const SizedBox(height: 16),
               TopicField(
                 controller: _topic,
                 topics: () => widget.session.tree.allTopicNames,
-                label: 'Topic or filter',
+                label: l10n.topicOrFilter,
                 hint: 'sensors/+/temperature',
                 onChanged: (_) => setState(() {}),
                 validator: (v) => TopicMatcher.validateFilter(v?.trim() ?? ''),
@@ -263,9 +261,9 @@ class _RuleEditorState extends State<_RuleEditor> {
                   controller: _field,
                   autocorrect: false,
                   style: AppTheme.mono(context, size: 14),
-                  decoration: const InputDecoration(
-                    labelText: 'JSON field (optional)',
-                    hintText: 'e.g. temperature or status.online',
+                  decoration: InputDecoration(
+                    labelText: l10n.jsonFieldOptional,
+                    hintText: l10n.eGTemperatureOrStatusOnline,
                   ),
                 ),
               if (fields.isNotEmpty && r.condition != AlertCondition.silent)
@@ -293,7 +291,7 @@ class _RuleEditorState extends State<_RuleEditor> {
                     flex: 3,
                     child: DropdownButtonFormField<AlertCondition>(
                       initialValue: r.condition,
-                      decoration: const InputDecoration(labelText: 'When'),
+                      decoration: InputDecoration(labelText: l10n.whenLabel),
                       items: [
                         for (final c in AlertCondition.values)
                           DropdownMenuItem(value: c, child: Text(c.label)),
@@ -309,20 +307,20 @@ class _RuleEditorState extends State<_RuleEditor> {
                         initialValue: r.value,
                         decoration: InputDecoration(
                           labelText: r.condition == AlertCondition.silent
-                              ? 'Minutes'
-                              : 'Value',
+                              ? l10n.minutes
+                              : l10n.value,
                         ),
                         validator: (v) {
                           final s = v?.trim() ?? '';
-                          if (s.isEmpty) return 'Required';
+                          if (s.isEmpty) return l10n.requiredLabel;
                           if (r.condition == AlertCondition.silent) {
                             final n = double.tryParse(s);
-                            return n == null || n <= 0 ? 'Above 0' : null;
+                            return n == null || n <= 0 ? l10n.above : null;
                           }
                           if ((r.condition == AlertCondition.above ||
                                   r.condition == AlertCondition.below) &&
                               double.tryParse(s) == null) {
-                            return 'Number';
+                            return l10n.number;
                           }
                           return null;
                         },
@@ -335,51 +333,46 @@ class _RuleEditorState extends State<_RuleEditor> {
               const SizedBox(height: 12),
               TextFormField(
                 initialValue: r.name,
-                decoration: const InputDecoration(
-                  labelText: 'Name (optional)',
-                  hintText: 'Freezer too warm',
+                decoration: InputDecoration(
+                  labelText: l10n.nameOptional,
+                  hintText: l10n.freezerTooWarm,
                 ),
                 onSaved: (v) => r.name = v!.trim(),
               ),
               if (r.condition == AlertCondition.silent) ...[
                 const SizedBox(height: 8),
                 Text(
-                  'Reports each silence once. Only time while this app is '
-                  'connected counts. With wildcards, topics seen since '
-                  'connecting are watched.',
+                  l10n.reportsEachSilenceOnceOnlyTime,
                   style: theme.textTheme.bodySmall,
                 ),
               ] else ...[
                 const SizedBox(height: 12),
                 TextFormField(
                   initialValue: '${r.cooldownSeconds}',
-                  decoration: const InputDecoration(
-                    labelText: 'Cooldown (seconds)',
-                    helperText:
-                        'Minimum time between alerts for the same topic',
+                  decoration: InputDecoration(
+                    labelText: l10n.cooldownSeconds,
+                    helperText: l10n.minimumTimeBetweenAlertsForThe,
                   ),
                   keyboardType: TextInputType.number,
                   validator: (v) {
                     final n = int.tryParse(v?.trim() ?? '');
-                    return n == null || n < 0 ? 'Whole number' : null;
+                    return n == null || n < 0 ? l10n.wholeNumber : null;
                   },
                   onSaved: (v) => r.cooldownSeconds = int.parse(v!.trim()),
                 ),
               ],
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('System notification'),
-                subtitle: const Text('When the app is in the background'),
+                title: Text(l10n.systemNotification),
+                subtitle: Text(l10n.whenTheAppIsInThe),
                 value: r.notify,
                 onChanged: (v) => setState(() => r.notify = v),
               ),
               if (r.condition != AlertCondition.silent)
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Ignore retained messages'),
-                  subtitle: const Text(
-                    'Skip old state replayed when subscribing',
-                  ),
+                  title: Text(l10n.ignoreRetainedMessages),
+                  subtitle: Text(l10n.skipOldStateReplayedWhenSubscribing),
                   value: r.ignoreRetained,
                   onChanged: (v) => setState(() => r.ignoreRetained = v),
                 ),
@@ -396,10 +389,10 @@ class _RuleEditorState extends State<_RuleEditor> {
                         Navigator.pop(context);
                       },
                       icon: const Icon(Icons.delete_outline),
-                      label: const Text('Delete'),
+                      label: Text(l10n.delete),
                     ),
                   const Spacer(),
-                  FilledButton(onPressed: _save, child: const Text('Save')),
+                  FilledButton(onPressed: _save, child: Text(l10n.save)),
                 ],
               ),
             ],
