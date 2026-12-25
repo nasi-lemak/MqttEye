@@ -47,6 +47,7 @@
   "clearAllData": "Clear all data",
   "compareTopics": "Compare topics",
   "quietTopics": "Quiet topics",
+  "payloadChecks": "Payload checks",
   "autoResponders": "Auto-responders",
   "mapView": "Map",
   "snapshots": "Snapshots",

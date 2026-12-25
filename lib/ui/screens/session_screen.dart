@@ -26,6 +26,7 @@ import 'subscriptions_screen.dart';
 import 'topic_tree_tab.dart';
 import 'alerts_screen.dart';
 import 'baselines_screen.dart';
+import 'checks_screen.dart';
 import 'compare_screen.dart';
 import 'dashboard_tab.dart';
 import 'decoders_screen.dart';
@@ -226,6 +227,10 @@ class _SessionScreenState extends State<SessionScreen> {
                 ),
                 PopupMenuItem(value: 'map', child: Text(context.l10n.mapView)),
                 PopupMenuItem(
+                  value: 'checks',
+                  child: Text(context.l10n.payloadChecks),
+                ),
+                PopupMenuItem(
                   value: 'responders',
                   child: Text(context.l10n.autoResponders),
                 ),
@@ -407,6 +412,11 @@ class _SessionScreenState extends State<SessionScreen> {
         await Navigator.push(
           context,
           MaterialPageRoute(builder: (_) => MapScreen(session: session)),
+        );
+      case 'checks':
+        await Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => ChecksScreen(session: session)),
         );
       case 'responders':
         await Navigator.push(

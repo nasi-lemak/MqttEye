@@ -17,6 +17,7 @@ import '../models/alert_rule.dart';
 import '../models/custom_decoder.dart';
 import '../models/dashboard.dart';
 import '../models/mqtt_message.dart';
+import '../models/payload_check.dart';
 import '../models/publish_sequence.dart';
 import '../models/responder_rule.dart';
 import 'mqtt_transport.dart';
@@ -325,6 +326,7 @@ class BrokerSession extends ChangeNotifier {
     _decodeSparkplug(rec);
     _applyDecoders(rec);
     if (!_loadingRecording) _checkAlerts(rec);
+    if (_profile.checks.isNotEmpty && !_loadingRecording) _runChecks(rec);
     final previous = _profile.responders.isEmpty
         ? null
         : tree.find(rec.topic)?.last;
@@ -337,6 +339,91 @@ class BrokerSession extends ChangeNotifier {
     if (_profile.responders.isNotEmpty && !_loadingRecording && !isReplay) {
       _runResponders(rec, previous);
     }
+  }
+
+  // Payload checks ------------------------------------------------------------
+
+  List<PayloadCheck> get checks => _profile.checks;
+
+  /// Per check: messages checked and failed in this session.
+  final Map<String, (int checked, int failed)> checkStats = {};
+
+  /// Latest problems per topic (cleared when a later message passes).
+  final Map<String, CheckFailure> checkFailures = {};
+  final ListQueue<CheckFailure> _checkLog = ListQueue();
+  Iterable<CheckFailure> get checkLog => _checkLog;
+
+  void saveCheck(PayloadCheck c) {
+    final i = _profile.checks.indexWhere((x) => x.id == c.id);
+    if (i >= 0) {
+      _profile.checks[i] = c;
+    } else {
+      _profile.checks.add(c);
+    }
+    checkStats.remove(c.id);
+    onProfileChanged?.call(_profile);
+    notifyListeners();
+  }
+
+  void removeCheck(String id) {
+    _profile.checks.removeWhere((c) => c.id == id);
+    checkStats.remove(id);
+    checkFailures.removeWhere((_, f) => f.check.id == id);
+    onProfileChanged?.call(_profile);
+    notifyListeners();
+  }
+
+  void clearCheckLog() {
+    _checkLog.clear();
+    checkFailures.clear();
+    checkStats.clear();
+    notifyListeners();
+  }
+
+  void _runChecks(MqttMessageRecord rec) {
+    var failedAny = false;
+    for (final c in _profile.checks) {
+      if (!c.appliesTo(rec)) continue;
+      final problems = c.problems(rec);
+      final (checked, failed) = checkStats[c.id] ?? (0, 0);
+      checkStats[c.id] = (checked + 1, failed + (problems.isEmpty ? 0 : 1));
+      if (problems.isEmpty) continue;
+      failedAny = true;
+      final f = CheckFailure(c, rec.topic, problems, rec.timestamp);
+      checkFailures[rec.topic] = f;
+      _checkLog.addFirst(f);
+      while (_checkLog.length > 300) {
+        _checkLog.removeLast();
+      }
+      if (c.notify) _alertForCheck(f, rec);
+    }
+    if (!failedAny) checkFailures.remove(rec.topic);
+  }
+
+  void _alertForCheck(CheckFailure f, MqttMessageRecord rec) {
+    final key = 'check|${f.check.id}|${rec.topic}';
+    final last = _lastAlert[key];
+    if (last != null && rec.timestamp.difference(last).inSeconds < 60) return;
+    _lastAlert[key] = rec.timestamp;
+    final event = AlertEvent(
+      rule: AlertRule(
+        id: 'check-${f.check.id}',
+        name: 'Check failed: ${f.check.displayName}',
+        topicFilter: f.check.topicFilter,
+        condition: AlertCondition.any,
+      ),
+      topic: rec.topic,
+      topicLabel: label(rec.topic),
+      value: f.problems.join('; '),
+      time: rec.timestamp,
+      connection: _profile.name,
+      profileId: _profile.id,
+    );
+    _alertLog.addFirst(event);
+    while (_alertLog.length > 200) {
+      _alertLog.removeLast();
+    }
+    onAlert?.call(event);
   }
 
   // Auto-responders -----------------------------------------------------------

@@ -310,6 +310,12 @@ abstract class AppLocalizations {
   /// **'Quiet topics'**
   String get quietTopics;
 
+  /// No description provided for @payloadChecks.
+  ///
+  /// In en, this message translates to:
+  /// **'Payload checks'**
+  String get payloadChecks;
+
   /// No description provided for @autoResponders.
   ///
   /// In en, this message translates to:

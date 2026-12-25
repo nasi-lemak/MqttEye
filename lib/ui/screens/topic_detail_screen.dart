@@ -160,12 +160,31 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
                         ? 'This topic was removed (its retained message was cleared).'
                         : 'This topic only has sub-topics.',
                   )
-                : TabBarView(
+                : Column(
                     children: [
-                      _ValueTab(session: session, node: node),
-                      _historyTab(node),
-                      _ChartTab(session: session, node: node),
-                      _diffTab(node),
+                      if (session.checkFailures[widget.topic] case final f?)
+                        Material(
+                          color: AppTheme.danger.withValues(alpha: 0.12),
+                          child: ListTile(
+                            dense: true,
+                            leading: const Icon(
+                              Icons.rule,
+                              color: AppTheme.danger,
+                            ),
+                            title: Text('Fails "${f.check.displayName}"'),
+                            subtitle: Text(f.problems.join(' · ')),
+                          ),
+                        ),
+                      Expanded(
+                        child: TabBarView(
+                          children: [
+                            _ValueTab(session: session, node: node),
+                            _historyTab(node),
+                            _ChartTab(session: session, node: node),
+                            _diffTab(node),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
           ),

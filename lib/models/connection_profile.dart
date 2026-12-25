@@ -4,6 +4,7 @@ import '../core/azure_sas.dart';
 import 'alert_rule.dart';
 import 'custom_decoder.dart';
 import 'dashboard.dart';
+import 'payload_check.dart';
 import 'publish_sequence.dart';
 import 'responder_rule.dart';
 
@@ -217,6 +218,7 @@ class ConnectionProfile {
     List<DashboardPage>? dashboardPages,
     List<AlertRule>? alerts,
     List<ResponderRule>? responders,
+    List<PayloadCheck>? checks,
     List<CustomDecoder>? decoders,
 
     /// Legacy "watch list" (pre-dashboard); converted into value tiles.
@@ -232,6 +234,7 @@ class ConnectionProfile {
        subscriptions = subscriptions ?? [SubscriptionSpec(filter: '#')],
        alerts = alerts ?? [],
        responders = responders ?? [],
+       checks = checks ?? [],
        decoders = decoders ?? [],
        dashboard =
            dashboard ??
@@ -287,6 +290,9 @@ class ConnectionProfile {
 
   /// Auto-responders: publish a reply when a matching message arrives.
   List<ResponderRule> responders;
+
+  /// Payload checks (expected shape of payloads per topic filter).
+  List<PayloadCheck> checks;
 
   /// User-defined payload decoders.
   List<CustomDecoder> decoders;
@@ -417,6 +423,7 @@ class ConnectionProfile {
     'alerts': alerts.map((a) => a.toJson()).toList(),
     if (responders.isNotEmpty)
       'responders': responders.map((r) => r.toJson()).toList(),
+    if (checks.isNotEmpty) 'checks': checks.map((c) => c.toJson()).toList(),
     'decoders': decoders.map((d) => d.toJson()).toList(),
     'templates': templates.map((t) => t.toJson()).toList(),
     if (topicNames.isNotEmpty) 'topicNames': topicNames,
@@ -479,6 +486,9 @@ class ConnectionProfile {
           .toList(),
       decoders: (j['decoders'] as List?)
           ?.map((e) => CustomDecoder.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      checks: (j['checks'] as List?)
+          ?.map((e) => PayloadCheck.fromJson(e as Map<String, dynamic>))
           .toList(),
       responders: (j['responders'] as List?)
           ?.map((e) => ResponderRule.fromJson(e as Map<String, dynamic>))

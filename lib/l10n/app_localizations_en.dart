@@ -138,6 +138,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get quietTopics => 'Quiet topics';
 
   @override
+  String get payloadChecks => 'Payload checks';
+
+  @override
   String get autoResponders => 'Auto-responders';
 
   @override
