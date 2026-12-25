@@ -282,15 +282,19 @@ void main() {
     WidgetTester tester, {
     Size logical = size,
     double dpr = 3,
+    double textScale = 1,
+    ThemeMode theme = ThemeMode.dark,
   }) async {
     await loadFonts();
     tester.view.physicalSize = logical * dpr;
     tester.view.devicePixelRatio = dpr;
     addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = textScale;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
 
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
-    final settings = AppSettings(prefs)..themeMode = ThemeMode.dark;
+    final settings = AppSettings(prefs)..themeMode = theme;
     final store = ProfileStore(prefs, MemorySecretStore());
     final home = ConnectionProfile(
       name: 'Home Assistant',
@@ -520,4 +524,41 @@ void main() {
     await sessions.close(s.profile.id);
     await tester.pumpAndSettle();
   }, skip: !enabled);
+
+  // Small phone, large system font, landscape and light theme.
+  for (final (tag, logical, scale, theme) in [
+    ('small_light', const Size(320, 640), 1.0, ThemeMode.light),
+    ('largetext_dark', const Size(390, 844), 2.0, ThemeMode.dark),
+    ('landscape_light', const Size(844, 390), 1.0, ThemeMode.light),
+  ]) {
+    testWidgets('layout matrix $tag', (tester) async {
+      final errors = <String>[];
+      final old = FlutterError.onError;
+      FlutterError.onError = (d) => errors.add(d.exceptionAsString());
+      final (s, sessions) = await boot(tester, logical: logical, dpr: 2, textScale: scale, theme: theme);
+      Future<void> snap(String n) async {
+        await tester.pump(const Duration(milliseconds: 1200));
+        await expectLater(find.byType(MaterialApp), matchesGoldenFile('../../${Platform.environment['MQTTEYE_SHOT_DIR'] ?? 'docs/screenshots'}/${tag}_$n.png'));
+        for (final e in errors) {
+          // ignore: avoid_print
+          print('LAYOUT $tag $n: ${e.split('\n').first}');
+        }
+        errors.clear();
+      }
+      await snap('connections');
+      await tester.tap(find.text('Home Assistant'));
+      await tester.pumpAndSettle();
+      s.tree.setExpandedAll(true);
+      await snap('topics');
+      for (final (i, n) in ['stream', 'publish', 'dashboard', 'stats'].indexed) {
+        final x = logical.width >= 840 ? null : find.byType(NavigationDestination).at(i + 1);
+        if (x == null) break;
+        await tester.tap(x);
+        await snap(n);
+      }
+      FlutterError.onError = old;
+      await sessions.close(s.profile.id);
+      await tester.pumpAndSettle();
+    }, skip: !enabled);
+  }
 }
