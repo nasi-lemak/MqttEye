@@ -46,6 +46,7 @@ class TopicNode {
 
   /// Number of messages received on exactly this topic.
   int messageCount = 0;
+  int _restoredCount = 0;
 
   /// Number of messages received on this topic and all descendants.
   int subtreeMessageCount = 0;
@@ -213,6 +214,10 @@ class TopicTree {
 
   int get totalMessages => root.subtreeMessageCount;
 
+  /// Without those remembered from the last time the app ran.
+  int get receivedMessages => totalMessages - _restoredCount;
+  int _restoredCount = 0;
+
   /// Number of topics whose latest message is retained.
   int get retainedCount => _retained;
   int _retained = 0;
@@ -259,7 +264,9 @@ class TopicTree {
     }
 
     final isNewTopic = !node.hasValue;
-    if (msg.retain && !node.knownRetained) {
+    // What was remembered may be gone from the broker since. If it is still
+    // stored there, it is delivered again.
+    if (msg.retain && !msg.restored && !node.knownRetained) {
       node._knownRetained = true;
       _retained++;
     }
@@ -272,6 +279,10 @@ class TopicTree {
     _trim(node, msg.timestamp);
     if (_historyCost > _trimAbove) _trimToBudget();
     node.messageCount++;
+    if (msg.restored) {
+      node._restoredCount++;
+      _restoredCount++;
+    }
     _dataVersion++;
 
     TopicNode? n = node;
@@ -316,6 +327,8 @@ class TopicTree {
       n = n.parent;
     }
     node.messageCount = 0;
+    _restoredCount -= node._restoredCount;
+    node._restoredCount = 0;
     _prune(node);
     _structureVersion++;
   }
@@ -416,6 +429,7 @@ class TopicTree {
     root.subtreeUpdatedAt = null;
     _index.clear();
     _retained = 0;
+    _restoredCount = 0;
     _structureVersion++;
   }
 

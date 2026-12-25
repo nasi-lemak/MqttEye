@@ -73,7 +73,9 @@ class _QuietTopicsScreenState extends State<QuietTopicsScreen> {
     final theme = Theme.of(context);
     final showSys = context.watch<AppSettings>().showSysTopics;
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.quietTopics)),
+      appBar: AppBar(
+        title: BrokerPageTitle(l10n.quietTopics, session: session),
+      ),
       body: ListenableBuilder(
         listenable: session,
         builder: (context, _) {

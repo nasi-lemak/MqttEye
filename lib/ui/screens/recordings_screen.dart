@@ -10,7 +10,6 @@ import '../../services/exporter.dart';
 import '../../services/recorder.dart';
 import '../../services/replay_player.dart';
 import '../../services/session_manager.dart';
-import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/publish_safety.dart';
 import 'export_screen.dart';
@@ -60,10 +59,7 @@ class _RecordingsScreenState extends State<RecordingsScreen> {
             itemBuilder: (context, i) {
               final r = items[i];
               return ListTile(
-                leading: Icon(
-                  Icons.fiber_manual_record,
-                  color: context.colors.danger,
-                ),
+                leading: const Icon(Icons.description_outlined),
                 title: Text(r.connection.isEmpty ? r.name : r.connection),
                 subtitle: Text(
                   l10n.msgs(

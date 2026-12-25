@@ -50,7 +50,7 @@ class Placeholders {
         case 'unix':
           return '${t.millisecondsSinceEpoch ~/ 1000}';
         case 'iso':
-          return t.toIso8601String();
+          return t.toUtc().toIso8601String();
         case 'counter':
           return '$counter';
         case 'random':

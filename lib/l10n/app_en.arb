@@ -318,6 +318,23 @@
   },
   "alertHiddenContent": "An alert fired. Open MqttEye to see it.",
   "checkingPassphrase": "Checking the passphrase…",
+  "pausedAtStillReceiving": "Paused at {time}. Messages are still being received.",
+  "@pausedAtStillReceiving": {
+    "placeholders": {
+      "time": {
+        "type": "Object"
+      }
+    }
+  },
+  "retainedDeleteRequested": "Yes, and empty: the broker was asked to delete the stored message",
+  "yourTextWasReplaced": "What you had typed was replaced.",
+  "connectingWorksPublishingNotTried": "Connecting works. Publishing was not tried. Warnings (if any) are listed below.",
+  "hostNameNotFound": "The host name was not found. Check the spelling and your network.",
+  "nothingAnswersOnThisPort": "Connection refused: nothing answers on this port.",
+  "brokerClosedTheConnection": "The broker closed the connection.",
+  "brokerCannotBeReached": "The broker can't be reached from this network.",
+  "portMayExpectTls": "This port may expect an encrypted connection: try MQTT with TLS.",
+  "receivedAt": "Received",
   "theDeviceKeyIsNotValid": "The device key is not valid Base64",
   "version": "Version",
   "uptime": "Uptime",
@@ -3180,7 +3197,7 @@
       }
     }
   },
-  "receivedMessagesUsuallyComeEverySo": "Received {ago}. Messages usually come every {usual}, so this one is late.",
+  "receivedMessagesUsuallyComeEverySo": "Received {ago}, longer ago than usual (every {usual}).",
   "@receivedMessagesUsuallyComeEverySo": {
     "placeholders": {
       "ago": {

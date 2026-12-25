@@ -295,7 +295,8 @@ class _PayloadViewState extends State<PayloadView> {
               ],
             ),
           ),
-        if (truncated)
+        // The fields above are all there, whatever their length as text.
+        if (truncated && !asTree)
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Text(
@@ -326,7 +327,11 @@ class MessageMetaTable extends StatelessWidget {
       (
         l10n.retained2,
         m.outgoing
-            ? (m.retain ? l10n.yesTheBrokerWasAskedTo : l10n.no)
+            ? (!m.retain
+                  ? l10n.no
+                  : m.payload.isEmpty
+                  ? l10n.retainedDeleteRequested
+                  : l10n.yesTheBrokerWasAskedTo)
             : m.retain
             ? l10n.yesItMayHaveBeenPublished
             : l10n.notMarkedBrokersLeaveTheMark,

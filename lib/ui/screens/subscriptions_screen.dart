@@ -173,7 +173,9 @@ class SubscriptionsScreen extends StatelessWidget {
         final subs = session.profile.subscriptions;
         final isV5 = session.profile.version == MqttVersion.v5;
         return Scaffold(
-          appBar: AppBar(title: Text(l10n.subscriptions)),
+          appBar: AppBar(
+            title: BrokerPageTitle(l10n.subscriptions, session: session),
+          ),
           floatingActionButton: FloatingActionButton.extended(
             icon: const Icon(Icons.add),
             label: Text(l10n.subscribe),

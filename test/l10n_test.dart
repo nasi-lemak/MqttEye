@@ -112,7 +112,7 @@ void main() {
     const d = Duration(hours: 3, minutes: 5);
     expect(Fmt.shortDuration(d), '3h 05m');
     useLanguage(const Locale('zh'));
-    expect(Fmt.shortDuration(d), '3 小时 05 分');
+    expect(Fmt.shortDuration(d), '3 小时 05 分钟');
     useLanguage(const Locale('ms'));
     // "h" would read as "hari", days.
     expect(Fmt.shortDuration(d), '3 jam 05 min');

@@ -23,7 +23,9 @@ class DecodersScreen extends StatelessWidget {
       builder: (context, _) {
         final list = session.decoders;
         return Scaffold(
-          appBar: AppBar(title: Text(l10n.decoders)),
+          appBar: AppBar(
+            title: BrokerPageTitle(l10n.decoders, session: session),
+          ),
           floatingActionButton: FloatingActionButton.extended(
             icon: const Icon(Icons.add),
             label: Text(l10n.newDecoder),

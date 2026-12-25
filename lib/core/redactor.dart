@@ -316,6 +316,11 @@ class Redactor {
       });
       return out;
     }
+    // ["password","x"]
+    if (v case [final String a, final String b]
+        when _kindOfName(a) != null && _kindOfName(b) == null) {
+      return [a, _json(b, a, depth + 1)];
+    }
     if (v is List) {
       final kind =
           _kindOfName(name, container: true) ??
@@ -473,7 +478,10 @@ class Redactor {
     r'|(^|_)(door|access|unlock|lock|user|alarm|security|entry|gate|disarm|arm|'
     r'verification|confirmation|pairing|setup|master|reset|auth|sms|login)_?'
     r'(code|pin)\d*$'
-    r'|密码|口令|密钥|验证码',
+    r'|密码|口令|密钥|验证码'
+    // Spanish, French, Portuguese, Italian, Dutch, Turkish, Indonesian.
+    r'|(^|_)(contrase(ñ|n)a|mot_?de_?passe|mdp|senha|wachtwoord|sifre|şifre|'
+    r'sandi|kata_?sandi)\d*(_|$)',
     caseSensitive: false,
   );
 

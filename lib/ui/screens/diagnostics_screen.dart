@@ -6,11 +6,20 @@ import '../../services/diagnostics.dart';
 import '../../services/session_manager.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'profile_editor_screen.dart';
 import '../../l10n/l10n.dart';
 
 /// Step-by-step connection check with explanations.
 class DiagnosticsScreen extends StatefulWidget {
-  const DiagnosticsScreen({super.key, required this.profile, this.diagnostics});
+  const DiagnosticsScreen({
+    super.key,
+    required this.profile,
+    this.diagnostics,
+    this.fromEditor = false,
+  });
+
+  /// Opened from the editor, which is still there underneath.
+  final bool fromEditor;
 
   final ConnectionProfile profile;
 
@@ -97,13 +106,38 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
             ),
             const SizedBox(height: 12),
             if (_diag.finished)
-              _Summary(passed: _diag.passed, inconclusive: _diag.inconclusive),
+              _Summary(
+                passed: _diag.passed,
+                inconclusive: _diag.inconclusive,
+                notPublished:
+                    widget.profile.readOnly || widget.profile.production,
+              ),
             for (final s in _diag.steps) _StepTile(step: s),
             const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: _diag.running ? null : _diag.run,
-              icon: const Icon(Icons.refresh),
-              label: Text(_diag.running ? l10n.checking : l10n.runAgain),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (_diag.finished && !_diag.passed && !_diag.inconclusive)
+                  FilledButton.icon(
+                    onPressed: () => widget.fromEditor
+                        ? Navigator.pop(context)
+                        : Navigator.pushReplacement(
+                            context,
+                            MaterialPageRoute<void>(
+                              builder: (_) =>
+                                  ProfileEditorScreen(profile: widget.profile),
+                            ),
+                          ),
+                    icon: const Icon(Icons.edit_outlined),
+                    label: Text(l10n.editConnection),
+                  ),
+                FilledButton.tonalIcon(
+                  onPressed: _diag.running ? null : _diag.run,
+                  icon: const Icon(Icons.refresh),
+                  label: Text(_diag.running ? l10n.checking : l10n.runAgain),
+                ),
+              ],
             ),
           ],
         ),
@@ -113,7 +147,14 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
 }
 
 class _Summary extends StatelessWidget {
-  const _Summary({required this.passed, required this.inconclusive});
+  const _Summary({
+    required this.passed,
+    required this.inconclusive,
+    required this.notPublished,
+  });
+
+  /// The last step was left out.
+  final bool notPublished;
   final bool passed;
   final bool inconclusive;
 
@@ -147,7 +188,9 @@ class _Summary extends StatelessWidget {
           inconclusive
               ? l10n.checkInconclusiveDetail
               : passed
-              ? l10n.allChecksPassedWarningsIfAny
+              ? (notPublished
+                    ? l10n.connectingWorksPublishingNotTried
+                    : l10n.allChecksPassedWarningsIfAny)
               : l10n.seeTheFailedStepBelowFor,
         ),
       ),

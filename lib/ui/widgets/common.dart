@@ -144,20 +144,28 @@ class Tag extends StatelessWidget {
 
 /// Markers that change how careful one should be with a connection.
 class ProfileFlags extends StatelessWidget {
-  const ProfileFlags({super.key, required this.profile});
+  const ProfileFlags({
+    super.key,
+    required this.profile,
+    this.production,
+    this.readOnly,
+  });
   final ConnectionProfile profile;
+
+  /// What applies right now, when that differs from the saved settings.
+  final bool? production, readOnly;
 
   @override
   Widget build(BuildContext context) {
     final p = profile;
     final tags = [
-      if (p.production)
+      if (production ?? p.production)
         Tag(
           l10n.production,
           color: context.colors.danger,
           tooltip: l10n.publishingAsksForConfirmation,
         ),
-      if (p.readOnly)
+      if (readOnly ?? p.readOnly)
         Tag(
           l10n.readOnly,
           icon: Icons.lock_outline,
@@ -224,6 +232,52 @@ class StatusStrip extends StatelessWidget {
               ),
             ),
             ?action,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Title of a page that belongs to one broker, with the broker's name and
+/// whether publishing there needs care.
+class BrokerPageTitle extends StatelessWidget {
+  const BrokerPageTitle(this.title, {super.key, required this.session});
+  final String title;
+  final BrokerSession session;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return ListenableBuilder(
+      listenable: session,
+      builder: (context, _) => MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.35,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleMedium,
+            ),
+            Text(
+              [
+                if (session.production) l10n.production,
+                if (session.readOnly) l10n.readOnly,
+                session.profile.name,
+              ].join(' · '),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: session.production
+                    ? context.colors.danger
+                    : theme.colorScheme.onSurfaceVariant,
+                fontWeight: session.production ? FontWeight.w600 : null,
+              ),
+            ),
           ],
         ),
       ),
@@ -402,6 +456,23 @@ Future<void> copyToClipboard(
 }
 
 void showSnack(BuildContext context, String message, {bool error = false}) {
+  // The bar would appear behind a sheet, where nobody sees it.
+  if (error && ModalRoute.of(context) is ModalBottomSheetRoute) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: Icon(Icons.error_outline, color: Theme.of(ctx).colorScheme.error),
+        content: Text(message),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(ctx.l10n.ok),
+          ),
+        ],
+      ),
+    );
+    return;
+  }
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(

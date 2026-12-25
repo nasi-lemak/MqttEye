@@ -164,25 +164,21 @@ class _TileEditorState extends State<_TileEditor> with UnsavedEdits {
                   decoration: InputDecoration(labelText: l10n.title),
                   onSaved: (v) => t.title = v!.trim(),
                 ),
-                const SizedBox(height: 12),
-                TopicField(
-                  controller: _topic,
-                  topics: () => widget.session.tree.allTopicNames,
-                  label: _needsState ? l10n.stateTopic : l10n.topic,
-                  helper: _needsState
-                      ? l10n.whereTheCurrentValueIsRead
-                      : l10n.whereCommandsArePublished,
-                  onChanged: (_) => setState(() {}),
-                  validator: (v) {
-                    final s = v?.trim() ?? '';
-                    if (s.isEmpty) {
-                      return _needsState || t.commandTopic.trim().isEmpty
-                          ? l10n.requiredLabel
-                          : null;
-                    }
-                    return TopicMatcher.validateTopic(s);
-                  },
-                ),
+                if (_needsState) const SizedBox(height: 12),
+                // Buttons and text tiles have one topic, under Command.
+                if (_needsState)
+                  TopicField(
+                    controller: _topic,
+                    topics: () => widget.session.tree.allTopicNames,
+                    label: l10n.stateTopic,
+                    helper: l10n.whereTheCurrentValueIsRead,
+                    onChanged: (_) => setState(() {}),
+                    validator: (v) {
+                      final s = v?.trim() ?? '';
+                      if (s.isEmpty) return l10n.requiredLabel;
+                      return TopicMatcher.validateTopic(s);
+                    },
+                  ),
                 if (_needsState) ...[
                   const SizedBox(height: 12),
                   TextFormField(
@@ -305,7 +301,10 @@ class _TileEditorState extends State<_TileEditor> with UnsavedEdits {
                     padding: const EdgeInsets.fromLTRB(0, 20, 0, 8),
                   ),
                   TextFormField(
-                    initialValue: t.commandTopic,
+                    key: ValueKey(('command', _needsState)),
+                    initialValue: _needsState || t.commandTopic.isNotEmpty
+                        ? t.commandTopic
+                        : _topic.text,
                     autocorrect: false,
                     style: AppTheme.mono(context, size: 14),
                     decoration: InputDecoration(
@@ -313,18 +312,22 @@ class _TileEditorState extends State<_TileEditor> with UnsavedEdits {
                       hintText: _topic.text.isEmpty
                           ? 'devices/lamp/set'
                           : _topic.text,
-                      helperText:
-                          t.type == TileType.button || t.type == TileType.text
-                          ? null
-                          : l10n.leaveEmptyToPublishToThe,
+                      helperText: _needsState
+                          ? l10n.leaveEmptyToPublishToThe
+                          : l10n.whereCommandsArePublished,
                     ),
                     onChanged: (v) => t.commandTopic = v,
                     validator: (v) {
                       final s = v?.trim() ?? '';
-                      if (s.isEmpty) return null;
+                      if (s.isEmpty) {
+                        return _needsState ? null : l10n.requiredLabel;
+                      }
                       return TopicMatcher.validateTopic(s);
                     },
-                    onSaved: (v) => t.commandTopic = v!.trim(),
+                    onSaved: (v) {
+                      t.commandTopic = v!.trim();
+                      if (!_needsState) _topic.text = t.topic = t.commandTopic;
+                    },
                   ),
                   if (t.type != TileType.toggle) ...[
                     const SizedBox(height: 12),

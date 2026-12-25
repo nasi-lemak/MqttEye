@@ -80,6 +80,13 @@ class ConnectionsScreen extends StatelessWidget {
       // The welcome page has its own button for this.
       floatingActionButton: profiles.isEmpty
           ? null
+          : MediaQuery.sizeOf(context).height < 640
+          // Small phones: don't cover the cards.
+          ? FloatingActionButton(
+              onPressed: () => _edit(context, null),
+              tooltip: context.l10n.newConnection,
+              child: const Icon(Icons.add),
+            )
           : FloatingActionButton.extended(
               onPressed: () => _edit(context, null),
               icon: const Icon(Icons.add),

@@ -16,7 +16,8 @@ import '../../l10n/l10n.dart';
 ///
 /// * Not connected or read-only: explains and refuses.
 /// * Production connection: asks, showing what goes where. Single messages can
-///   be let through for a few minutes; nothing else can.
+///   be let through for a few minutes; retained ones, which stay on the broker,
+///   and everything else can't.
 /// * [danger] or [note] set: always asks, with that text. For deletes, and for
 ///   whatever sends many messages or commands a device.
 /// * [automated]: always asks on a production connection.
@@ -44,7 +45,10 @@ Future<bool> mayPublish(
     return false;
   }
   final production = session.production;
-  final always = danger != null || note != null || production && automated;
+  final always =
+      danger != null ||
+      note != null ||
+      production && (automated || (request?.retain ?? false));
   if (!always && !session.needsConfirmation) return true;
 
   var unlock = false;
@@ -168,7 +172,11 @@ class ConnectionFlags extends StatelessWidget {
   final BrokerSession session;
 
   @override
-  Widget build(BuildContext context) => ProfileFlags(profile: session.profile);
+  Widget build(BuildContext context) => ProfileFlags(
+    profile: session.profile,
+    production: session.production,
+    readOnly: session.readOnly,
+  );
 }
 
 /// How sure we are that a published message arrived, in words.

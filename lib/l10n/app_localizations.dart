@@ -952,6 +952,66 @@ abstract class AppLocalizations {
   /// **'Checking the passphrase…'**
   String get checkingPassphrase;
 
+  /// No description provided for @pausedAtStillReceiving.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused at {time}. Messages are still being received.'**
+  String pausedAtStillReceiving(Object time);
+
+  /// No description provided for @retainedDeleteRequested.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes, and empty: the broker was asked to delete the stored message'**
+  String get retainedDeleteRequested;
+
+  /// No description provided for @yourTextWasReplaced.
+  ///
+  /// In en, this message translates to:
+  /// **'What you had typed was replaced.'**
+  String get yourTextWasReplaced;
+
+  /// No description provided for @connectingWorksPublishingNotTried.
+  ///
+  /// In en, this message translates to:
+  /// **'Connecting works. Publishing was not tried. Warnings (if any) are listed below.'**
+  String get connectingWorksPublishingNotTried;
+
+  /// No description provided for @hostNameNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'The host name was not found. Check the spelling and your network.'**
+  String get hostNameNotFound;
+
+  /// No description provided for @nothingAnswersOnThisPort.
+  ///
+  /// In en, this message translates to:
+  /// **'Connection refused: nothing answers on this port.'**
+  String get nothingAnswersOnThisPort;
+
+  /// No description provided for @brokerClosedTheConnection.
+  ///
+  /// In en, this message translates to:
+  /// **'The broker closed the connection.'**
+  String get brokerClosedTheConnection;
+
+  /// No description provided for @brokerCannotBeReached.
+  ///
+  /// In en, this message translates to:
+  /// **'The broker can\'t be reached from this network.'**
+  String get brokerCannotBeReached;
+
+  /// No description provided for @portMayExpectTls.
+  ///
+  /// In en, this message translates to:
+  /// **'This port may expect an encrypted connection: try MQTT with TLS.'**
+  String get portMayExpectTls;
+
+  /// No description provided for @receivedAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Received'**
+  String get receivedAt;
+
   /// No description provided for @theDeviceKeyIsNotValid.
   ///
   /// In en, this message translates to:
@@ -7175,7 +7235,7 @@ abstract class AppLocalizations {
   /// No description provided for @receivedMessagesUsuallyComeEverySo.
   ///
   /// In en, this message translates to:
-  /// **'Received {ago}. Messages usually come every {usual}, so this one is late.'**
+  /// **'Received {ago}, longer ago than usual (every {usual}).'**
   String receivedMessagesUsuallyComeEverySo(Object ago, Object usual);
 
   /// No description provided for @receivedUsuallyEvery.

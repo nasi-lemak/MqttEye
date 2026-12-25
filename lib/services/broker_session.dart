@@ -137,6 +137,17 @@ class BrokerSession extends ChangeNotifier {
     if (isConnected && !moved) _syncSubscriptions(old, p);
     _syncLongHistory();
     _syncSilenceTimer();
+    // An error of the old settings says nothing about the new ones, and
+    // whoever corrects them wants to be connected.
+    if (_connectionKey(old) != _connectionKey(p) && !isReplay) {
+      if (_state == SessionState.reconnecting) {
+        scheduleMicrotask(reconnectNow);
+      } else if (_state == SessionState.disconnected && error != null) {
+        scheduleMicrotask(() {
+          if (_state == SessionState.disconnected && !_disposed) connect();
+        });
+      }
+    }
     notifyListeners();
   }
 
@@ -568,6 +579,12 @@ class BrokerSession extends ChangeNotifier {
   void _closeTransport() {
     _loseWaiting();
     _stopSending();
+    // Agreed to for the connection that ends here.
+    if (production) {
+      _respondersPaused = true;
+      _lockTimer?.cancel();
+      _productionUnlockedUntil = null;
+    }
     _messageSub?.cancel();
     _messageSub = null;
     final t = _transport;
@@ -1360,9 +1377,11 @@ class BrokerSession extends ChangeNotifier {
 
   /// Every way of publishing passes through here: read-only connections never
   /// publish, production ones only after somebody [confirmed].
-  void _checkMayPublish(bool confirmed) {
+  void _checkMayPublish(bool confirmed, {bool retain = false}) {
     if (readOnly) throw PublishBlocked.readOnly;
-    if (!confirmed && needsConfirmation) throw PublishNeedsConfirmation();
+    if (!confirmed && (needsConfirmation || production && retain)) {
+      throw PublishNeedsConfirmation();
+    }
   }
 
   /// Publishes a message and returns its record, whose [Delivery] is updated
@@ -1379,7 +1398,7 @@ class BrokerSession extends ChangeNotifier {
     required bool confirmed,
     void Function(Delivery d)? onAnswer,
   }) {
-    _checkMayPublish(confirmed);
+    _checkMayPublish(confirmed, retain: r.retain);
     final t = _transport;
     if (t == null || !isConnected) throw StateError(l10n.notConnected);
     final err = TopicMatcher.validateTopic(r.topic);

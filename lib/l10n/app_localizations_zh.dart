@@ -29,7 +29,7 @@ class AppLocalizationsZh extends AppLocalizations {
       '粘贴导出的 MqttEye JSON、MQTT Explorer 的 settings.json 或 MQTTX 导出内容';
 
   @override
-  String get recordings => '录制';
+  String get recordings => '录制文件';
 
   @override
   String get settings => '设置';
@@ -128,7 +128,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get tableView => '表格视图';
 
   @override
-  String get setUpDevices => '设置设备';
+  String get setUpDevices => '配置设备';
 
   @override
   String get payloadDecoders => '载荷解码器';
@@ -267,7 +267,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String unitMinutes(Object n) {
-    return '$n 分';
+    return '$n 分钟';
   }
 
   @override
@@ -493,6 +493,38 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get checkingPassphrase => '正在验证口令…';
+
+  @override
+  String pausedAtStillReceiving(Object time) {
+    return '已于 $time 暂停。仍在接收消息。';
+  }
+
+  @override
+  String get retainedDeleteRequested => '是，且为空：已请求 Broker 删除存储的消息';
+
+  @override
+  String get yourTextWasReplaced => '您之前输入的内容已被替换。';
+
+  @override
+  String get connectingWorksPublishingNotTried => '连接正常。未尝试发布。如有警告，列在下方。';
+
+  @override
+  String get hostNameNotFound => '找不到该主机名。请检查拼写和网络。';
+
+  @override
+  String get nothingAnswersOnThisPort => '连接被拒绝：此端口没有服务响应。';
+
+  @override
+  String get brokerClosedTheConnection => 'Broker 关闭了连接。';
+
+  @override
+  String get brokerCannotBeReached => '无法从当前网络访问该 Broker。';
+
+  @override
+  String get portMayExpectTls => '此端口可能要求加密连接：请尝试使用 TLS 的 MQTT。';
+
+  @override
+  String get receivedAt => '接收时间';
 
   @override
   String get theDeviceKeyIsNotValid => '设备密钥不是有效的 Base64';
@@ -898,7 +930,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get invalidHex => '十六进制无效';
 
   @override
-  String get value => '数值';
+  String get value => '值';
 
   @override
   String get latestValueWithTrend => '最新值及趋势';
@@ -2635,7 +2667,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get aBrokerAllowsEachClientId =>
-      'Broker 只允许每个 Client ID 连接一次。除非 Broker 要求固定的 ID，否则请保持开启。';
+      'Broker 同一时间只允许每个 Client ID 有一个连接。除非 Broker 要求固定的 ID，否则请保持开启。';
 
   @override
   String get cleanStart => '全新开始（Clean Start）';
@@ -3182,7 +3214,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get duration => '时长';
 
   @override
-  String get messages => '消息';
+  String get messages => '消息数';
 
   @override
   String get size => '大小';
@@ -4080,7 +4112,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get createDecoder => '创建解码器…';
 
   @override
-  String get friendlyName => '友好名称…';
+  String get friendlyName => '显示名称…';
 
   @override
   String get exportHistory => '导出历史…';
@@ -4158,7 +4190,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get message => '消息';
 
   @override
-  String get timing => '时间';
+  String get timing => '消息间隔';
 
   @override
   String get justNow => '刚刚';
@@ -4185,7 +4217,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String receivedMessagesUsuallyComeEverySo(Object ago, Object usual) {
-    return '$ago收到。消息通常每 $usual 到达一次，因此这条已迟到。';
+    return '$ago收到，比平时的间隔（每 $usual 一次）更久。';
   }
 
   @override
@@ -4299,7 +4331,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get onlyTopicsAndFriendlyNamesAre => '此处只搜索主题和友好名称。';
+  String get onlyTopicsAndFriendlyNamesAre => '此处只搜索主题和显示名称。';
 
   @override
   String get searchPayloadsInStream => '在消息流中搜索载荷';
@@ -4322,7 +4354,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get valueCopied => '值已复制';
 
   @override
-  String get giveItAFriendlyName => '设置友好名称';
+  String get giveItAFriendlyName => '设置显示名称';
 
   @override
   String rename2(Object path) {
@@ -4485,7 +4517,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get friendlyName2 => '友好名称';
+  String get friendlyName2 => '显示名称';
 
   @override
   String get eGKitchenSensor => '例如 厨房传感器';

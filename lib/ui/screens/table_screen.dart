@@ -66,7 +66,7 @@ class _TableScreenState extends State<TableScreen> {
         ? null
         : TopicMatcher.validateFilter(_filter.text.trim());
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.tableView)),
+      appBar: AppBar(title: BrokerPageTitle(l10n.tableView, session: session)),
       body: ListenableBuilder(
         listenable: session,
         builder: (context, _) {

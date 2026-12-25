@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/payload_codec.dart';
 import '../../core/topic_matcher.dart';
+import '../../core/formatters.dart';
 import '../../l10n/l10n.dart';
 import '../../models/connection_profile.dart';
 import '../../services/app_settings.dart';
@@ -128,16 +129,13 @@ class _SessionScreenState extends State<SessionScreen> {
           listenable: session,
           builder: (context, _) => _ConnectionStrip(session: session),
         ),
-        if (!session.isReplay) ...[
-          UnlockedBar(session: session),
-          AutomationBar(session: session),
-          _RecordingStrip(session: session),
-        ],
         if (canPause && view.pausedAt != null)
           StatusStrip(
             icon: Icons.pause,
             color: Theme.of(context).colorScheme.primary,
-            text: l10n.pausedMessagesAreStillBeingReceived,
+            text: l10n.pausedAtStillReceiving(
+              Fmt.time(view.pausedAt!, millis: false),
+            ),
             action: TextButton(
               onPressed: view.resume,
               child: Text(l10n.resume),
@@ -219,9 +217,27 @@ class _SessionScreenState extends State<SessionScreen> {
             ],
           ),
         ),
-        bottomNavigationBar: wide
-            ? null
-            : MediaQuery.withClampedTextScaling(
+        // What publishes or records by itself stands at the bottom: within
+        // reach, above messages at the bottom, and without moving the buttons
+        // of the page when it appears.
+        bottomNavigationBar: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!session.isReplay)
+              SafeArea(
+                top: false,
+                bottom: wide,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    UnlockedBar(session: session),
+                    AutomationBar(session: session),
+                    _RecordingStrip(session: session),
+                  ],
+                ),
+              ),
+            if (!wide)
+              MediaQuery.withClampedTextScaling(
                 // Five labels share the width; larger text would wrap inside
                 // the words. The icons carry tooltips and semantics.
                 maxScaleFactor: 1.2,
@@ -250,6 +266,8 @@ class _SessionScreenState extends State<SessionScreen> {
                   ),
                 ),
               ),
+          ],
+        ),
       ),
     );
   }
@@ -282,9 +300,10 @@ class BrokerTitle extends StatelessWidget {
       builder: (context, _) {
         final p = session.profile;
         final notes = [
-          if (session.isReplay) l10n.recording else stateLabel(session.state),
+          // First, so that a narrow screen doesn't cut it off.
           if (session.production) l10n.production,
           if (session.readOnly) l10n.readOnly,
+          if (session.isReplay) l10n.recording else stateLabel(session.state),
           if (p.isDemo) l10n.simulated,
         ];
         final column = Column(

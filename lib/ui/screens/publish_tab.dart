@@ -72,12 +72,46 @@ class _PublishTabState extends State<PublishTab> {
 
   @override
   void dispose() {
+    session.removeListener(_sessionChanged);
     _formScroll.dispose();
     super.dispose();
   }
 
+  /// Loading a message replaces what was typed.
+  void _offerUndo(BuildContext context) {
+    final before = _form.currentState?.replaced;
+    if (before == null) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          persist: false,
+          content: Text(l10n.yourTextWasReplaced),
+          action: SnackBarAction(
+            label: l10n.undo,
+            onPressed: () => _form.currentState?.loadTemplate(before),
+          ),
+        ),
+      );
+  }
+
   void _loaded() {
     if (_formScroll.hasClients) _formScroll.jumpTo(0);
+  }
+
+  late bool _readOnly = session.readOnly;
+
+  @override
+  void initState() {
+    super.initState();
+    session.addListener(_sessionChanged);
+  }
+
+  /// Read-only can change while this page is open.
+  void _sessionChanged() {
+    if (_readOnly != session.readOnly) {
+      setState(() => _readOnly = session.readOnly);
+    }
   }
 
   @override
@@ -89,7 +123,7 @@ class _PublishTabState extends State<PublishTab> {
         message: l10n.toPublishItsMessagesOpenRecordings,
       );
     }
-    if (session.readOnly) {
+    if (_readOnly) {
       return EmptyState(
         icon: Icons.lock_outline,
         title: l10n.readOnlyConnection,
@@ -104,10 +138,12 @@ class _PublishTabState extends State<PublishTab> {
         onTemplate: (t) {
           _form.currentState?.loadTemplate(t);
           _loaded();
+          _offerUndo(context);
         },
         onMessage: (m) {
           _form.currentState?.loadMessage(m);
           _loaded();
+          _offerUndo(context);
         },
       ),
     );
@@ -411,7 +447,31 @@ class PublishFormState extends State<PublishForm> {
     super.dispose();
   }
 
+  /// What stood in the form before the last load, or null when that was
+  /// nothing worth keeping.
+  PublishTemplate? replaced;
+
+  void _remember() {
+    replaced = _payload.text.trim().isEmpty || _sent != null
+        ? null
+        : PublishTemplate(
+            name: '',
+            topic: _topic.text,
+            payload: _payload.text,
+            encoding: _encoding.index,
+            qos: _qos,
+            retain: _retain,
+            contentType: _contentType.text,
+            responseTopic: _responseTopic.text,
+            userProperties: {
+              for (final (k, v) in _props)
+                if (k.text.isNotEmpty) k.text: v.text,
+            },
+          );
+  }
+
   void loadTemplate(PublishTemplate t) {
+    _remember();
     setState(() {
       _topic.text = t.topic;
       _payload.text = t.payload;
@@ -448,6 +508,7 @@ class PublishFormState extends State<PublishForm> {
   }
 
   void loadMessage(MqttMessageRecord m) {
+    _remember();
     setState(() {
       _topic.text = m.topic;
       _qos = m.qos;
@@ -1273,9 +1334,11 @@ class _Library extends StatelessWidget {
             contentPadding: EdgeInsets.zero,
             title: Text(t.name),
             subtitle: Text(
-              '${t.topic}${t.retain ? l10n.retained : ''}',
+              '${t.topic}${t.retain ? l10n.retained : ''}\n'
+              // One tap sends it, so it has to say what that is.
+              '${t.payload.trim().isEmpty ? l10n.emptyPlaceholder : t.payload.trim().replaceAll(RegExp(r'\s+'), ' ')}',
               style: AppTheme.mono(context, size: 12),
-              maxLines: 2,
+              maxLines: 3,
               overflow: TextOverflow.ellipsis,
             ),
             onTap: () => onTemplate(t),

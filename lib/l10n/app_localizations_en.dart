@@ -556,6 +556,44 @@ class AppLocalizationsEn extends AppLocalizations {
   String get checkingPassphrase => 'Checking the passphrase…';
 
   @override
+  String pausedAtStillReceiving(Object time) {
+    return 'Paused at $time. Messages are still being received.';
+  }
+
+  @override
+  String get retainedDeleteRequested =>
+      'Yes, and empty: the broker was asked to delete the stored message';
+
+  @override
+  String get yourTextWasReplaced => 'What you had typed was replaced.';
+
+  @override
+  String get connectingWorksPublishingNotTried =>
+      'Connecting works. Publishing was not tried. Warnings (if any) are listed below.';
+
+  @override
+  String get hostNameNotFound =>
+      'The host name was not found. Check the spelling and your network.';
+
+  @override
+  String get nothingAnswersOnThisPort =>
+      'Connection refused: nothing answers on this port.';
+
+  @override
+  String get brokerClosedTheConnection => 'The broker closed the connection.';
+
+  @override
+  String get brokerCannotBeReached =>
+      'The broker can\'t be reached from this network.';
+
+  @override
+  String get portMayExpectTls =>
+      'This port may expect an encrypted connection: try MQTT with TLS.';
+
+  @override
+  String get receivedAt => 'Received';
+
+  @override
   String get theDeviceKeyIsNotValid => 'The device key is not valid Base64';
 
   @override
@@ -4589,7 +4627,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String receivedMessagesUsuallyComeEverySo(Object ago, Object usual) {
-    return 'Received $ago. Messages usually come every $usual, so this one is late.';
+    return 'Received $ago, longer ago than usual (every $usual).';
   }
 
   @override

@@ -17,6 +17,7 @@ import '../../services/broker_session.dart';
 import '../../services/exporter.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/publish_safety.dart';
 import '../widgets/diff_view.dart';
 import '../widgets/payload_view.dart';
 import '../widgets/value_chart.dart';
@@ -100,10 +101,15 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
             appBar: AppBar(
               automaticallyImplyLeading: !widget.embedded,
               titleSpacing: widget.embedded ? 16 : 0,
-              title: Text(
-                name.isEmpty ? '∅' : name,
-                overflow: TextOverflow.ellipsis,
-              ),
+              title: widget.embedded
+                  ? Text(
+                      name.isEmpty ? '∅' : name,
+                      overflow: TextOverflow.ellipsis,
+                    )
+                  : BrokerPageTitle(
+                      name.isEmpty ? '∅' : name,
+                      session: session,
+                    ),
               actions: [
                 if (!session.isReplay && history.isNotEmpty)
                   IconButton(
@@ -159,6 +165,7 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
                           : Fmt.time(session.offlineSince!, millis: false),
                     ),
                   ),
+                if (!widget.embedded) UnlockedBar(session: session),
                 if (_frozen != null)
                   StatusStrip(
                     icon: Icons.pause,
@@ -689,7 +696,7 @@ class _ValueTab extends StatelessWidget {
         const SizedBox(height: 20),
         SectionHeader(l10n.message, padding: const EdgeInsets.only(bottom: 6)),
         MessageMetaTable(message: m),
-        FactRow(l10n.received, Fmt.dateTime(m.timestamp)),
+        FactRow(l10n.receivedAt, Fmt.dateTime(m.timestamp)),
         const SizedBox(height: 16),
         SectionHeader(l10n.timing, padding: const EdgeInsets.only(bottom: 6)),
         _TimingTable(node: node, history: history),

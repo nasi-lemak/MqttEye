@@ -107,7 +107,7 @@ class _BaselinesScreenState extends State<BaselinesScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.snapshots)),
+      appBar: AppBar(title: BrokerPageTitle(l10n.snapshots, session: session)),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _store == null ? null : _take,
         icon: const Icon(Icons.add_a_photo_outlined),

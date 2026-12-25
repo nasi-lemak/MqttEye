@@ -61,7 +61,9 @@ class _DevicesScreenState extends State<DevicesScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.setUpDevices)),
+      appBar: AppBar(
+        title: BrokerPageTitle(l10n.setUpDevices, session: session),
+      ),
       body: ListenableBuilder(
         listenable: session,
         builder: (context, _) {

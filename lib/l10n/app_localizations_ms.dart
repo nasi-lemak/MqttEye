@@ -512,6 +512,44 @@ class AppLocalizationsMs extends AppLocalizations {
   String get checkingPassphrase => 'Menyemak frasa laluan…';
 
   @override
+  String pausedAtStillReceiving(Object time) {
+    return 'Dijeda pada $time. Mesej masih diterima.';
+  }
+
+  @override
+  String get retainedDeleteRequested =>
+      'Ya, dan kosong: broker diminta memadam mesej yang disimpannya';
+
+  @override
+  String get yourTextWasReplaced => 'Teks yang anda taip telah digantikan.';
+
+  @override
+  String get connectingWorksPublishingNotTried =>
+      'Sambungan berfungsi. Penerbitan tidak dicuba. Amaran (jika ada) disenaraikan di bawah.';
+
+  @override
+  String get hostNameNotFound =>
+      'Nama hos tidak ditemui. Semak ejaan dan rangkaian anda.';
+
+  @override
+  String get nothingAnswersOnThisPort =>
+      'Sambungan ditolak: tiada apa-apa menjawab pada port ini.';
+
+  @override
+  String get brokerClosedTheConnection => 'Broker menutup sambungan.';
+
+  @override
+  String get brokerCannotBeReached =>
+      'Broker tidak dapat dicapai daripada rangkaian ini.';
+
+  @override
+  String get portMayExpectTls =>
+      'Port ini mungkin memerlukan sambungan yang disulitkan: cuba MQTT dengan TLS.';
+
+  @override
+  String get receivedAt => 'Masa terima';
+
+  @override
   String get theDeviceKeyIsNotValid => 'Kunci peranti bukan Base64 yang sah';
 
   @override
@@ -527,7 +565,7 @@ class AppLocalizationsMs extends AppLocalizations {
   String get clientsTotal => 'Jumlah klien';
 
   @override
-  String get retainedMessages => 'Mesej tersimpan';
+  String get retainedMessages => 'Mesej retained';
 
   @override
   String get messagesIn => 'Mesej masuk';
@@ -846,14 +884,14 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get sendRetainedOnSubscribe =>
-      'Hantar mesej tersimpan semasa melanggan';
+      'Hantar mesej retained semasa melanggan';
 
   @override
   String get sendRetainedOnlyIfNewSubscription =>
-      'Hantar mesej tersimpan hanya untuk langganan baharu';
+      'Hantar mesej retained hanya untuk langganan baharu';
 
   @override
-  String get neverSendRetained => 'Jangan hantar mesej tersimpan';
+  String get neverSendRetained => 'Jangan hantar mesej retained';
 
   @override
   String get simulatedOnThisDevice => 'Disimulasikan pada peranti ini';
@@ -1070,7 +1108,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get productionConnectionConfirmFirstNothingWas =>
-      'Sambungan produksi: sahkan dahulu. Tiada apa-apa dihantar.';
+      'Sambungan pengeluaran: sahkan dahulu. Tiada apa-apa dihantar.';
 
   @override
   String reconnectingConnectingToAsMqtt(
@@ -1234,7 +1272,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String clearedRetainedMessageOn(Object topic) {
-    return 'Mesej tersimpan pada $topic dikosongkan';
+    return 'Mesej retained pada $topic dikosongkan';
   }
 
   @override
@@ -1333,7 +1371,7 @@ class AppLocalizationsMs extends AppLocalizations {
   String notRunTheConnectionIsMarked(String readOnly) {
     String _temp0 = intl.Intl.selectLogic(readOnly, {
       'readOnly': 'baca sahaja',
-      'other': 'produksi',
+      'other': 'pengeluaran',
     });
     return 'Tidak dijalankan: sambungan ini ditandai $_temp0, dan langkah ini menerbitkan mesej ujian';
   }
@@ -1728,7 +1766,7 @@ class AppLocalizationsMs extends AppLocalizations {
   String get whenTheAppIsInThe => 'Apabila aplikasi berada di latar belakang';
 
   @override
-  String get ignoreRetainedMessages => 'Abaikan mesej tersimpan';
+  String get ignoreRetainedMessages => 'Abaikan mesej retained';
 
   @override
   String get skipOldStateReplayedWhenSubscribing =>
@@ -1824,7 +1862,7 @@ class AppLocalizationsMs extends AppLocalizations {
   String get aFilterSuchAsOrDevices => 'Penapis seperti # atau devices/#';
 
   @override
-  String get retainedTopicsOnly => 'Topik dengan mesej tersimpan sahaja';
+  String get retainedTopicsOnly => 'Topik dengan mesej retained sahaja';
 
   @override
   String get theBrokersStoredState => 'Keadaan yang disimpan oleh broker';
@@ -2179,7 +2217,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get anEmptyRetainedMessageRemovesThe =>
-      'Mesej tersimpan yang kosong membuang nilai yang disimpan broker untuk topik ini, bagi semua orang.';
+      'Mesej retained yang kosong membuang nilai yang disimpan broker untuk topik ini, bagi semua orang.';
 
   @override
   String sendTo(Object anEmptyMessage, Object effectiveCommandTopic) {
@@ -2614,7 +2652,7 @@ class AppLocalizationsMs extends AppLocalizations {
       'Jangan terbitkan pada sambungan ini, dari mana-mana skrin';
 
   @override
-  String get productionBroker => 'Broker produksi';
+  String get productionBroker => 'Broker pengeluaran';
 
   @override
   String get markedInRedAndPublishingAsks =>
@@ -2892,10 +2930,10 @@ class AppLocalizationsMs extends AppLocalizations {
       'MqttEye tidak menerbitkan apa-apa di sini, dari mana-mana skrin. Anda boleh mengubahnya di bawah Edit sambungan.';
 
   @override
-  String get deleteTheRetainedMessage => 'Padam mesej tersimpan?';
+  String get deleteTheRetainedMessage => 'Padam mesej retained?';
 
   @override
-  String get publishToAProductionBroker => 'Terbitkan ke broker produksi?';
+  String get publishToAProductionBroker => 'Terbitkan ke broker pengeluaran?';
 
   @override
   String nothingWasSent(Object e) {
@@ -3202,11 +3240,11 @@ class AppLocalizationsMs extends AppLocalizations {
   String get longestSilentFirst => 'Paling lama senyap dahulu.';
 
   @override
-  String get staticRetained => 'Tersimpan statik';
+  String get staticRetained => 'Retained statik';
 
   @override
   String get includeRetainedTopicsThatWereOnly =>
-      'Sertakan topik tersimpan yang hanya dihantar sekali, seperti konfigurasi';
+      'Sertakan topik retained yang hanya dihantar sekali, seperti konfigurasi';
 
   @override
   String get noTopicsYet => 'Belum ada topik';
@@ -3230,7 +3268,7 @@ class AppLocalizationsMs extends AppLocalizations {
   }
 
   @override
-  String get retainedSentOnce => 'tersimpan, dihantar sekali';
+  String get retainedSentOnce => 'retained, dihantar sekali';
 
   @override
   String get notEnoughMessagesToKnowIts =>
@@ -3260,7 +3298,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String theyArePublishedToOnTheir(Object uri) {
-    return 'Mesej diterbitkan ke $uri pada topik asalnya, termasuk yang tersimpan. Peranti yang mendengar di sana mungkin bertindak balas.';
+    return 'Mesej diterbitkan ke $uri pada topik asalnya, termasuk mesej retained. Peranti yang mendengar di sana mungkin bertindak balas.';
   }
 
   @override
@@ -3349,7 +3387,7 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String onlyWhileThisConnectionIsOpen(String production) {
     String _temp0 = intl.Intl.selectLogic(production, {
-      'yes': ' Pada broker produksi, ia bermula dalam keadaan mati.',
+      'yes': ' Pada broker pengeluaran, ia bermula dalam keadaan mati.',
       'other': '',
     });
     return 'Hanya semasa sambungan ini terbuka.$_temp0';
@@ -3499,7 +3537,7 @@ class AppLocalizationsMs extends AppLocalizations {
       'Dijeda. Mesej masih diterima.';
 
   @override
-  String get production => 'Produksi';
+  String get production => 'Pengeluaran';
 
   @override
   String get simulated => 'Simulasi';
@@ -3745,7 +3783,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get askBeforeDeletingRetainedMessagesOr =>
-      'Tanya sebelum memadam mesej tersimpan atau mengosongkan data';
+      'Tanya sebelum memadam mesej retained atau mengosongkan data';
 
   @override
   String get backupAndExport => 'Sandaran dan eksport';
@@ -3815,7 +3853,7 @@ class AppLocalizationsMs extends AppLocalizations {
   String get published => 'Diterbitkan';
 
   @override
-  String get retained2 => 'Tersimpan';
+  String get retained2 => 'Retained';
 
   @override
   String historyInMemoryOfAtMost(
@@ -3892,7 +3930,7 @@ class AppLocalizationsMs extends AppLocalizations {
   String get receivedOnly => 'diterima sahaja';
 
   @override
-  String get retainedOnly => 'tersimpan sahaja';
+  String get retainedOnly => 'retained sahaja';
 
   @override
   String get searchingPayloads => 'mencari payload';
@@ -3904,7 +3942,7 @@ class AppLocalizationsMs extends AppLocalizations {
   String get publishedHere => 'Diterbitkan di sini';
 
   @override
-  String get retainedOnly2 => 'Tersimpan sahaja';
+  String get retainedOnly2 => 'Retained sahaja';
 
   @override
   String get searchInPayloads => 'Cari dalam payload';
@@ -3924,7 +3962,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get emptyDeletesTheRetainedMessage =>
-      '(kosong: memadam mesej tersimpan)';
+      '(kosong: memadam mesej retained)';
 
   @override
   String get editSubscription => 'Edit langganan';
@@ -3950,7 +3988,7 @@ class AppLocalizationsMs extends AppLocalizations {
   String get keepTheOriginalRetainFlag => 'Kekalkan penanda retain asal';
 
   @override
-  String get retainHandling => 'Pengendalian mesej tersimpan';
+  String get retainHandling => 'Pengendalian mesej retained';
 
   @override
   String get noSubscriptions => 'Tiada langganan';
@@ -4194,7 +4232,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get theRetainedMessageWasDeletedFrom =>
-      'Mesej tersimpan telah dipadam daripada broker.';
+      'Mesej retained telah dipadam daripada broker.';
 
   @override
   String get theDataWasClearedInThis =>
@@ -4220,7 +4258,7 @@ class AppLocalizationsMs extends AppLocalizations {
   String get createDecoder => 'Cipta penyahkod…';
 
   @override
-  String get friendlyName => 'Nama mesra…';
+  String get friendlyName => 'Nama paparan…';
 
   @override
   String get exportHistory => 'Eksport sejarah…';
@@ -4229,7 +4267,7 @@ class AppLocalizationsMs extends AppLocalizations {
   String get requestSparkplugRebirth => 'Minta rebirth Sparkplug';
 
   @override
-  String get deleteRetainedMessage => 'Padam mesej tersimpan';
+  String get deleteRetainedMessage => 'Padam mesej retained';
 
   @override
   String get holdTwoMessagesToCompareThem =>
@@ -4302,7 +4340,7 @@ class AppLocalizationsMs extends AppLocalizations {
   String get message => 'Mesej';
 
   @override
-  String get timing => 'Pemasaan';
+  String get timing => 'Selang mesej';
 
   @override
   String get justNow => 'baru sahaja';
@@ -4329,7 +4367,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String receivedMessagesUsuallyComeEverySo(Object ago, Object usual) {
-    return 'Diterima $ago. Mesej biasanya tiba setiap $usual, jadi yang ini lewat.';
+    return 'Diterima $ago, lebih lama daripada selang biasa (setiap $usual).';
   }
 
   @override
@@ -4447,7 +4485,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get onlyTopicsAndFriendlyNamesAre =>
-      'Hanya topik dan nama mesra dicari di sini.';
+      'Hanya topik dan nama paparan dicari di sini.';
 
   @override
   String get searchPayloadsInStream => 'Cari payload dalam Strim';
@@ -4472,7 +4510,7 @@ class AppLocalizationsMs extends AppLocalizations {
   String get valueCopied => 'Nilai disalin';
 
   @override
-  String get giveItAFriendlyName => 'Beri nama mesra';
+  String get giveItAFriendlyName => 'Beri nama paparan';
 
   @override
   String rename2(Object path) {
@@ -4500,7 +4538,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String deleteRetainedBelow(Object retainedBelow) {
-    return 'Padam $retainedBelow mesej tersimpan di bawah';
+    return 'Padam $retainedBelow mesej retained di bawah';
   }
 
   @override
@@ -4527,7 +4565,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String retainedStoredByTheBrokerAnd(Object ago) {
-    return 'Tersimpan: disimpan oleh broker dan dihantar $ago. Broker tidak menyatakan bila ia diterbitkan.';
+    return 'Retained: disimpan oleh broker dan dihantar $ago. Broker tidak menyatakan bila ia diterbitkan.';
   }
 
   @override
@@ -4585,7 +4623,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get deliveredAsARetainedMessageThe =>
-      'Dihantar sebagai mesej tersimpan: broker telah menyimpannya, jadi ia mungkin lama';
+      'Dihantar sebagai mesej retained: broker telah menyimpannya, jadi ia mungkin lama';
 
   @override
   String get removedFromDashboard => 'Dibuang daripada papan pemuka';
@@ -4616,7 +4654,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String deleteRetainedMessages(Object n) {
-    return 'Padam $n mesej tersimpan?';
+    return 'Padam $n mesej retained?';
   }
 
   @override
@@ -4634,7 +4672,7 @@ class AppLocalizationsMs extends AppLocalizations {
   }
 
   @override
-  String get friendlyName2 => 'Nama mesra';
+  String get friendlyName2 => 'Nama paparan';
 
   @override
   String get eGKitchenSensor => 'cth. Sensor dapur';
@@ -4740,7 +4778,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get notMarkedBrokersLeaveTheMark =>
-      'Tidak ditandai. Broker tidak menandai mesej langsung.';
+      'Tidak ditandai. Broker tidak menandai mesej masa nyata.';
 
   @override
   String get yes => 'Ya';
@@ -4846,7 +4884,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String publishingToProductionWithoutAskingLeft(Object value) {
-    return 'Menerbitkan ke produksi tanpa bertanya, tinggal $value';
+    return 'Menerbitkan ke pengeluaran tanpa bertanya, tinggal $value';
   }
 
   @override

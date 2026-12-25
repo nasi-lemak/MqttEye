@@ -34,7 +34,7 @@ class SequencesScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.sequences)),
+      appBar: AppBar(title: BrokerPageTitle(l10n.sequences, session: session)),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _edit(context),
         icon: const Icon(Icons.add),

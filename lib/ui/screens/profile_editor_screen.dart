@@ -107,14 +107,18 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
     p.protocol = proto;
   });
 
-  /// Copies the form into [p]. False (with the problems marked and their
-  /// sections opened) when something is wrong.
-  bool _collect() {
-    // A URL that was typed rather than pasted.
+  /// A URL that was typed rather than pasted.
+  void _takeUrlApart() {
     if (BrokerAddress.parse(_host.text) case final a?
         when a.host != _host.text.trim().toLowerCase()) {
       _applyAddress(a);
     }
+  }
+
+  /// Copies the form into [p]. False (with the problems marked and their
+  /// sections opened) when something is wrong.
+  bool _collect() {
+    _takeUrlApart();
     final form = _form.currentState!;
     if (!form.validate()) {
       for (final c in [_connection, _tls, _will]) {
@@ -143,7 +147,14 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
   Future<void> _save({bool connect = false}) async {
     if (_saving || !_collect()) return;
     _saving = true;
-    if (p.name.trim().isEmpty) {
+    // A name taken from the address follows it.
+    final was = widget.profile;
+    final named =
+        was != null &&
+        p.name == was.name &&
+        was.host != p.host &&
+        (p.name == was.host || p.name == '${was.host}:${was.port}');
+    if (p.name.trim().isEmpty || named) {
       final taken = context.read<ProfileStore>().profiles.any(
         (o) => o.id != p.id && o.name == p.host,
       );
@@ -183,7 +194,9 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
     if (!_collect()) return;
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => DiagnosticsScreen(profile: p.copy())),
+      MaterialPageRoute(
+        builder: (_) => DiagnosticsScreen(profile: p.copy(), fromEditor: true),
+      ),
     );
   }
 
@@ -354,25 +367,31 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
     return [
       SectionHeader(l10n.broker),
       _pad(
-        TextFormField(
-          controller: _host,
-          decoration: InputDecoration(
-            labelText: l10n.hostOrUrl,
-            hintText: 'broker.example.com',
-          ),
-          keyboardType: TextInputType.url,
-          autocorrect: false,
-          validator: (v) {
-            final t = v?.trim() ?? '';
-            if (t.isEmpty) return l10n.enterTheNameOrIpAddress;
-            if (t.contains('://')) return l10n.thisAddressWasNotUnderstood;
-            if (t.contains(RegExp(r'[\s/@]')) ||
-                ':'.allMatches(t).length == 1) {
-              return l10n.onlyTheHostNameOrIp;
-            }
-            return null;
+        Focus(
+          canRequestFocus: false,
+          onFocusChange: (inside) {
+            if (!inside) _takeUrlApart();
           },
-          onChanged: _hostChanged,
+          child: TextFormField(
+            controller: _host,
+            decoration: InputDecoration(
+              labelText: l10n.hostOrUrl,
+              hintText: 'broker.example.com',
+            ),
+            keyboardType: TextInputType.url,
+            autocorrect: false,
+            validator: (v) {
+              final t = v?.trim() ?? '';
+              if (t.isEmpty) return l10n.enterTheNameOrIpAddress;
+              if (t.contains('://')) return l10n.thisAddressWasNotUnderstood;
+              if (t.contains(RegExp(r'[\s/@]')) ||
+                  ':'.allMatches(t).length == 1) {
+                return l10n.onlyTheHostNameOrIp;
+              }
+              return null;
+            },
+            onChanged: _hostChanged,
+          ),
         ),
       ),
       _pad(
@@ -483,12 +502,21 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
         ),
       ),
     ],
-    SwitchListTile(
-      title: Text(l10n.azureIotHubToken),
-      subtitle: Text(l10n.signInWithADeviceKey),
-      value: p.authMode == AuthMode.azureSas,
-      onChanged: (v) =>
-          _change(() => p.authMode = v ? AuthMode.azureSas : AuthMode.password),
+    // Of no use, and one more thing to understand, with any other broker.
+    ListenableBuilder(
+      listenable: _host,
+      builder: (context, _) =>
+          p.authMode == AuthMode.azureSas ||
+              _host.text.toLowerCase().contains('azure')
+          ? SwitchListTile(
+              title: Text(l10n.azureIotHubToken),
+              subtitle: Text(l10n.signInWithADeviceKey),
+              value: p.authMode == AuthMode.azureSas,
+              onChanged: (v) => _change(
+                () => p.authMode = v ? AuthMode.azureSas : AuthMode.password,
+              ),
+            )
+          : const SizedBox.shrink(),
     ),
   ];
 

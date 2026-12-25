@@ -178,6 +178,18 @@ void main() {
           'mm3',
         ],
       ),
+      'pairs and other languages': (
+        {
+          'headers': [
+            ['password', 'aa1!x'],
+          ],
+          'contraseña': 'bb2',
+          'mot_de_passe': 'cc3',
+          'senha': 'dd4',
+          '手机号': '13812345678',
+        },
+        ['aa1!x', 'bb2', 'cc3', 'dd4', '13812345678'],
+      ),
       'XML': (
         '<cfg><ssid>Home</ssid><password>hunter2</password></cfg>',
         ['hunter2', 'Home'],

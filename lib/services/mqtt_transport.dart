@@ -366,6 +366,20 @@ abstract class MqttTransport {
     if (e is TimeoutException) return l10n.connectionTimedOut;
     if (e is SocketException) {
       final os = e.osError?.message;
+      final text = '$os ${e.message}'.toLowerCase();
+      if (text.contains('host lookup') ||
+          text.contains('no address associated') ||
+          text.contains('not known')) {
+        return l10n.hostNameNotFound;
+      }
+      if (text.contains('refused')) return l10n.nothingAnswersOnThisPort;
+      if (text.contains('reset by peer') || text.contains('broken pipe')) {
+        return l10n.brokerClosedTheConnection;
+      }
+      if (text.contains('unreachable') || text.contains('no route to host')) {
+        return l10n.brokerCannotBeReached;
+      }
+      if (text.contains('timed out')) return l10n.connectionTimedOut;
       return l10n.networkError(os != null && os.isNotEmpty ? os : e.message);
     }
     if (e is HandshakeException) {

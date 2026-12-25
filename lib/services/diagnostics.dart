@@ -510,7 +510,9 @@ class ConnectionDiagnostics extends ChangeNotifier {
       return _protocol(p);
     }
     if (text.contains('broken pipe') || text.contains('connection reset')) {
-      return l10n.theBrokerClosedTheConnectionCommon;
+      return p.protocol.isSecure
+          ? l10n.theBrokerClosedTheConnectionCommon
+          : '${l10n.portMayExpectTls} ${l10n.theBrokerClosedTheConnectionCommon}';
     }
     return l10n.seeTheErrorDetailsAbove;
   }

@@ -300,7 +300,7 @@ class _TopicTreeTabState extends State<TopicTreeTab> {
             padding: const EdgeInsets.only(top: 4, left: 4, right: 8),
             child: Text(
               '${l10n.topicCount(tree.topicCount, Fmt.compact(tree.topicCount))} · '
-              '${l10n.messageCount(tree.totalMessages, Fmt.compact(tree.totalMessages))}'
+              '${l10n.messageCount(tree.receivedMessages, Fmt.compact(tree.receivedMessages))}'
               '${session.isConnected ? ' · ${session.stats.incomingRate(DateTime.now()).toStringAsFixed(1)}/s' : ''}',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
@@ -795,8 +795,17 @@ class TopicAge extends StatelessWidget {
           usual,
           observed: session.observedSilence(node.path, m.timestamp, at: at),
         ).isOverdue;
-    final when = age.inSeconds < 1 ? l10n.nowShort : Fmt.shortDuration(age);
-    final ago = when == l10n.nowShort ? l10n.justNow : l10n.ago4(when);
+    // Counted from now, also while paused: a value that stands still is not
+    // from "now".
+    final since = DateTime.now().difference(m.timestamp);
+    final when = at != null && since.inHours < 24
+        ? Fmt.time(m.timestamp, millis: false)
+        : since.inSeconds < 1
+        ? l10n.nowShort
+        : Fmt.shortDuration(since);
+    final ago = since.inSeconds < 1
+        ? l10n.justNow
+        : l10n.ago4(Fmt.shortDuration(since));
     final String tooltip;
     if (m.restored) {
       tooltip = l10n.savedBeforeThisSessionNothingNewer(ago);
@@ -826,7 +835,7 @@ class TopicAge extends StatelessWidget {
               Icon(Icons.timer_off_outlined, size: 13, color: color),
             const SizedBox(width: 3),
             Text(
-              when == l10n.nowShort ? when : '$when$suffix',
+              when == l10n.nowShort || at != null ? when : '$when$suffix',
               style: theme.textTheme.bodySmall?.copyWith(color: color),
             ),
           ],
