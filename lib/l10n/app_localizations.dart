@@ -310,6 +310,12 @@ abstract class AppLocalizations {
   /// **'Quiet topics'**
   String get quietTopics;
 
+  /// No description provided for @autoResponders.
+  ///
+  /// In en, this message translates to:
+  /// **'Auto-responders'**
+  String get autoResponders;
+
   /// No description provided for @mapView.
   ///
   /// In en, this message translates to:

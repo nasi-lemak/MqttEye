@@ -5,6 +5,7 @@ import 'alert_rule.dart';
 import 'custom_decoder.dart';
 import 'dashboard.dart';
 import 'publish_sequence.dart';
+import 'responder_rule.dart';
 
 /// Transport used to reach the broker.
 enum MqttProtocol {
@@ -215,6 +216,7 @@ class ConnectionProfile {
     List<DashboardTile>? dashboard,
     List<DashboardPage>? dashboardPages,
     List<AlertRule>? alerts,
+    List<ResponderRule>? responders,
     List<CustomDecoder>? decoders,
 
     /// Legacy "watch list" (pre-dashboard); converted into value tiles.
@@ -229,6 +231,7 @@ class ConnectionProfile {
        will = will ?? LastWill(),
        subscriptions = subscriptions ?? [SubscriptionSpec(filter: '#')],
        alerts = alerts ?? [],
+       responders = responders ?? [],
        decoders = decoders ?? [],
        dashboard =
            dashboard ??
@@ -281,6 +284,9 @@ class ConnectionProfile {
 
   /// "Notify me when..." rules.
   List<AlertRule> alerts;
+
+  /// Auto-responders: publish a reply when a matching message arrives.
+  List<ResponderRule> responders;
 
   /// User-defined payload decoders.
   List<CustomDecoder> decoders;
@@ -409,6 +415,8 @@ class ConnectionProfile {
     if (dashboardPages.isNotEmpty)
       'dashboardPages': dashboardPages.map((p) => p.toJson()).toList(),
     'alerts': alerts.map((a) => a.toJson()).toList(),
+    if (responders.isNotEmpty)
+      'responders': responders.map((r) => r.toJson()).toList(),
     'decoders': decoders.map((d) => d.toJson()).toList(),
     'templates': templates.map((t) => t.toJson()).toList(),
     if (topicNames.isNotEmpty) 'topicNames': topicNames,
@@ -471,6 +479,9 @@ class ConnectionProfile {
           .toList(),
       decoders: (j['decoders'] as List?)
           ?.map((e) => CustomDecoder.fromJson(e as Map<String, dynamic>))
+          .toList(),
+      responders: (j['responders'] as List?)
+          ?.map((e) => ResponderRule.fromJson(e as Map<String, dynamic>))
           .toList(),
       alerts: (j['alerts'] as List?)
           ?.map((e) => AlertRule.fromJson(e as Map<String, dynamic>))

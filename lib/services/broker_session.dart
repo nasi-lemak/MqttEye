@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 
 import '../core/payload_codec.dart';
 import '../core/placeholders.dart';
+import '../core/reply_template.dart';
 import '../core/session_stats.dart';
 import '../core/sparkplug.dart';
 import '../core/topic_matcher.dart';
@@ -17,6 +18,7 @@ import '../models/custom_decoder.dart';
 import '../models/dashboard.dart';
 import '../models/mqtt_message.dart';
 import '../models/publish_sequence.dart';
+import '../models/responder_rule.dart';
 import 'mqtt_transport.dart';
 import 'recorder.dart';
 
@@ -323,12 +325,142 @@ class BrokerSession extends ChangeNotifier {
     _decodeSparkplug(rec);
     _applyDecoders(rec);
     if (!_loadingRecording) _checkAlerts(rec);
+    final previous = _profile.responders.isEmpty
+        ? null
+        : tree.find(rec.topic)?.last;
     _record(rec);
     stats.recordIncoming(rec.size, rec.timestamp);
     tree.add(rec);
     _stream.addLast(rec);
     _trimStream();
     _markDirty();
+    if (_profile.responders.isNotEmpty && !_loadingRecording && !isReplay) {
+      _runResponders(rec, previous);
+    }
+  }
+
+  // Auto-responders -----------------------------------------------------------
+
+  List<ResponderRule> get responders => _profile.responders;
+
+  /// Replies sent per rule in this session.
+  final Map<String, int> responderCounts = {};
+
+  /// Replies we sent recently (topic + payload), so their echo from the
+  /// broker doesn't trigger another reply.
+  final Map<String, DateTime> _ownReplies = {};
+  final Map<String, List<DateTime>> _responderBursts = {};
+  final Set<Timer> _responderTimers = {};
+  final _responderPlaceholders = PlaceholderState();
+
+  /// More replies than this per second pauses a rule (likely a loop).
+  static const responderBurstLimit = 20;
+
+  void saveResponder(ResponderRule r) {
+    final i = _profile.responders.indexWhere((x) => x.id == r.id);
+    if (i >= 0) {
+      _profile.responders[i] = r;
+    } else {
+      _profile.responders.add(r);
+    }
+    onProfileChanged?.call(_profile);
+    notifyListeners();
+  }
+
+  void removeResponder(String id) {
+    _profile.responders.removeWhere((r) => r.id == id);
+    onProfileChanged?.call(_profile);
+    notifyListeners();
+  }
+
+  void setResponderEnabled(String id, bool enabled) {
+    for (final r in _profile.responders) {
+      if (r.id == id) r.enabled = enabled;
+    }
+    onProfileChanged?.call(_profile);
+    notifyListeners();
+  }
+
+  static String _replyKey(String topic, List<int> payload) =>
+      '$topic\u0000${Object.hashAll(payload)}';
+
+  void _runResponders(MqttMessageRecord rec, MqttMessageRecord? previous) {
+    if (rec.outgoing || rec.restored || !isConnected) return;
+    final now = DateTime.now();
+    _ownReplies.removeWhere(
+      (_, t) => now.difference(t) > const Duration(seconds: 10),
+    );
+    if (_ownReplies.remove(_replyKey(rec.topic, rec.payload)) != null) return;
+    for (final rule in _profile.responders) {
+      if (!rule.enabled) continue;
+      final trigger = rule.when;
+      // The condition fields come from the rule; enabled/cooldown don't.
+      trigger.enabled = true;
+      final value = trigger.evaluate(rec, previous);
+      if (value == null) continue;
+
+      final burst = _responderBursts.putIfAbsent(rule.id, () => [])
+        ..removeWhere((t) => now.difference(t) > const Duration(seconds: 1))
+        ..add(now);
+      if (burst.length > responderBurstLimit) {
+        rule.enabled = false;
+        onProfileChanged?.call(_profile);
+        _log(
+          EventLevel.warning,
+          'Auto-responder "${rule.displayName}" paused: more than '
+          '$responderBurstLimit replies a second (a reply loop?)',
+        );
+        continue;
+      }
+
+      final count = (responderCounts[rule.id] ?? 0) + 1;
+      var topic = ReplyTemplate.render(
+        rule.replyTopic,
+        rec,
+        value: value,
+        counter: count,
+      ).trim();
+      if (topic.isEmpty) topic = rec.responseTopic ?? '';
+      if (topic.isEmpty || TopicMatcher.validateTopic(topic) != null) {
+        _log(
+          EventLevel.warning,
+          'Auto-responder "${rule.displayName}": no valid reply topic for '
+          '${rec.topic}',
+        );
+        continue;
+      }
+      final payload = Uint8List.fromList(
+        utf8.encode(
+          ReplyTemplate.render(
+            rule.replyPayload,
+            rec,
+            value: value,
+            counter: count,
+            state: _responderPlaceholders,
+          ),
+        ),
+      );
+      final request = PublishRequest(
+        topic: topic,
+        payload: payload,
+        qos: rule.qos,
+        retain: rule.retain,
+        correlationData: rec.correlationData,
+      );
+      late final Timer timer;
+      timer = Timer(Duration(milliseconds: rule.delayMs), () {
+        _responderTimers.remove(timer);
+        if (_disposed || !isConnected) return;
+        _ownReplies[_replyKey(topic, payload)] = DateTime.now();
+        try {
+          publish(request);
+          responderCounts[rule.id] = count;
+        } catch (e) {
+          _log(EventLevel.error, 'Auto-responder reply failed: $e');
+        }
+      });
+      _responderTimers.add(timer);
+    }
   }
 
   // Request / response (MQTT 5) --------------------------------------------
@@ -1273,6 +1405,9 @@ class BrokerSession extends ChangeNotifier {
 
   @override
   void dispose() {
+    for (final t in _responderTimers) {
+      t.cancel();
+    }
     _runTimer?.cancel();
     _disposed = true;
     _recorder?.stop();

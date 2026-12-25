@@ -18,6 +18,7 @@ import 'profile_editor_screen.dart';
 import 'map_screen.dart';
 import 'publish_tab.dart';
 import 'quiet_topics_screen.dart';
+import 'responders_screen.dart';
 import 'stats_tab.dart';
 import 'table_screen.dart';
 import 'stream_tab.dart';
@@ -225,6 +226,10 @@ class _SessionScreenState extends State<SessionScreen> {
                 ),
                 PopupMenuItem(value: 'map', child: Text(context.l10n.mapView)),
                 PopupMenuItem(
+                  value: 'responders',
+                  child: Text(context.l10n.autoResponders),
+                ),
+                PopupMenuItem(
                   value: 'quiet',
                   child: Text(context.l10n.quietTopics),
                 ),
@@ -402,6 +407,11 @@ class _SessionScreenState extends State<SessionScreen> {
         await Navigator.push(
           context,
           MaterialPageRoute(builder: (_) => MapScreen(session: session)),
+        );
+      case 'responders':
+        await Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => RespondersScreen(session: session)),
         );
       case 'quiet':
         await Navigator.push(
