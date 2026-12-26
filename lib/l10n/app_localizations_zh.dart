@@ -22,9 +22,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get importFile => '从文件导入';
 
   @override
-  String get importFileFormats => 'MqttEye、MQTT Explorer 或 MQTTX';
-
-  @override
   String get importHint =>
       '粘贴导出的 MqttEye JSON、MQTT Explorer 的 settings.json 或 MQTTX 导出内容';
 
@@ -174,18 +171,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get exportMessages => '导出消息';
-
-  @override
-  String get toolsInvestigate => '排查';
-
-  @override
-  String get toolsRecord => '录制和回放';
-
-  @override
-  String get toolsWatch => '监视';
-
-  @override
-  String get toolsSimulate => '模拟';
 
   @override
   String get toolsConfigure => '配置';
@@ -605,9 +590,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get savedMessagesEmpty => '保存消息后，以后轻点一下即可再次发送。';
 
   @override
-  String get toolsNow => '当前';
-
-  @override
   String get toolsFindProblem => '排查问题';
 
   @override
@@ -618,9 +600,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get toolsAutomate => '自动发送';
-
-  @override
-  String get exportEmpty => '消息流为空';
 
   @override
   String get payloadEncoding => '载荷格式';
@@ -1895,10 +1874,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get backUpEverything => '备份全部内容';
 
   @override
-  String get passwordsAndKeysAreIncludedOnly =>
-      '密码和密钥只有在使用口令加密后才会包含在内。恢复时需要此口令，且口令无法找回。';
-
-  @override
   String get creatingBackup => '正在创建备份…';
 
   @override
@@ -2243,11 +2218,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get addTile => '添加卡片';
-
-  @override
-  String tileTiles(num count) {
-    return '$count 个卡片';
-  }
 
   @override
   String get addPage => '添加页面';
@@ -2702,9 +2672,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get whatYouEnteredHereIsNot => '您在此输入的内容尚未保存。';
 
   @override
-  String get discard2 => '放弃';
-
-  @override
   String get signIn => '登录';
 
   @override
@@ -3097,16 +3064,10 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get formatJson => '格式化 JSON';
-
-  @override
   String get prettyPrint => '美化';
 
   @override
   String get minify => '压缩';
-
-  @override
-  String get insertPlaceholder => '插入占位符';
 
   @override
   String get retain => '保留';
@@ -3129,19 +3090,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get publish => '发布';
-
-  @override
-  String get saveThisMessage => '保存此消息';
-
-  @override
-  String repeatingEverySent(Object every, Object sent) {
-    return '每 $every 重复一次，已发送 $sent';
-  }
-
-  @override
-  String editsAboveAreNotPickedUp(Object topic) {
-    return '$topic。上方的修改不会生效。';
-  }
 
   @override
   String get stop => '停止';
@@ -3189,9 +3137,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get savedMessages2 => '已保存的消息';
 
   @override
-  String get saveAMessageWithTheBookmark => '用书签按钮保存消息，以便日后再次发送。';
-
-  @override
   String get retained => ' · 保留';
 
   @override
@@ -3226,10 +3171,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get tooMuchDataForAQr => '数据过多，无法生成二维码';
-
-  @override
-  String get scanWithMqtteyeMoreThenScan =>
-      '使用 MqttEye 扫描（更多 → 扫描二维码）。不包含密码和私钥。';
 
   @override
   String leftOutToFitUseCopy(Object join) {
@@ -3574,9 +3515,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get secondsOrMore => '秒数，0 或以上';
 
   @override
-  String get pausedMessagesAreStillBeingReceived => '已暂停。消息仍在接收。';
-
-  @override
   String get production => '生产环境';
 
   @override
@@ -3648,9 +3586,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get useANewId => '使用新的 ID';
 
   @override
-  String get reconnecting2 => '正在重新连接…';
-
-  @override
   String connectionLostCouldNotConnectTrying(String value, Object secs) {
     String _temp0 = intl.Intl.selectLogic(value, {
       'yes': '连接已断开',
@@ -3658,9 +3593,6 @@ class AppLocalizationsZh extends AppLocalizations {
     });
     return '$_temp0。$secs 秒后重试。';
   }
-
-  @override
-  String get couldNotConnect => '无法连接';
 
   @override
   String get now => '立即';
@@ -3827,9 +3759,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get exportAllConnections => '导出所有连接';
-
-  @override
-  String get copiesJsonToTheClipboardNo => '将 JSON 复制到剪贴板（不含密码）';
 
   @override
   String connectionConnectionsCopied(num count) {
@@ -4179,11 +4108,6 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String messageMessages2(num messages, Object bytes) {
     return '$messages 条消息，$bytes';
-  }
-
-  @override
-  String messagesJsonOrCsv(Object streamLength) {
-    return '$streamLength 条消息，JSON 或 CSV';
   }
 
   @override

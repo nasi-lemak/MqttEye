@@ -59,6 +59,28 @@ through the real libraries, on every test run.
 **History had no limit in bytes**, only 200 messages per topic. 50 kept
 camera pictures on a few topics would have been enough to end the app.
 
+**Large messages blocked the app.** Handing over 8 MB went through a text
+copy of every byte. Saved values and snapshots were packed and unpacked on the
+UI thread. Now large payloads go to the network as they are, and files are
+handled in a second thread or in slices. Longest block of the UI thread in a
+test build:
+
+| | Before | After |
+| --- | --- | --- |
+| Publish 8 MB, MQTT 3.1.1 (TCP / WebSocket / TLS) | 765 / 879 / 771 ms | 13 / 10 / 4 ms |
+| Publish 8 MB, MQTT 5 (TCP / WebSocket / TLS) | 279 / 327 / 188 ms | 8 / 9 / 3 ms |
+| Fill the tree with 100,000 saved values | 1,436 ms | 15 ms |
+| Read saved values | 342 ms | 14 ms |
+| Write saved values | 83 ms | 21 ms |
+| Save a snapshot | 47 ms | 9 ms |
+| List snapshots | 42 ms | 5 ms |
+
+Receiving a single 8 MB message still takes about 0.1 s without a break.
+
+Hiding sensitive information costs about 0.15 ms per small message in a test
+build, half as much again as before it learned number plates, host names and
+names in sentences. It runs in a second thread.
+
 ## Limits
 
 | What | Limit | What the app does and says |

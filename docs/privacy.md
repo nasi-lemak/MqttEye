@@ -41,8 +41,9 @@ the connection says so.
 - **Connection reports** leave out host, addresses, user, client ID and
   certificate names unless you choose to include them.
 - **Exported messages, histories and recordings** can hide passwords, keys,
-  e-mail addresses, phone numbers, coordinates, network addresses, serial
-  numbers, anything binary and words you list. This is on by default. A
+  e-mail addresses, phone numbers, coordinates, street and network addresses,
+  host names, number plates, serial numbers, anything binary and words you
+  list. This is on by default. A
   preview shows what will be hidden before anything leaves, and including the
   original is a separate, deliberate choice. The data in the app is not
   changed. **Hiding works by names and patterns: it can miss things**, for

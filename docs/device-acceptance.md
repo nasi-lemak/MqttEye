@@ -74,6 +74,8 @@ happened. A failed line marked **Must** blocks a release.
 | A11 | Walk out of Wi-Fi range (or turn Wi-Fi off) while connected | Shown as not connected within about 1.5 × keep-alive (60 s by default); connects over mobile data if the broker is reachable there | Must |
 | A12 | Turn on flight mode for 2 minutes, then off | Reconnects by itself; topics are not called overdue for the time offline | Must |
 | A13 | Turn on a VPN, then off | Reconnects | |
+| A13b | Watch a topic, switch Wi-Fi off and on, or change to another Wi-Fi | "Connection lost" appears at the bottom and the page does not move; connected again within about 10 seconds of the network's return. Write the time down | Must |
+| A13c | Pull the broker's network cable for 5 minutes, app open | Tries at least every 10 seconds the whole time; connects soon after the cable is back | |
 | A14 | Stop the broker for a minute (production connection, with auto-responders and *Don't ask* on) | Clear message, reconnects, subscriptions work again; replies are off and publishing asks again | Must |
 | A15 | Two phones with the same fixed client ID | Both explain it and offer a new ID | |
 | A16 | On a weak mobile connection, publish a picture of 2–3 MB with QoS 1 after a minute of silence, with MQTT 3.1.1 and with 5 | "Waiting", then "Acknowledged"; the connection stays | Must |
@@ -87,6 +89,8 @@ happened. A failed line marked **Must** blocks a release.
 | A19 | Scroll the topic tree at about 100 messages a second | Smooth; rows don't jump away from the finger | |
 | A20 | Rotate on every tab with text typed in | Nothing is lost | |
 | A21 | System text size at maximum, and bold text | Everything readable; nothing cut that matters | |
+| A21b | *Compact rows* on and off (Settings), in the sun and with one hand | Compact rows can still be hit; note which one you kept | |
+| A21c | The system's high-contrast setting (iOS: Increase Contrast) | Fields get an outline | |
 | A22 | Notch, punch hole, gesture bar, foldable or tablet split screen | Nothing covered | |
 
 ### Screen reader
@@ -107,7 +111,7 @@ happened. A failed line marked **Must** blocks a release.
 | --- | --- | --- | --- |
 | A28 | Turn on the app lock; leave and return; kill and reopen | Asks for face, finger or code; content is never visible first; a cancelled question keeps it locked | Must |
 | A29 | Turn on *Hide content in the app switcher* and open the switcher | Blank page | |
-| A30 | Export messages with *Hide sensitive information*, send them to yourself, open the file | Matches the preview; the originals in the app are unchanged | Must |
+| A30 | Export messages with *Hide sensitive information*, send them to yourself, open the file | Matches the preview; the originals in the app are unchanged. Also search the file for names, plates and hosts of your own site: anything left is worth reporting | Must |
 | A31 | Share with *Original* | Clearly your own choice; the file contains everything | |
 | A32 | Back up with a passphrase, restore on the other system | Connections work, with passwords. Creating and opening take a few seconds with a progress message; **write down how long**. The figure exists only for a computer (4 s) | Must |
 | A33 | Scan a connection's QR code with the second phone | Added without a password; camera permission is explained; refusing it is handled | |

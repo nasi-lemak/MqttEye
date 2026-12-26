@@ -124,12 +124,6 @@ abstract class AppLocalizations {
   /// **'Import from file'**
   String get importFile;
 
-  /// No description provided for @importFileFormats.
-  ///
-  /// In en, this message translates to:
-  /// **'MqttEye, MQTT Explorer or MQTTX'**
-  String get importFileFormats;
-
   /// No description provided for @importHint.
   ///
   /// In en, this message translates to:
@@ -417,30 +411,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Export messages'**
   String get exportMessages;
-
-  /// No description provided for @toolsInvestigate.
-  ///
-  /// In en, this message translates to:
-  /// **'Investigate'**
-  String get toolsInvestigate;
-
-  /// No description provided for @toolsRecord.
-  ///
-  /// In en, this message translates to:
-  /// **'Record and replay'**
-  String get toolsRecord;
-
-  /// No description provided for @toolsWatch.
-  ///
-  /// In en, this message translates to:
-  /// **'Watch'**
-  String get toolsWatch;
-
-  /// No description provided for @toolsSimulate.
-  ///
-  /// In en, this message translates to:
-  /// **'Simulate'**
-  String get toolsSimulate;
 
   /// No description provided for @toolsConfigure.
   ///
@@ -1150,12 +1120,6 @@ abstract class AppLocalizations {
   /// **'Save a message to send it again later with one tap.'**
   String get savedMessagesEmpty;
 
-  /// No description provided for @toolsNow.
-  ///
-  /// In en, this message translates to:
-  /// **'Now'**
-  String get toolsNow;
-
   /// No description provided for @toolsFindProblem.
   ///
   /// In en, this message translates to:
@@ -1179,12 +1143,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Send automatically'**
   String get toolsAutomate;
-
-  /// No description provided for @exportEmpty.
-  ///
-  /// In en, this message translates to:
-  /// **'The stream is empty'**
-  String get exportEmpty;
 
   /// No description provided for @payloadEncoding.
   ///
@@ -3239,12 +3197,6 @@ abstract class AppLocalizations {
   /// **'Back up everything'**
   String get backUpEverything;
 
-  /// No description provided for @passwordsAndKeysAreIncludedOnly.
-  ///
-  /// In en, this message translates to:
-  /// **'Passwords and keys are included only encrypted with a passphrase. You need it to restore them; it can\'t be recovered.'**
-  String get passwordsAndKeysAreIncludedOnly;
-
   /// No description provided for @creatingBackup.
   ///
   /// In en, this message translates to:
@@ -3826,12 +3778,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Add tile'**
   String get addTile;
-
-  /// No description provided for @tileTiles.
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 tile} other{{count} tiles}}'**
-  String tileTiles(num count);
 
   /// No description provided for @addPage.
   ///
@@ -4643,12 +4589,6 @@ abstract class AppLocalizations {
   /// **'What you entered here is not saved.'**
   String get whatYouEnteredHereIsNot;
 
-  /// No description provided for @discard2.
-  ///
-  /// In en, this message translates to:
-  /// **'Discard'**
-  String get discard2;
-
   /// No description provided for @signIn.
   ///
   /// In en, this message translates to:
@@ -5357,12 +5297,6 @@ abstract class AppLocalizations {
   /// **'Write as {label}'**
   String writeAs(Object label);
 
-  /// No description provided for @formatJson.
-  ///
-  /// In en, this message translates to:
-  /// **'Format JSON'**
-  String get formatJson;
-
   /// No description provided for @prettyPrint.
   ///
   /// In en, this message translates to:
@@ -5374,12 +5308,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Minify'**
   String get minify;
-
-  /// No description provided for @insertPlaceholder.
-  ///
-  /// In en, this message translates to:
-  /// **'Insert placeholder'**
-  String get insertPlaceholder;
 
   /// No description provided for @retain.
   ///
@@ -5422,24 +5350,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Publish'**
   String get publish;
-
-  /// No description provided for @saveThisMessage.
-  ///
-  /// In en, this message translates to:
-  /// **'Save this message'**
-  String get saveThisMessage;
-
-  /// No description provided for @repeatingEverySent.
-  ///
-  /// In en, this message translates to:
-  /// **'Repeating every {every}, {sent} sent'**
-  String repeatingEverySent(Object every, Object sent);
-
-  /// No description provided for @editsAboveAreNotPickedUp.
-  ///
-  /// In en, this message translates to:
-  /// **'{topic}. Edits above are not picked up.'**
-  String editsAboveAreNotPickedUp(Object topic);
 
   /// No description provided for @stop.
   ///
@@ -5531,12 +5441,6 @@ abstract class AppLocalizations {
   /// **'Saved messages'**
   String get savedMessages2;
 
-  /// No description provided for @saveAMessageWithTheBookmark.
-  ///
-  /// In en, this message translates to:
-  /// **'Save a message with the bookmark button to send it again later.'**
-  String get saveAMessageWithTheBookmark;
-
   /// No description provided for @retained.
   ///
   /// In en, this message translates to:
@@ -5596,12 +5500,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Too much data for a QR code'**
   String get tooMuchDataForAQr;
-
-  /// No description provided for @scanWithMqtteyeMoreThenScan.
-  ///
-  /// In en, this message translates to:
-  /// **'Scan with MqttEye (More, then Scan QR code). Passwords and private keys are not included.'**
-  String get scanWithMqtteyeMoreThenScan;
 
   /// No description provided for @leftOutToFitUseCopy.
   ///
@@ -6155,12 +6053,6 @@ abstract class AppLocalizations {
   /// **'Seconds, 0 or more'**
   String get secondsOrMore;
 
-  /// No description provided for @pausedMessagesAreStillBeingReceived.
-  ///
-  /// In en, this message translates to:
-  /// **'Paused. Messages are still being received.'**
-  String get pausedMessagesAreStillBeingReceived;
-
   /// No description provided for @production.
   ///
   /// In en, this message translates to:
@@ -6269,23 +6161,11 @@ abstract class AppLocalizations {
   /// **'Use a new ID'**
   String get useANewId;
 
-  /// No description provided for @reconnecting2.
-  ///
-  /// In en, this message translates to:
-  /// **'Reconnecting…'**
-  String get reconnecting2;
-
   /// No description provided for @connectionLostCouldNotConnectTrying.
   ///
   /// In en, this message translates to:
   /// **'{value, select, yes{Connection lost} other{Could not connect}}. Trying again in {secs} s.'**
   String connectionLostCouldNotConnectTrying(String value, Object secs);
-
-  /// No description provided for @couldNotConnect.
-  ///
-  /// In en, this message translates to:
-  /// **'Could not connect'**
-  String get couldNotConnect;
 
   /// No description provided for @now.
   ///
@@ -6604,12 +6484,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Export all connections'**
   String get exportAllConnections;
-
-  /// No description provided for @copiesJsonToTheClipboardNo.
-  ///
-  /// In en, this message translates to:
-  /// **'Copies JSON to the clipboard (no passwords)'**
-  String get copiesJsonToTheClipboardNo;
 
   /// No description provided for @connectionConnectionsCopied.
   ///
@@ -7219,12 +7093,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{messages, plural, =1{1 message} other{{messages} messages}}, {bytes}'**
   String messageMessages2(num messages, Object bytes);
-
-  /// No description provided for @messagesJsonOrCsv.
-  ///
-  /// In en, this message translates to:
-  /// **'{streamLength} messages, JSON or CSV'**
-  String messagesJsonOrCsv(Object streamLength);
 
   /// No description provided for @running.
   ///

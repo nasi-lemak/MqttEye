@@ -22,9 +22,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importFile => 'Import from file';
 
   @override
-  String get importFileFormats => 'MqttEye, MQTT Explorer or MQTTX';
-
-  @override
   String get importHint =>
       'Paste exported MqttEye JSON, MQTT Explorer settings.json or an MQTTX export';
 
@@ -187,18 +184,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get exportMessages => 'Export messages';
-
-  @override
-  String get toolsInvestigate => 'Investigate';
-
-  @override
-  String get toolsRecord => 'Record and replay';
-
-  @override
-  String get toolsWatch => 'Watch';
-
-  @override
-  String get toolsSimulate => 'Simulate';
 
   @override
   String get toolsConfigure => 'Set up';
@@ -684,9 +669,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Save a message to send it again later with one tap.';
 
   @override
-  String get toolsNow => 'Now';
-
-  @override
   String get toolsFindProblem => 'Find a problem';
 
   @override
@@ -697,9 +679,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get toolsAutomate => 'Send automatically';
-
-  @override
-  String get exportEmpty => 'The stream is empty';
 
   @override
   String get payloadEncoding => 'Payload format';
@@ -2069,10 +2048,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backUpEverything => 'Back up everything';
 
   @override
-  String get passwordsAndKeysAreIncludedOnly =>
-      'Passwords and keys are included only encrypted with a passphrase. You need it to restore them; it can\'t be recovered.';
-
-  @override
   String get creatingBackup => 'Creating backup…';
 
   @override
@@ -2476,17 +2451,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get addTile => 'Add tile';
-
-  @override
-  String tileTiles(num count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count tiles',
-      one: '1 tile',
-    );
-    return '$_temp0';
-  }
 
   @override
   String get addPage => 'Add page';
@@ -2983,9 +2947,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get whatYouEnteredHereIsNot => 'What you entered here is not saved.';
 
   @override
-  String get discard2 => 'Discard';
-
-  @override
   String get signIn => 'Sign-in';
 
   @override
@@ -3388,16 +3349,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get formatJson => 'Format JSON';
-
-  @override
   String get prettyPrint => 'Pretty print';
 
   @override
   String get minify => 'Minify';
-
-  @override
-  String get insertPlaceholder => 'Insert placeholder';
 
   @override
   String get retain => 'Retain';
@@ -3423,19 +3378,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get publish => 'Publish';
-
-  @override
-  String get saveThisMessage => 'Save this message';
-
-  @override
-  String repeatingEverySent(Object every, Object sent) {
-    return 'Repeating every $every, $sent sent';
-  }
-
-  @override
-  String editsAboveAreNotPickedUp(Object topic) {
-    return '$topic. Edits above are not picked up.';
-  }
 
   @override
   String get stop => 'Stop';
@@ -3483,10 +3425,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get savedMessages2 => 'Saved messages';
 
   @override
-  String get saveAMessageWithTheBookmark =>
-      'Save a message with the bookmark button to send it again later.';
-
-  @override
   String get retained => ' · retained';
 
   @override
@@ -3522,10 +3460,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tooMuchDataForAQr => 'Too much data for a QR code';
-
-  @override
-  String get scanWithMqtteyeMoreThenScan =>
-      'Scan with MqttEye (More, then Scan QR code). Passwords and private keys are not included.';
 
   @override
   String leftOutToFitUseCopy(Object join) {
@@ -3901,10 +3835,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get secondsOrMore => 'Seconds, 0 or more';
 
   @override
-  String get pausedMessagesAreStillBeingReceived =>
-      'Paused. Messages are still being received.';
-
-  @override
   String get production => 'Production';
 
   @override
@@ -4001,9 +3931,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get useANewId => 'Use a new ID';
 
   @override
-  String get reconnecting2 => 'Reconnecting…';
-
-  @override
   String connectionLostCouldNotConnectTrying(String value, Object secs) {
     String _temp0 = intl.Intl.selectLogic(value, {
       'yes': 'Connection lost',
@@ -4011,9 +3938,6 @@ class AppLocalizationsEn extends AppLocalizations {
     });
     return '$_temp0. Trying again in $secs s.';
   }
-
-  @override
-  String get couldNotConnect => 'Could not connect';
 
   @override
   String get now => 'Now';
@@ -4190,10 +4114,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get exportAllConnections => 'Export all connections';
-
-  @override
-  String get copiesJsonToTheClipboardNo =>
-      'Copies JSON to the clipboard (no passwords)';
 
   @override
   String connectionConnectionsCopied(num count) {
@@ -4596,11 +4516,6 @@ class AppLocalizationsEn extends AppLocalizations {
       one: '1 message',
     );
     return '$_temp0, $bytes';
-  }
-
-  @override
-  String messagesJsonOrCsv(Object streamLength) {
-    return '$streamLength messages, JSON or CSV';
   }
 
   @override

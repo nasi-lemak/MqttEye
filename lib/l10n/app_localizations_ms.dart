@@ -22,9 +22,6 @@ class AppLocalizationsMs extends AppLocalizations {
   String get importFile => 'Import daripada fail';
 
   @override
-  String get importFileFormats => 'MqttEye, MQTT Explorer atau MQTTX';
-
-  @override
   String get importHint =>
       'Tampal JSON MqttEye yang dieksport, settings.json MQTT Explorer atau eksport MQTTX';
 
@@ -175,18 +172,6 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get exportMessages => 'Eksport mesej';
-
-  @override
-  String get toolsInvestigate => 'Siasat';
-
-  @override
-  String get toolsRecord => 'Rakam dan main semula';
-
-  @override
-  String get toolsWatch => 'Pantau';
-
-  @override
-  String get toolsSimulate => 'Simulasi';
 
   @override
   String get toolsConfigure => 'Persediaan';
@@ -634,9 +619,6 @@ class AppLocalizationsMs extends AppLocalizations {
       'Simpan mesej untuk menghantarnya semula kemudian dengan satu ketikan.';
 
   @override
-  String get toolsNow => 'Sekarang';
-
-  @override
   String get toolsFindProblem => 'Cari masalah';
 
   @override
@@ -647,9 +629,6 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get toolsAutomate => 'Hantar secara automatik';
-
-  @override
-  String get exportEmpty => 'Strim kosong';
 
   @override
   String get payloadEncoding => 'Format payload';
@@ -1965,10 +1944,6 @@ class AppLocalizationsMs extends AppLocalizations {
   String get backUpEverything => 'Sandarkan semuanya';
 
   @override
-  String get passwordsAndKeysAreIncludedOnly =>
-      'Kata laluan dan kunci hanya disertakan secara disulitkan dengan frasa laluan. Anda memerlukannya untuk memulihkan; ia tidak boleh didapatkan semula.';
-
-  @override
   String get creatingBackup => 'Mencipta sandaran…';
 
   @override
@@ -2325,11 +2300,6 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get addTile => 'Tambah jubin';
-
-  @override
-  String tileTiles(num count) {
-    return '$count jubin';
-  }
 
   @override
   String get addPage => 'Tambah halaman';
@@ -2804,9 +2774,6 @@ class AppLocalizationsMs extends AppLocalizations {
       'Apa yang anda masukkan di sini belum disimpan.';
 
   @override
-  String get discard2 => 'Buang';
-
-  @override
   String get signIn => 'Log masuk';
 
   @override
@@ -3212,16 +3179,10 @@ class AppLocalizationsMs extends AppLocalizations {
   }
 
   @override
-  String get formatJson => 'Format JSON';
-
-  @override
   String get prettyPrint => 'Kemaskan';
 
   @override
   String get minify => 'Padatkan';
-
-  @override
-  String get insertPlaceholder => 'Sisip pemegang tempat';
 
   @override
   String get retain => 'Retain';
@@ -3248,19 +3209,6 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get publish => 'Terbitkan';
-
-  @override
-  String get saveThisMessage => 'Simpan mesej ini';
-
-  @override
-  String repeatingEverySent(Object every, Object sent) {
-    return 'Mengulang setiap $every, $sent dihantar';
-  }
-
-  @override
-  String editsAboveAreNotPickedUp(Object topic) {
-    return '$topic. Suntingan di atas tidak diambil kira.';
-  }
 
   @override
   String get stop => 'Henti';
@@ -3308,10 +3256,6 @@ class AppLocalizationsMs extends AppLocalizations {
   String get savedMessages2 => 'Mesej disimpan';
 
   @override
-  String get saveAMessageWithTheBookmark =>
-      'Simpan mesej dengan butang penanda buku untuk menghantarnya semula kemudian.';
-
-  @override
   String get retained => ' · retained';
 
   @override
@@ -3347,10 +3291,6 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get tooMuchDataForAQr => 'Terlalu banyak data untuk kod QR';
-
-  @override
-  String get scanWithMqtteyeMoreThenScan =>
-      'Imbas dengan MqttEye (Lagi, kemudian Imbas kod QR). Kata laluan dan kunci peribadi tidak disertakan.';
 
   @override
   String leftOutToFitUseCopy(Object join) {
@@ -3701,10 +3641,6 @@ class AppLocalizationsMs extends AppLocalizations {
   String get secondsOrMore => 'Saat, 0 atau lebih';
 
   @override
-  String get pausedMessagesAreStillBeingReceived =>
-      'Dijeda. Mesej masih diterima.';
-
-  @override
   String get production => 'Pengeluaran';
 
   @override
@@ -3777,9 +3713,6 @@ class AppLocalizationsMs extends AppLocalizations {
   String get useANewId => 'Guna ID baharu';
 
   @override
-  String get reconnecting2 => 'Menyambung semula…';
-
-  @override
   String connectionLostCouldNotConnectTrying(String value, Object secs) {
     String _temp0 = intl.Intl.selectLogic(value, {
       'yes': 'Sambungan terputus',
@@ -3787,9 +3720,6 @@ class AppLocalizationsMs extends AppLocalizations {
     });
     return '$_temp0. Mencuba lagi dalam $secs s.';
   }
-
-  @override
-  String get couldNotConnect => 'Tidak dapat menyambung';
 
   @override
   String get now => 'Sekarang';
@@ -3968,10 +3898,6 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get exportAllConnections => 'Eksport semua sambungan';
-
-  @override
-  String get copiesJsonToTheClipboardNo =>
-      'Menyalin JSON ke papan keratan (tanpa kata laluan)';
 
   @override
   String connectionConnectionsCopied(num count) {
@@ -4331,11 +4257,6 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String messageMessages2(num messages, Object bytes) {
     return '$messages mesej, $bytes';
-  }
-
-  @override
-  String messagesJsonOrCsv(Object streamLength) {
-    return '$streamLength mesej, JSON atau CSV';
   }
 
   @override

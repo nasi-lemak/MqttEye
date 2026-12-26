@@ -4,7 +4,6 @@
   "scanQrCode": "Scan QR code",
   "pasteJson": "Import from clipboard",
   "importFile": "Import from file",
-  "importFileFormats": "MqttEye, MQTT Explorer or MQTTX",
   "importHint": "Paste exported MqttEye JSON, MQTT Explorer settings.json or an MQTTX export",
   "recordings": "Recordings",
   "settings": "Settings",
@@ -77,10 +76,6 @@
   "statistics": "Statistics",
   "sequences": "Sequences",
   "exportMessages": "Export messages",
-  "toolsInvestigate": "Investigate",
-  "toolsRecord": "Record and replay",
-  "toolsWatch": "Watch",
-  "toolsSimulate": "Simulate",
   "toolsConfigure": "Set up",
   "statisticsHint": "Traffic, busiest topics, broker load, connection log",
   "quietTopicsHint": "Which devices stopped sending",
@@ -379,12 +374,10 @@
   "repeatTitle": "Repeat this message",
   "repeatExplained": "Sends it again and again until you stop it. Changes you make later are not picked up.",
   "savedMessagesEmpty": "Save a message to send it again later with one tap.",
-  "toolsNow": "Now",
   "toolsFindProblem": "Find a problem",
   "toolsLookAtData": "Look at data",
   "toolsWatchRecord": "Watch and record",
   "toolsAutomate": "Send automatically",
-  "exportEmpty": "The stream is empty",
   "payloadEncoding": "Payload format",
   "terms": "MQTT in eleven words",
   "termsHint": "New to MQTT? What the words in this app mean.",
@@ -1534,7 +1527,6 @@
   "enterAPassphrase": "Enter a passphrase",
   "thePassphrasesDiffer": "The passphrases differ",
   "backUpEverything": "Back up everything",
-  "passwordsAndKeysAreIncludedOnly": "Passwords and keys are included only encrypted with a passphrase. You need it to restore them; it can't be recovered.",
   "creatingBackup": "Creating backup…",
   "mqtteyeBackup": "MqttEye backup",
   "backupFailed": "Backup failed: {e}",
@@ -1804,14 +1796,6 @@
   "buildYourDashboard": "Build your dashboard",
   "addTilesToWatchValuesGauges": "Add tiles to watch values, gauges and charts, or to control devices with switches, buttons and sliders. You can also pin topics from the tree.",
   "addTile": "Add tile",
-  "tileTiles": "{count, plural, =1{1 tile} other{{count} tiles}}",
-  "@tileTiles": {
-    "placeholders": {
-      "count": {
-        "type": "num"
-      }
-    }
-  },
   "addPage": "Add page",
   "fullScreenKiosk": "Full screen (kiosk)",
   "done": "Done",
@@ -2078,7 +2062,6 @@
   "theSecureStorageOfThisDevice": "The secure storage of this device refused the password or keys. The connection works for now, but you will have to enter them again after closing the app.",
   "discardChanges": "Discard changes?",
   "whatYouEnteredHereIsNot": "What you entered here is not saved.",
-  "discard2": "Discard",
   "signIn": "Sign-in",
   "safety": "Safety",
   "readOnly": "Read-only",
@@ -2307,10 +2290,8 @@
       }
     }
   },
-  "formatJson": "Format JSON",
   "prettyPrint": "Pretty print",
   "minify": "Minify",
-  "insertPlaceholder": "Insert placeholder",
   "retain": "Retain",
   "qosSentOnceNeverConfirmed": "QoS 0: sent once, never confirmed.",
   "qosTheBrokerConfirmsMayArrive": "QoS 1: the broker confirms; may arrive twice.",
@@ -2318,26 +2299,6 @@
   "retainTheBrokerKeepsItFor": " Retain: the broker keeps it for new subscribers.",
   "propertiesResponseTopicAndRequestsNeed": "Properties, response topic and requests need MQTT 5. This connection uses MQTT 3.1.1; the version is in its settings.",
   "publish": "Publish",
-  "saveThisMessage": "Save this message",
-  "repeatingEverySent": "Repeating every {every}, {sent} sent",
-  "@repeatingEverySent": {
-    "placeholders": {
-      "every": {
-        "type": "Object"
-      },
-      "sent": {
-        "type": "Object"
-      }
-    }
-  },
-  "editsAboveAreNotPickedUp": "{topic}. Edits above are not picked up.",
-  "@editsAboveAreNotPickedUp": {
-    "placeholders": {
-      "topic": {
-        "type": "Object"
-      }
-    }
-  },
   "stop": "Stop",
   "repeatEvery": "Repeat every",
   "start": "Start",
@@ -2353,7 +2314,6 @@
   "removeProperty": "Remove property",
   "userProperty": "User property",
   "savedMessages2": "Saved messages",
-  "saveAMessageWithTheBookmark": "Save a message with the bookmark button to send it again later.",
   "retained": " · retained",
   "sendNow": "Send now",
   "openInTheForm": "Open in the form",
@@ -2385,7 +2345,6 @@
   },
   "undo": "Undo",
   "tooMuchDataForAQr": "Too much data for a QR code",
-  "scanWithMqtteyeMoreThenScan": "Scan with MqttEye (More, then Scan QR code). Passwords and private keys are not included.",
   "leftOutToFitUseCopy": "Left out to fit: {join}. Use \"Copy as JSON\" to share everything.",
   "@leftOutToFitUseCopy": {
     "placeholders": {
@@ -2682,7 +2641,6 @@
   "moveDown": "Move down",
   "thenWaitSeconds": "Then wait (seconds)",
   "secondsOrMore": "Seconds, 0 or more",
-  "pausedMessagesAreStillBeingReceived": "Paused. Messages are still being received.",
   "production": "Production",
   "simulated": "Simulated",
   "newAlertNewAlerts": "{unseen, plural, =1{1 new alert} other{{unseen} new alerts}}",
@@ -2756,7 +2714,6 @@
     }
   },
   "useANewId": "Use a new ID",
-  "reconnecting2": "Reconnecting…",
   "connectionLostCouldNotConnectTrying": "{value, select, yes{Connection lost} other{Could not connect}}. Trying again in {secs} s.",
   "@connectionLostCouldNotConnectTrying": {
     "placeholders": {
@@ -2768,7 +2725,6 @@
       }
     }
   },
-  "couldNotConnect": "Could not connect",
   "now": "Now",
   "diagnose": "Diagnose",
   "retry": "Retry",
@@ -2822,7 +2778,6 @@
   "restoreFromBackup": "Restore from backup",
   "forExampleOnANewPhone": "For example on a new phone",
   "exportAllConnections": "Export all connections",
-  "copiesJsonToTheClipboardNo": "Copies JSON to the clipboard (no passwords)",
   "connectionConnectionsCopied": "{count, plural, =1{1 connection} other{{count} connections}} copied",
   "@connectionConnectionsCopied": {
     "placeholders": {
@@ -3065,14 +3020,6 @@
         "type": "num"
       },
       "bytes": {
-        "type": "Object"
-      }
-    }
-  },
-  "messagesJsonOrCsv": "{streamLength} messages, JSON or CSV",
-  "@messagesJsonOrCsv": {
-    "placeholders": {
-      "streamLength": {
         "type": "Object"
       }
     }
