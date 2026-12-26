@@ -166,6 +166,7 @@
   "publishAnyway": "仍然发送",
   "sameValuesOtherFormat": "值相同，仅书写方式不同。",
   "deleteRetainedLocalToo": "此设备上该主题的历史记录也会被删除。",
+  "messageTooLarge": "MQTT 无法传输这么大的消息。",
   "theDeviceKeyIsNotValid": "设备密钥不是有效的 Base64",
   "version": "版本",
   "uptime": "运行时间",

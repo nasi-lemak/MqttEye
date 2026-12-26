@@ -210,6 +210,11 @@ abstract class MqttTransport {
     wait();
   }
 
+  /// [checkAlive] when nothing was received for [quiet].
+  void checkQuiet(Duration quiet) {
+    if (_inflow case final i? when i.quietFor > quiet) checkAlive();
+  }
+
   Stopwatch? _ownPing;
 
   /// Payload bytes handed to the connection, those before the oldest ping
@@ -445,6 +450,46 @@ abstract class MqttTransport {
 // ---------------------------------------------------------------------------
 // MQTT 3.1.1
 // ---------------------------------------------------------------------------
+
+/// Larger payloads go around the client libraries. They write out every byte of
+/// a message as text for a log nobody reads, and copy it several times: that
+/// stopped the app for over a second for 8 MB.
+const _smallPayload = 4096;
+
+/// A PUBLISH packet from [packet], which has no payload yet, and [payload].
+Uint8List _withPayload(List<int> packet, Uint8List payload) {
+  // The length of everything after it, in one to four bytes.
+  var start = 1;
+  while (packet[start] & 0x80 != 0) {
+    start++;
+  }
+  start++;
+  var rest = packet.length - start + payload.length;
+  final length = <int>[];
+  do {
+    final digit = rest & 0x7F;
+    rest >>= 7;
+    length.add(rest > 0 ? digit | 0x80 : digit);
+  } while (rest > 0);
+  if (length.length > 4) throw ArgumentError(l10n.messageTooLarge);
+  final out = Uint8List(
+    1 + length.length + packet.length - start + payload.length,
+  );
+  out[0] = packet[0];
+  out.setAll(1, length);
+  out.setRange(1 + length.length, out.length - payload.length, packet, start);
+  out.setAll(out.length - payload.length, payload);
+  return out;
+}
+
+/// Stands in for the socket while one message is sent.
+class _PayloadAdder {
+  _PayloadAdder(this.socket, this.payload);
+  final dynamic socket;
+  final Uint8List payload;
+
+  void add(List<int> packet) => socket.add(_withPayload(packet, payload));
+}
 
 /// Feeds received packets to a client library, a slice at a time.
 ///
@@ -743,13 +788,29 @@ class _Mqtt3Transport extends MqttTransport {
     if (c?.connectionStatus?.state != m3.MqttConnectionState.connected) {
       throw StateError(l10n.notConnected);
     }
-    final buf = Uint8Buffer()..addAll(r.payload);
-    final id = c!.publishMessage(
-      r.topic,
-      m3.MqttQos.values[r.qos.clamp(0, 2)],
-      buf,
-      retain: r.retain,
-    );
+    final qos = m3.MqttQos.values[r.qos.clamp(0, 2)];
+    if (r.payload.length <= _smallPayload) {
+      final buf = Uint8Buffer()..addAll(r.payload);
+      final id = c!.publishMessage(r.topic, qos, buf, retain: r.retain);
+      return r.qos > 0 ? id : null;
+    }
+    // As the library does it, but with the payload added at the end.
+    final manager = c!.publishingManager!;
+    final id = manager.messageIdentifierDispenser.getNextMessageIdentifier();
+    final msg = m3.MqttPublishMessage()
+        .toTopic(m3.PublicationTopic(r.topic).toString())
+        .withMessageIdentifier(id)
+        .withQos(qos);
+    msg.setRetain(state: r.retain);
+    if (r.qos > 0) manager.publishedMessages[id] = msg;
+    final head = Uint8Buffer();
+    msg.writeTo(m3.MqttByteBuffer(head));
+    final handler = c.connectionHandler!;
+    (handler.connection.client as dynamic).add(_withPayload(head, r.payload));
+    // Its keep-alive wants to know.
+    for (final told in handler.sentMessageCallbacks) {
+      told(msg);
+    }
     return r.qos > 0 ? id : null;
   }
 
@@ -1106,9 +1167,22 @@ class _Mqtt5Transport extends MqttTransport {
     if (r.messageExpiryInterval != null && r.messageExpiryInterval! > 0) {
       msg.withMessageExpiryInterval(r.messageExpiryInterval!);
     }
-    msg.publishData(Uint8Buffer()..addAll(r.payload));
-    final id = c!.publishUserMessage(msg);
-    return r.qos > 0 ? id : null;
+    if (r.payload.length <= _smallPayload) {
+      msg.publishData(Uint8Buffer()..addAll(r.payload));
+      final id = c!.publishUserMessage(msg);
+      return r.qos > 0 ? id : null;
+    }
+    // The library sends the message without its payload, which is added on the
+    // way to the socket.
+    final connection = c!.connectionHandler.connection;
+    final socket = connection.client;
+    connection.client = _PayloadAdder(socket, r.payload);
+    try {
+      final id = c.publishUserMessage(msg);
+      return r.qos > 0 ? id : null;
+    } finally {
+      connection.client = socket;
+    }
   }
 
   @override

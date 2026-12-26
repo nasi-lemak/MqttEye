@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import '../core/slices.dart';
 import '../core/formatters.dart';
 import '../core/payload_codec.dart';
 import '../core/placeholders.dart';
@@ -403,6 +404,25 @@ class BrokerSession extends ChangeNotifier {
     if (isConnected) _transport?.checkAlive();
   }
 
+  /// The app is on the screen.
+  bool attended = true;
+
+  /// The device got, lost or changed its network.
+  void networkChanged({required bool online}) {
+    if (_state == SessionState.reconnecting && online) {
+      _reconnectAttempt = 0;
+      // Also when an attempt is running: it waits for the old network.
+      reconnectNow();
+    } else {
+      checkAlive();
+    }
+  }
+
+  /// Asks the broker when nothing came from it for [quiet].
+  void checkQuiet(Duration quiet) {
+    if (isConnected) _transport?.checkQuiet(quiet);
+  }
+
   /// Skips the reconnect back-off and tries immediately.
   Future<void> reconnectNow() async {
     if (_state != SessionState.reconnecting) return;
@@ -589,13 +609,15 @@ class BrokerSession extends ChangeNotifier {
 
   void _scheduleReconnect() {
     _state = SessionState.reconnecting;
-    // 1, 2, 4, 8, 16, then 30 s. After about a quarter of an hour less often,
-    // to spare the battery; opening the app tries at once.
+    // While someone waits in front of it: 1, 2, 4, 8, then every 10 s. In the
+    // background less often, to spare the battery. Opening the app and a new
+    // network try at once.
     final delay = switch (_reconnectAttempt) {
-      < 5 => 1 << _reconnectAttempt,
+      < 4 => 1 << _reconnectAttempt,
+      _ when attended => 10,
       < 30 => 30,
       < 60 => 60,
-      _ => 300,
+      _ => 120,
     };
     _reconnectAttempt++;
     _nextReconnectAt = DateTime.now().add(Duration(seconds: delay));
@@ -1770,27 +1792,48 @@ class BrokerSession extends ChangeNotifier {
   /// watch list but don't count as traffic; topics that already received a
   /// live message are left alone.
   void restore(Iterable<MqttMessageRecord> records) {
+    final restored = <String>{};
+    for (final r in records) {
+      _restoreOne(r, restored);
+    }
+    _restored(restored);
+  }
+
+  /// [restore] a slice at a time: a long history would stop the screen for
+  /// over a second.
+  Future<void> restoreInSlices(List<MqttMessageRecord> records) async {
+    final restored = <String>{};
+    final slices = Slices();
+    for (final r in records) {
+      if (_disposed) return;
+      _restoreOne(r, restored);
+      if (slices.due) {
+        _markDirty();
+        await slices.pause();
+      }
+    }
+    if (!_disposed) _restored(restored);
+  }
+
+  void _restoreOne(MqttMessageRecord r, Set<String> restored) {
     // Several records per topic (saved chart history) arrive oldest first.
     // Topics that already received live data are left alone.
-    final live = <String>{};
-    final restoredTopics = <String>{};
-    for (final r in records) {
-      if (live.contains(r.topic)) continue;
-      if (!restoredTopics.contains(r.topic) &&
-          (tree.find(r.topic)?.hasValue ?? false)) {
-        live.add(r.topic);
-        continue;
-      }
-      _decodeSparkplug(r);
-      _applyDecoders(r);
-      tree.add(r);
-      restoredTopics.add(r.topic);
-    }
-    final n = restoredTopics.length;
-    if (n > 0) {
-      _log(EventLevel.info, l10n.restoredTopicValueTopicValuesFrom(n));
-      notifyListeners();
-    }
+    final last = tree.find(r.topic)?.last;
+    if (last != null && (!last.restored || !restored.contains(r.topic))) return;
+    if (_deleted.contains(r.topic)) return;
+    _decodeSparkplug(r);
+    _applyDecoders(r);
+    tree.add(r);
+    restored.add(r.topic);
+  }
+
+  void _restored(Set<String> topics) {
+    if (topics.isEmpty) return;
+    _log(
+      EventLevel.info,
+      l10n.restoredTopicValueTopicValuesFrom(topics.length),
+    );
+    notifyListeners();
   }
 
   /// Saved history of dashboard topics (for snapshots), oldest first.

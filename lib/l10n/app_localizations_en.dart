@@ -654,6 +654,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'The history of the topic on this device is deleted as well.';
 
   @override
+  String get messageTooLarge => 'MQTT can\'t carry a message this large.';
+
+  @override
   String get theDeviceKeyIsNotValid => 'The device key is not valid Base64';
 
   @override

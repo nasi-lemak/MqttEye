@@ -166,6 +166,7 @@
   "publishAnyway": "Hantar juga",
   "sameValuesOtherFormat": "Nilai sama, cuma ditulis berbeza.",
   "deleteRetainedLocalToo": "Sejarah topik pada peranti ini juga dipadamkan.",
+  "messageTooLarge": "MQTT tidak dapat menghantar mesej sebesar ini.",
   "theDeviceKeyIsNotValid": "Kunci peranti bukan Base64 yang sah",
   "version": "Versi",
   "uptime": "Masa beroperasi",

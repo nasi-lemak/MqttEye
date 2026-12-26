@@ -1096,6 +1096,12 @@ abstract class AppLocalizations {
   /// **'The history of the topic on this device is deleted as well.'**
   String get deleteRetainedLocalToo;
 
+  /// No description provided for @messageTooLarge.
+  ///
+  /// In en, this message translates to:
+  /// **'MQTT can\'t carry a message this large.'**
+  String get messageTooLarge;
+
   /// No description provided for @theDeviceKeyIsNotValid.
   ///
   /// In en, this message translates to:

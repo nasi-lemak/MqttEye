@@ -578,6 +578,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get deleteRetainedLocalToo => '此设备上该主题的历史记录也会被删除。';
 
   @override
+  String get messageTooLarge => 'MQTT 无法传输这么大的消息。';
+
+  @override
   String get theDeviceKeyIsNotValid => '设备密钥不是有效的 Base64';
 
   @override

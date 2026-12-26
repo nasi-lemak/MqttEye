@@ -52,6 +52,28 @@ class SessionManager extends ChangeNotifier {
 
   Iterable<BrokerSession> get sessions => _sessions.values;
 
+  /// The app is on the screen: connections are retried and checked more often.
+  bool get attended => _attended;
+  bool _attended = true;
+  set attended(bool v) {
+    _attended = v;
+    for (final s in _sessions.values) {
+      s.attended = v;
+    }
+  }
+
+  void networkChanged({required bool online}) {
+    for (final s in _sessions.values) {
+      s.networkChanged(online: online);
+    }
+  }
+
+  void checkQuiet(Duration quiet) {
+    for (final s in _sessions.values) {
+      s.checkQuiet(quiet);
+    }
+  }
+
   final _alerts = StreamController<AlertEvent>.broadcast();
 
   /// Alerts fired by any session.
@@ -82,10 +104,11 @@ class SessionManager extends ChangeNotifier {
       );
       s.addListener(_onSessionChanged);
       s.onAlert = _alerts.add;
+      s.attended = _attended;
       final snap = snapshots;
       if (snap != null && _settings.rememberValues) {
         snap.load(profile.id).then((records) {
-          if (_sessions[profile.id] == s) s.restore(records);
+          if (_sessions[profile.id] == s) s.restoreInSlices(records);
         });
       }
       // May be called during build; notify afterwards.

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
 
@@ -115,7 +116,8 @@ class BaselineStore {
     final f = File(
       '${d.path}/${Fmt.fileStamp(b.created)}-${b.created.millisecond.toString().padLeft(3, '0')}.json',
     );
-    await f.writeAsString(jsonEncode(b.toJson()));
+    // Thousands of values: not while the screen waits.
+    await Isolate.run(() => f.writeAsStringSync(jsonEncode(b.toJson())));
     return BrokerSnapshot(
       name: b.name,
       created: b.created,
@@ -129,6 +131,10 @@ class BaselineStore {
   Future<List<BrokerSnapshot>> list(String profileId) async {
     final d = _dirFor(profileId);
     if (!await d.exists()) return [];
+    return Isolate.run(() => _read(d));
+  }
+
+  static Future<List<BrokerSnapshot>> _read(Directory d) async {
     final out = <BrokerSnapshot>[];
     await for (final e in d.list()) {
       if (e is! File || !e.path.endsWith('.json')) continue;

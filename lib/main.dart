@@ -12,6 +12,7 @@ import 'services/app_lock.dart';
 import 'services/app_settings.dart';
 import 'services/baseline_store.dart';
 import 'services/keep_alive.dart';
+import 'services/network_watch.dart';
 import 'services/profile_store.dart';
 import 'services/exporter.dart';
 import 'services/session_manager.dart';
@@ -41,6 +42,7 @@ Future<void> main() async {
   unawaited(sessions.purgeOrphans());
   unawaited(Exporter.cleanUp());
   final background = BackgroundConnection(sessions, settings);
+  NetworkWatch(sessions);
   final appLock = AppLock(settings)..attach();
 
   runApp(

@@ -1,8 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
 
+import '../core/slices.dart';
 import '../models/mqtt_message.dart';
 
 /// Persists the latest value of every topic per connection, so the topic
@@ -47,41 +49,32 @@ class SnapshotStore {
     Iterable<MqttMessageRecord> latest, {
     Map<String, List<MqttMessageRecord>>? history = const {},
   }) async {
-    final items = <Map<String, Object?>>[];
+    final values = <MqttMessageRecord>[];
     var total = 0;
     for (final m in latest) {
       // An empty message is how a stored value is cleared, by anyone. There is
       // no value to bring back.
       if (m.size == 0) continue;
-      if (items.length >= maxTopics || total >= maxTotalBytes) break;
+      if (values.length >= maxTopics || total >= maxTotalBytes) break;
       if (m.size > maxPayloadBytes) continue;
       total += m.size;
-      items.add({
-        't': m.topic,
-        'p': _Bytes(m.payload),
-        'q': m.qos,
-        'r': m.retain,
-        'ts': m.timestamp.millisecondsSinceEpoch,
-        if (m.userProperties.isNotEmpty) 'up': m.userProperties,
-        if (m.contentType != null) 'ct': m.contentType,
-      });
+      values.add(m);
     }
-    final hist = history == null ? null : _historyItems(history);
-    return _inTurn(() => _save(profileId, items, hist));
+    return _inTurn(() => _save(profileId, values, history));
   }
 
   Future<bool> _save(
     String profileId,
-    List<Map<String, Object?>> items,
-    Map<String, List<List<Object>>>? hist,
+    List<MqttMessageRecord> values,
+    Map<String, List<MqttMessageRecord>>? history,
   ) async {
     try {
       await _dir.create(recursive: true);
-      await _write(_file(profileId), {'v': 1, 'messages': items});
-      if (hist != null) {
+      await _write(_file(profileId), _valuesJson(values));
+      if (history != null) {
         final f = _historyFile(profileId);
-        if (hist.isNotEmpty) {
-          await _write(f, {'v': 1, 'history': hist});
+        if (history.values.any((l) => l.any(_inHistory))) {
+          await _write(f, _historyJson(history));
         } else if (await f.exists()) {
           await f.delete();
         }
@@ -93,40 +86,78 @@ class SnapshotStore {
     }
   }
 
-  static Map<String, List<List<Object>>> _historyItems(
-    Map<String, List<MqttMessageRecord>> history,
-  ) {
-    final hist = <String, List<List<Object>>>{};
-    var bytes = 0;
-    for (final e in history.entries) {
-      if (bytes >= maxHistoryBytes) break;
-      final points = <List<Object>>[];
-      for (final m in e.value) {
-        if (m.size > maxHistoryPayloadBytes) continue;
-        bytes += m.size + 16;
-        points.add([
-          m.timestamp.millisecondsSinceEpoch,
-          _Bytes(m.payload),
-          if (m.retain) 1,
-        ]);
-      }
-      if (points.isNotEmpty) hist[e.key] = points;
+  static bool _inHistory(MqttMessageRecord m) =>
+      m.size <= maxHistoryPayloadBytes;
+
+  static Iterable<String> _valuesJson(List<MqttMessageRecord> values) sync* {
+    yield '{"v":1,"messages":[';
+    var first = true;
+    for (final m in values) {
+      if (!first) yield ',';
+      first = false;
+      yield jsonEncode({
+        't': m.topic,
+        'p': base64Encode(m.payload),
+        'q': m.qos,
+        'r': m.retain,
+        'ts': m.timestamp.millisecondsSinceEpoch,
+        if (m.userProperties.isNotEmpty) 'up': m.userProperties,
+        if (m.contentType != null) 'ct': m.contentType,
+      });
     }
-    return hist;
+    yield ']}';
   }
 
-  /// Payloads in [data] are [_Bytes]; they are packed in another isolate, so that
-  /// the screen doesn't stutter.
-  static Future<void> _write(File f, Map<String, Object?> data) async {
+  static Iterable<String> _historyJson(
+    Map<String, List<MqttMessageRecord>> history,
+  ) sync* {
+    yield '{"v":1,"history":{';
+    var bytes = 0;
+    var firstTopic = true;
+    for (final e in history.entries) {
+      if (bytes >= maxHistoryBytes) break;
+      if (!e.value.any(_inHistory)) continue;
+      yield '${firstTopic ? '' : ','}${jsonEncode(e.key)}:[';
+      firstTopic = false;
+      var first = true;
+      for (final m in e.value.where(_inHistory)) {
+        bytes += m.size + 16;
+        yield '${first ? '' : ','}[${m.timestamp.millisecondsSinceEpoch},'
+            '"${base64Encode(m.payload)}"${m.retain ? ',1' : ''}]';
+        first = false;
+      }
+      yield ']';
+    }
+    yield '}}';
+  }
+
+  /// Writes [parts] a slice at a time, so that the screen doesn't stutter.
+  /// Handing it all to another isolate would copy it first, in one go.
+  static Future<void> _write(File f, Iterable<String> parts) async {
     // Unique per save: overlapping saves must not share a temp file.
-    final tmp = '${f.path}.${DateTime.now().microsecondsSinceEpoch}.tmp';
+    final tmp = File('${f.path}.${DateTime.now().microsecondsSinceEpoch}.tmp');
     try {
-      await compute(_encode, (tmp, data));
-      await File(tmp).rename(f.path);
+      final out = await tmp.open(mode: FileMode.writeOnly);
+      try {
+        final slices = Slices();
+        var text = StringBuffer();
+        for (final p in parts) {
+          text.write(p);
+          if (slices.due || text.length > 256 * 1024) {
+            await out.writeFrom(utf8.encode(text.toString()));
+            text = StringBuffer();
+            await slices.pause();
+          }
+        }
+        await out.writeFrom(utf8.encode(text.toString()));
+      } finally {
+        await out.close();
+      }
+      await tmp.rename(f.path);
     } catch (_) {
       // On a full disk, a half-written file would only make it worse.
       try {
-        await File(tmp).delete();
+        await tmp.delete();
       } on FileSystemException {
         // Never created.
       }
@@ -134,16 +165,16 @@ class SnapshotStore {
     }
   }
 
-  static void _encode((String, Map<String, Object?>) job) {
-    final (path, data) = job;
-    File(path).writeAsStringSync(
-      jsonEncode(data, toEncodable: (o) => base64Encode((o as _Bytes).data)),
-    );
+  /// Read and unpacked in another isolate; its result is handed over without
+  /// being copied.
+  Future<List<MqttMessageRecord>> load(String profileId) async {
+    final dir = _dir.path;
+    if (!await _file(profileId).exists()) return const [];
+    return Isolate.run(() => SnapshotStore(Directory(dir))._load(profileId));
   }
 
-  Future<List<MqttMessageRecord>> load(String profileId) async {
+  Future<List<MqttMessageRecord>> _load(String profileId) async {
     final f = _file(profileId);
-    if (!await f.exists()) return const [];
     try {
       final j = jsonDecode(await f.readAsString()) as Map<String, dynamic>;
       final list = j['messages'] as List;
@@ -234,10 +265,4 @@ class SnapshotStore {
       }
     }
   }
-}
-
-/// A payload to be written as Base64. A plain list would become numbers.
-class _Bytes {
-  const _Bytes(this.data);
-  final Uint8List data;
 }

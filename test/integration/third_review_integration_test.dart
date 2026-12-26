@@ -249,6 +249,64 @@ void main() {
         timeout: const Timeout(Duration(seconds: 40)),
       );
 
+      test('large payloads arrive exactly as sent, without a pause', () async {
+        final s = open(
+          profile(v)..subscriptions = [SubscriptionSpec(filter: 'exact/#')],
+        );
+        await s.connect();
+        await until(
+          () => s.subscriptionStatus('exact/#') == SubscriptionStatus.active,
+        );
+        // Around the limits of the packet's length field and of the shortcut
+        // for small messages.
+        for (final n in [0, 100, 4096, 4097, 16370, 16384, 2097152, 3000000]) {
+          final topic = 'exact/ünï/$n';
+          final data = Uint8List.fromList(
+            List.generate(n, (i) => (i * 31 + n) & 255),
+          );
+          final clock = Stopwatch()..start();
+          final r = s.publish(
+            PublishRequest(
+              topic: topic,
+              payload: data,
+              qos: n % 3,
+              userProperties: v == MqttVersion.v5 ? {'a': 'b'} : const {},
+              contentType: v == MqttVersion.v5 ? 'image/x' : null,
+            ),
+          );
+          // It took 100 ms per MB.
+          expect(clock.elapsedMilliseconds, lessThan(150));
+          await until(() => s.tree.find(topic)?.last != null, seconds: 10);
+          final got = s.tree.find(topic)!.last!;
+          expect(got.payload, data);
+          if (v == MqttVersion.v5) {
+            expect(got.userProperties, {'a': 'b'});
+            expect(got.contentType, 'image/x');
+          }
+          if (n % 3 > 0) {
+            await until(() => r.delivery!.state == DeliveryState.acknowledged);
+          }
+        }
+      });
+
+      test('a line that dies while someone watches is noticed', () async {
+        final proxy = DeadEndProxy();
+        await proxy.start();
+        addTearDown(proxy.stop);
+        final timeout = MqttTransport.probeTimeout;
+        addTearDown(() => MqttTransport.probeTimeout = timeout);
+        MqttTransport.probeTimeout = const Duration(seconds: 1);
+        final s = open(profile(v, port: proxy.port));
+        await s.connect();
+        await Future<void>.delayed(const Duration(milliseconds: 600));
+        s.checkQuiet(const Duration(milliseconds: 500));
+        await Future<void>.delayed(const Duration(milliseconds: 1500));
+        expect(s.isConnected, isTrue);
+        proxy.dead = true;
+        s.checkQuiet(const Duration(milliseconds: 500));
+        await until(() => !s.isConnected, seconds: 4);
+      });
+
       test(
         'sending a lot earlier does not delay noticing a dead line',
         () async {

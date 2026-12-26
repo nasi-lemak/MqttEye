@@ -603,6 +603,10 @@ class AppLocalizationsMs extends AppLocalizations {
       'Sejarah topik pada peranti ini juga dipadamkan.';
 
   @override
+  String get messageTooLarge =>
+      'MQTT tidak dapat menghantar mesej sebesar ini.';
+
+  @override
   String get theDeviceKeyIsNotValid => 'Kunci peranti bukan Base64 yang sah';
 
   @override
