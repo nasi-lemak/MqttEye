@@ -397,6 +397,7 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
       ),
       _pad(
         DropdownButtonFormField<MqttProtocol>(
+          style: Theme.of(context).textTheme.bodyLarge,
           key: ValueKey(p.protocol),
           initialValue: p.protocol,
           isExpanded: true,
@@ -527,6 +528,7 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
       const TermsLink(),
       _pad(
         DropdownButtonFormField<MqttVersion>(
+          style: Theme.of(context).textTheme.bodyLarge,
           initialValue: p.version,
           decoration: InputDecoration(labelText: l10n.mqttVersion),
           items: [

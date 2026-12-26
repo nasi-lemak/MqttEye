@@ -302,6 +302,7 @@ class _RuleEditorState extends State<_RuleEditor> {
                   Expanded(
                     flex: 3,
                     child: DropdownButtonFormField<AlertCondition>(
+                      style: Theme.of(context).textTheme.bodyLarge,
                       initialValue: r.condition,
                       decoration: InputDecoration(labelText: l10n.whenLabel),
                       items: [

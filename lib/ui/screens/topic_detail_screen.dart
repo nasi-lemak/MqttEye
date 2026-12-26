@@ -894,6 +894,7 @@ class _ChartTabState extends State<_ChartTab> {
       children: [
         if (keys.length > 1 || keys.first.isNotEmpty) ...[
           DropdownButtonFormField<String>(
+            style: Theme.of(context).textTheme.bodyLarge,
             key: ValueKey(field),
             initialValue: field,
             isExpanded: true,

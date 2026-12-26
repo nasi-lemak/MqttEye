@@ -139,6 +139,7 @@ class _SubscriptionEditorState extends State<_SubscriptionEditor> {
                 onChanged: (v) => setState(() => s.retainAsPublished = v),
               ),
               DropdownButtonFormField<RetainHandling>(
+                style: Theme.of(context).textTheme.bodyLarge,
                 initialValue: s.retainHandling,
                 decoration: InputDecoration(labelText: l10n.retainHandling),
                 items: [

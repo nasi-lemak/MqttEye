@@ -354,6 +354,7 @@ class _FieldRowState extends State<_FieldRow> {
                     children: [
                       Expanded(
                         child: DropdownButtonFormField<FieldType>(
+                          style: Theme.of(context).textTheme.bodyLarge,
                           initialValue: f.type,
                           decoration: InputDecoration(labelText: l10n.type),
                           items: [

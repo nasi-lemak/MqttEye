@@ -434,6 +434,7 @@ class _TileEditorState extends State<_TileEditor> with UnsavedEdits {
                 ),
                 if (widget.session.pages.length > 1)
                   DropdownButtonFormField<String>(
+                    style: Theme.of(context).textTheme.bodyLarge,
                     initialValue: widget.session.pageOf(t),
                     decoration: InputDecoration(labelText: l10n.page),
                     items: [
@@ -499,6 +500,7 @@ class _TileEditorState extends State<_TileEditor> with UnsavedEdits {
           const SizedBox(width: 8),
           Expanded(
             child: DropdownButtonFormField<int?>(
+              style: Theme.of(context).textTheme.bodyLarge,
               initialValue: t.decimals,
               decoration: InputDecoration(labelText: l10n.decimals),
               items: [

@@ -188,6 +188,7 @@ class _DecoderEditorScreenState extends State<DecoderEditorScreen>
                 ),
                 const SizedBox(height: 12),
                 DropdownButtonFormField<DecoderKind>(
+                  style: Theme.of(context).textTheme.bodyLarge,
                   isExpanded: true,
                   initialValue: d.kind,
                   decoration: InputDecoration(labelText: l10n.type),
@@ -259,6 +260,7 @@ class _DecoderEditorScreenState extends State<DecoderEditorScreen>
 
   List<Widget> _binaryEditor(BuildContext context) => [
     DropdownButtonFormField<BinarySource>(
+      style: Theme.of(context).textTheme.bodyLarge,
       isExpanded: true,
       initialValue: d.source,
       decoration: InputDecoration(labelText: l10n.bytesComeFrom),
@@ -326,6 +328,7 @@ class _DecoderEditorScreenState extends State<DecoderEditorScreen>
                 Expanded(
                   flex: 2,
                   child: DropdownButtonFormField<FieldType>(
+                    style: Theme.of(context).textTheme.bodyLarge,
                     initialValue: f.type,
                     decoration: InputDecoration(labelText: l10n.type),
                     items: [

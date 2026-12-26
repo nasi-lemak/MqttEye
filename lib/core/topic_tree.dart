@@ -76,8 +76,10 @@ class TopicNode {
   }
 
   /// UI state; change it through [TopicTree.setExpanded].
-  bool get expanded => _expanded;
-  bool _expanded = false;
+  bool get expanded => _expanded ?? false;
+
+  /// Null until someone opened or closed it.
+  bool? _expanded;
 
   bool get isRoot => parent == null;
   bool get hasChildren => children.isNotEmpty;
@@ -528,6 +530,20 @@ class TopicTree {
       n._expanded = expanded;
     }
     _structureVersion++;
+  }
+
+  /// Opens [row] when it is all there is to see, so the first look at a broker
+  /// is not a single closed line. Never against the user, and only once the
+  /// first burst of stored messages is in: others may follow it.
+  bool openOnly(TreeRow row, DateTime now) {
+    final n = row.node;
+    final seen = n.firstSeen;
+    if (n._expanded != null || !n.hasChildren) return false;
+    if (seen != null && now.difference(seen) < const Duration(seconds: 1)) {
+      return false;
+    }
+    setRowExpanded(row, true);
+    return true;
   }
 
   /// Opens everything above [topic]. False when there is no such topic.

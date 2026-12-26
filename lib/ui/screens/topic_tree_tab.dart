@@ -57,7 +57,14 @@ class _TopicTreeTabState extends State<TopicTreeTab> {
     _scroll.addListener(() => session.view.topicScroll = _scroll.offset);
     // Ages keep counting when nothing arrives.
     _clock = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted && TickerMode.valuesOf(context).enabled) setState(() {});
+      if (!mounted || !TickerMode.valuesOf(context).enabled) return;
+      if (_rows.length == 1 &&
+          _query.isEmpty &&
+          session.view.pausedAt == null &&
+          session.tree.openOnly(_rows.single, DateTime.now())) {
+        _recompute = true;
+      }
+      setState(() {});
     });
   }
 

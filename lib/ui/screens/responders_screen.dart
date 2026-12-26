@@ -208,6 +208,7 @@ class _ResponderEditorScreenState extends State<ResponderEditorScreen>
                 children: [
                   Expanded(
                     child: DropdownButtonFormField<AlertCondition>(
+                      style: Theme.of(context).textTheme.bodyLarge,
                       initialValue: w.condition,
                       decoration: InputDecoration(labelText: l10n.condition),
                       items: [

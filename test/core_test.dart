@@ -124,6 +124,20 @@ void main() {
       expect(tree.visibleNodes().length, 5);
     });
 
+    test('a lone branch opens by itself, but not against the user', () {
+      final tree = TopicTree();
+      tree.add(msg('plant/a/v', '1'));
+      tree.add(msg('plant/b/v', '1'));
+      final seen = tree.find('plant')!.firstSeen!;
+      final later = seen.add(const Duration(seconds: 2));
+      final row = tree.visibleRows().single;
+      expect(tree.openOnly(row, seen), isFalse);
+      expect(tree.openOnly(row, later), isTrue);
+      expect(tree.visibleRows().length, 3);
+      tree.setRowExpanded(row, false);
+      expect(tree.openOnly(tree.visibleRows().single, later), isFalse);
+    });
+
     test('leading slash creates an empty level', () {
       final tree = TopicTree();
       tree.add(msg('/foo', '1'));
