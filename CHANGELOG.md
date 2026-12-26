@@ -4,6 +4,15 @@
 
 The reasons and evidence are in [docs/ux-review.md](docs/ux-review.md).
 
+### Troubleshooting on site
+- **What needs attention, without searching:** topics that fell silent, send broken JSON or fail a check are counted below the tree, marked on closed branches, and listed with the time it began. Silence counts only where messages came at a steady rate before.
+- History shows all messages, only changes, or the changes of one field, and marks broken ones. 1,000 messages per topic are kept by default (was 200), up to 10,000.
+- The stream search takes several words and looks in topics, names and payloads: `valve open`.
+- After publishing, one tap shows what comes back.
+- Topic pages name the full topic above every tab.
+- The connection recovers faster: at most 10 seconds between attempts while the app is open, and at once when the network returns.
+- Sending, saving and exporting large data no longer freezes the screen.
+
 ### Safety
 - Read-only connections that never publish, enforced below every feature.
 - Production connections, marked in red, that ask before publishing.
@@ -54,7 +63,10 @@ The reasons and evidence are in [docs/ux-review.md](docs/ux-review.md).
 - Lists show measurements before timestamps, and long topics keep their end.
 
 ### Look
-- A new, quieter theme with checked contrast in light and dark.
+- An own look: IBM Plex type, filled fields, one send bar, payloads as names and values, messages about the connection at the bottom where they move nothing.
+- Comfortable or compact rows, and optional stronger contrast.
+- MQTT's words explained where they occur.
+- Checked contrast in light and dark.
 - No overflowing screens at 320 dp, in landscape or at 200 % text size, checked by a test of 33 screens in five sizes.
 
 ### Languages
@@ -69,10 +81,14 @@ The reasons and evidence are in [docs/ux-review.md](docs/ux-review.md).
 - Deleting a connection deletes its saved values, history and snapshots, and offers to delete its recordings.
 - Settings shows what is stored on the device and can delete each kind.
 - Optional: hide the app's content in the app switcher.
+- Exports also hide number plates, host names, people named by role ("Driver …") and, once a name is known, every mention of it. The search can still miss things: look at the preview.
 - Copied connection reports leave out hosts, addresses and names.
 - Map images are off until you agree. Android backups no longer include the app's data.
 
 ### Changed behaviour to know about
+- Exported times carry their time zone (`+08:00`).
+- The stream search includes payloads unless switched off.
+- Small brokers open with all topics visible.
 - "Statistics" is now under Tools.
 - The map shows no streets until allowed once.
 - Android no longer copies app data to a new phone. Use Settings, Backup.

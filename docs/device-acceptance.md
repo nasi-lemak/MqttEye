@@ -122,6 +122,8 @@ happened. A failed line marked **Must** blocks a release.
 | A34 | 1,000 msg/s for 10 minutes: `python3 tool/load/publish.py` from a computer | Usable; note heat and whether it falls behind | |
 | A35 | Your usual traffic for 4 hours with the screen off (Android with background connection) | Memory level (Android: developer options, Memory; iOS: Xcode) and battery use you'd accept. Write the numbers down: **no figure exists yet** | |
 | A36 | Record for an hour, then open the recording | Complete; opens in reasonable time | |
+| A37 | Outdoors or under bright light, one hand, once with *More contrast*: find out which of ten topics stopped sending, then publish a command | Readable; everything needed is within reach of the thumb; *topics need attention* names the right one | |
+| A38 | The same with a real plant or home for an hour, without touching it | No false *needs attention*. Note every wrong one with how often its topic sends | Must |
 
 ## B. Android only
 

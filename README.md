@@ -41,6 +41,12 @@ More: [what changed](CHANGELOG.md) · [before and after](docs/before-after.md) �
 - **Everything automatic is visible.** Repeats, sequences, responders and replays show in one bar on every tab, with one button that stops them all.
 - The broker's name stands next to the Publish button, and tapping it at the top switches brokers. Drafts, filters, tabs and expanded topics stay as you left them.
 
+### Made for work on site
+- **What needs attention:** topics that fell silent, send broken JSON or fail one of your checks are counted below the tree, marked on closed branches and listed with the time it began. A topic only counts as silent if it sent at a steady rate before.
+- **When did it change?** The history of a topic shows all messages, only changes, or the changes of one field.
+- **One hand is enough:** the Publish button and messages about the connection stand at the bottom and move nothing; one tap after publishing shows what comes back.
+- Comfortable or compact rows, stronger contrast for bright light, and a page that explains MQTT's words.
+
 ### Phones and tablets
 - On tablets, a side rail replaces the bottom bar, with topics and details, or stream and message, side by side. Phones held sideways get the rail too.
 - Light and dark theme, and layouts checked at 320 dp width and 200 % text size.
@@ -116,7 +122,7 @@ More: [what changed](CHANGELOG.md) · [before and after](docs/before-after.md) �
 - **Compressed and compact binary payloads:** gzip and zlib payloads are unpacked automatically; **CBOR** and **MessagePack** maps are decoded to JSON automatically (arrays and other values via the CBOR / MessagePack view chips), so fields work in charts, tiles, tables and alerts.
 - **Images:** JPEG, PNG, GIF, WebP and BMP payloads are shown as pictures (tap to zoom), whether sent as raw bytes (Frigate, ESP32-CAM) or as base64 text or `data:` URIs.
 - **Readable timestamps:** numbers that look like Unix timestamps (seconds, ms, µs or ns) get the local date written next to them, e.g. `"ts": 1727262000,  // 2024-09-25 11:00:00`. A payload that is just a timestamp shows the date and how long ago it was. Can be turned off in Settings.
-- **History:** every recent message with size, time since the previous message and a changed/unchanged marker. Long-press any two messages to compare them.
+- **History:** the last 1,000 messages of each topic (20 to 10,000 in Settings, within 96 MB for all) with size, time since the previous message and a changed/unchanged marker. Long-press any two messages to compare them.
 - **Chart:** starts with the field that changes, and leaves gaps where data is missing. Plots numbers, booleans (`true`/`ON` = 1) and **any numeric field inside JSON** (for example `sensor.temperature` or `values[0]`). Shows min, max and average, with a stepped mode.
 - **Diff:** a line diff of the last two payloads, or any two you pick, with JSON pretty-printed so changed fields line up
 - **Timing:** average, minimum and maximum interval between messages, and the message rate
@@ -256,3 +262,7 @@ CI (`.github/workflows/ci.yml`) tests each change once, on Linux: a pull request
 Before a release, go through the [checklist for real phones](docs/device-acceptance.md).
 
 The app icon and splash screen are generated from `assets/icon/` with `dart run flutter_launcher_icons` and `dart run flutter_native_splash:create`.
+
+## Fonts
+
+IBM Plex Sans and IBM Plex Mono, © IBM Corp., under the SIL Open Font License ([assets/fonts/OFL.txt](assets/fonts/OFL.txt)). They are part of the app; nothing is downloaded.

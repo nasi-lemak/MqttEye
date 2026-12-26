@@ -277,6 +277,64 @@ The code reviewer checked only what the second round had changed. No P0 or P1.
 | B9 | P2 | Found while testing these: a file with saved values could stay behind when "Remember last values" was switched off during a save. | Resolved. Saves and deletions run one after the other |
 
 
+## Cycle of 26 December: made for work on site
+
+No large features. The aim: an engineer in front of a machine takes out the
+phone although the laptop is in the bag. What was open before, and what became
+of it:
+
+| Open before | Now |
+| --- | --- |
+| Handing over 8 MB blocked the app for 0.5 to 1.3 s | 3 to 13 ms ([measured](performance.md)) |
+| Saving, snapshots and large exports blocked the screen | In a second thread or in slices |
+| Reconnecting up to 5 minutes apart | At most 10 s while the app is open, at once when the network returns |
+| Bars pushed the page down | They stand at the bottom; nothing above moves |
+| Redaction missed plates, host names, names in sentences | Covers the usual forms of all three. It can still miss things, and says so |
+| Outlined fields everywhere, crowded Publish, long JSON previews | Filled fields, one send bar, field names and values as text |
+| Tools was a long list | Four groups by what one wants to do |
+| Words a beginner doesn't know | "MQTT in eleven words", linked where the words occur |
+| One density | Comfortable or compact rows; optional stronger contrast |
+
+Two independent AI reviewers then looked at it, one with the running app on a
+simulated plant with hidden faults, one at the code. Neither had seen the
+author's opinion. Their scores, unchanged, **given before the fixes below**:
+
+| Hands-on, on a phone-sized screen | Score |
+| --- | --- |
+| Professional debugging | 7.5 |
+| Look | 8.5 |
+| Use and navigation | 8 |
+| For beginners | 8.5 |
+| Publishing safeguards | 9.5 |
+| **Overall** | **8.2** |
+
+> For reading and safe commands on the floor I would already reach for it; for
+> root-cause work over more than a few minutes, still the laptop.
+
+Code: publishing 8, connection 8, large data 8, localisation 8, redaction 6,
+durability 6. Its 14 findings, none of them P1, are fixed and tested. Two
+mattered: closing the app while saved values were still loading could shorten
+them, and "Clear" during loading let them come back.
+
+What sent the hands-on reviewer to the laptop, and what was done:
+
+| Finding | Status |
+| --- | --- |
+| Which machine is wrong had to be searched for, topic by topic | Topics that fell silent, send broken JSON or fail a check are listed with the time it began, and marked on closed branches |
+| "All quiet" was shown while a topic was late but not yet overdue | Says how many are later than usual |
+| 200 messages are three minutes at one a second | 1,000 by default, up to 10,000. Chart and Compare say when older values are gone |
+| When did this value change? | History shows only changes, or the changes of one field; wrong messages are marked |
+| Stream search took one word, and only in topics | Several words, in topic, name or payload |
+| A page called "state" | Two levels in the title, the full topic below |
+| In landscape the search had no room, and there were two pause buttons | Fixed |
+| After publishing, one had to go looking for the answer | One tap shows what comes back; the button never moves |
+| Names in "Driver …", in `operator`, in badge topics, and before the message that gave them away | Hidden, wherever a name was learned |
+| Clipped last time in charts, dark tooltip colours, times without a zone, closed small trees | Fixed |
+
+Nobody independent has seen these last fixes. While checking them the author
+found one mistake of their own: three quick messages and then silence, as from
+a button, raised a lasting warning. It now takes a steady rhythm.
+
 ## Ratings
 
 The first column is the author's judgement before the overhaul. All others are
@@ -296,7 +354,7 @@ gone from this table: the third review showed they were too high.
 | Large data | 2 | – | 8 | 8 | |
 | Privacy of exports | – | – | 7 | 8 | Free text |
 | Chinese / Malay | – | – | 7 / 6 | 8 / 7 | No native speaker yet |
-| **Overall, hands-on** | – | 6.5 | 6.5 | **7** | |
+| **Overall, hands-on** | – | 6.5 | 6.5 | **7** | The later cycle (above): 8.2 |
 
 "Fixed since" means that nobody independent has used the app after that fix.
 
@@ -331,26 +389,18 @@ P1: none known in the code. Points 1 to 3 are the gaps that matter.
 
 P2:
 
-- Redaction misses sensitive words in free text, number plates and most host
-  names. The preview and the warning are the safeguard.
-- In front, a connection that died quietly is noticed only at the next
-  publish or after up to twice the keep-alive time.
+- Redaction is a search for patterns. It will miss some names, nicknames and
+  addresses. The preview and the warning are the safeguard.
+- Attention marks look at the latest messages while the workspace is open. They
+  don't replace alerts, and a device that sends irregularly is never called
+  silent.
+- History beyond the limit is gone unless it was recorded.
 - iPhone backups include the list of connections and saved messages, without
   the connections' passwords.
 - After a break of more than 30 seconds, "no message for…" starts counting
   again.
-- While reconnecting, attempts can be up to 5 minutes apart. "Retry" is there.
-- The "connection" and "Reconnect" bars push the page down.
-- Saving a very large history can block the screen for a moment.
-- Handing over a message of several MB blocks the app: 0.5 s (MQTT 5) to 1.3 s
-  (MQTT 3.1.1) for 8 MB in a test build.
+- Receiving a single 8 MB message takes about 0.1 s without a break.
 
 P3:
 
-- MQTT words a beginner doesn't know; Tools is a long list; publishing needs
-  scrolling on a very small screen; few topics fit in landscape.
-- The snapshot comparison shows Sparkplug messages as hex. The connection
-  check doesn't mark production. The map stays light in dark mode.
 - After changing the language, messages already shown keep the old one.
-- Some Chinese and Malay wordings are stiff or vague; Malay has one text
-  without a plural form.

@@ -77,15 +77,25 @@ test build:
 
 Receiving a single 8 MB message still takes about 0.1 s without a break.
 
-Hiding sensitive information costs about 0.15 ms per small message in a test
-build, half as much again as before it learned number plates, host names and
-names in sentences. It runs in a second thread.
+A redacted export takes about 0.18 ms per small message in a test build,
+including a first pass that learns names and writing the file. It was about
+0.1 ms before it knew number plates, host names and names in sentences. It runs
+in a second thread.
+
+**A longer history and the search for faults.** Topic pages were measured in a
+test build with 200, 1,000 and 10,000 kept messages: opening History took 115,
+50 and 46 ms (the first includes warming up), filtering 10,000 messages for
+changes 62 ms, and a new message 23 to 41 ms with 10,000. The release build
+with 5,000 msg/s into 10,000 topics, tree expanded, for 32 s: longest stall
+96 ms, typically 25 ms, memory 471 MB. The search for silent or broken topics
+uses at most about 6 ms a second; on 10,000 topics it needs a while to get
+round.
 
 ## Limits
 
 | What | Limit | What the app does and says |
 | --- | --- | --- |
-| Messages per topic | 200 (Settings) | History tab says how many are gone |
+| Messages per topic | 1,000 (Settings: 20 to 10,000) | History tab says how many are gone |
 | All histories of a connection | 96 MB | Drops old messages of the biggest topics; every topic keeps its latest value; Statistics shows use and says when it happened |
 | Stream | 5,000 messages (Settings) or 64 MB | Says how many left the stream |
 | Topics in the tree | 200,000 | Says so above the tree; messages remain in the stream |
