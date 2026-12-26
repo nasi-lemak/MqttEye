@@ -41,17 +41,14 @@ Future<void> showPublishSheet(
     useSafeArea: true,
     builder: (ctx) => Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-        child: PublishForm(
-          session: session,
-          initialTopic: topic ?? fromMessage?.topic,
-          initialPayload: payload ?? fromMessage?.decoded.text,
-          initialMessage: fromMessage,
-          replyTo: replyTo,
-          compact: true,
-          draftKey: keepDraft ? topic : null,
-        ),
+      child: PublishForm(
+        session: session,
+        initialTopic: topic ?? fromMessage?.topic,
+        initialPayload: payload ?? fromMessage?.decoded.text,
+        initialMessage: fromMessage,
+        replyTo: replyTo,
+        compact: true,
+        draftKey: keepDraft ? topic : null,
       ),
     ),
   );
@@ -131,7 +128,6 @@ class _PublishTabState extends State<PublishTab> {
         message: l10n.mqtteyePublishesNothingHereFromAny,
       );
     }
-    final form = PublishForm(key: _form, session: session);
     final library = LiveBuilder(
       listenable: session,
       builder: (context) => _Library(
@@ -150,44 +146,27 @@ class _PublishTabState extends State<PublishTab> {
     );
     return LayoutBuilder(
       builder: (context, box) {
-        if (box.maxWidth >= 900) {
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                flex: 3,
-                child: SingleChildScrollView(
-                  controller: _formScroll,
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-                  child: form,
-                ),
-              ),
-              const VerticalDivider(width: 1),
-              Expanded(
-                flex: 2,
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
-                  child: library,
-                ),
-              ),
-            ],
-          );
-        }
-        return SingleChildScrollView(
-          controller: _formScroll,
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 720),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [form, library],
-                ),
+        final wide = box.maxWidth >= 900;
+        final form = PublishForm(
+          key: _form,
+          session: session,
+          scroll: _formScroll,
+          below: wide ? null : library,
+        );
+        if (!wide) return form;
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(flex: 3, child: form),
+            const VerticalDivider(width: 1),
+            Expanded(
+              flex: 2,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+                child: library,
               ),
             ),
-          ),
+          ],
         );
       },
     );
@@ -250,7 +229,14 @@ class PublishForm extends StatefulWidget {
     this.replyTo,
     this.compact = false,
     this.draftKey,
+    this.scroll,
+    this.below,
   });
+
+  final ScrollController? scroll;
+
+  /// Shown under the fields, scrolling with them.
+  final Widget? below;
 
   /// Where a sheet keeps text that was typed but not sent.
   final String? draftKey;
@@ -290,6 +276,10 @@ class PublishFormState extends State<PublishForm> {
   bool _showV5 = false;
   String? _topicError;
   String? _payloadError;
+
+  /// Explain the chosen QoS and retain rather than what became of the last
+  /// message.
+  bool _explain = false;
 
   /// The last message sent from this form, to show what became of it.
   MqttMessageRecord? _sent;
@@ -605,6 +595,7 @@ class PublishFormState extends State<PublishForm> {
       _counter++;
       setState(() {
         _sent = rec;
+        _explain = false;
         _cooldown = Timer(const Duration(milliseconds: 600), () {
           if (mounted) setState(() {});
         });
@@ -707,11 +698,52 @@ class PublishFormState extends State<PublishForm> {
           ),
           maxLines: 3,
           overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.bodySmall?.copyWith(fontFamily: 'monospace'),
+          style: AppTheme.mono(context, size: 12.5),
         ),
         onTap: () => showMessageSheet(context, session, reply),
       ),
     );
+  }
+
+  Future<void> _askRepeat() async {
+    if (_buildRequest() == null) return;
+    final start = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.repeatTitle),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l10n.repeatExplained),
+            const SizedBox(height: 16),
+            TextField(
+              controller: _repeatEvery,
+              autofocus: true,
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              decoration: InputDecoration(
+                labelText: l10n.repeatEvery,
+                suffixText: 's',
+              ),
+              onSubmitted: (_) => Navigator.pop(ctx, true),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(l10n.start),
+          ),
+        ],
+      ),
+    );
+    if (start == true && mounted) await _startRepeat();
   }
 
   Future<void> _startRepeat() async {
@@ -864,19 +896,80 @@ class PublishFormState extends State<PublishForm> {
 
   @override
   Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, box) {
+        // With the keyboard open on a small phone the fields need all the
+        // height there is.
+        final scale = MediaQuery.textScalerOf(context).scale(1);
+        final fixed = box.maxHeight >= 160 + 110 * scale * scale;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              fit: widget.compact ? FlexFit.loose : FlexFit.tight,
+              child: SingleChildScrollView(
+                controller: widget.scroll,
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  widget.compact ? 0 : 12,
+                  16,
+                  widget.compact ? 12 : 32,
+                ),
+                child: Center(
+                  heightFactor: 1,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 720),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _fields(context),
+                        if (!fixed) _sendBar(context),
+                        ?widget.below,
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            if (fixed)
+              Material(
+                color: Theme.of(context).colorScheme.surfaceContainer,
+                child: SafeArea(
+                  top: false,
+                  bottom: widget.compact,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+                    child: Center(
+                      heightFactor: 1,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 720),
+                        child: _sendBar(context),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _fields(BuildContext context) {
     final theme = Theme.of(context);
-    final cooling = _cooldown?.isActive ?? false;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
         ListenableBuilder(
           listenable: session,
-          builder: (context, _) => Padding(
-            padding: const EdgeInsets.only(bottom: 14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+          builder: (context, _) => Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // The page itself has the broker in its title.
+              if (widget.compact)
                 Row(
                   children: [
                     StatusDot(state: session.state, size: 8),
@@ -888,14 +981,16 @@ class PublishFormState extends State<PublishForm> {
                             : l10n.isNotConnected(session.profile.name),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleSmall,
+                        style: theme.textTheme.titleMedium,
                       ),
                     ),
                   ],
                 ),
+              if (widget.compact) ...[
                 ConnectionFlags(session: session),
+                const SizedBox(height: 12),
               ],
-            ),
+            ],
           ),
         ),
         _topicField(context),
@@ -912,7 +1007,7 @@ class PublishFormState extends State<PublishForm> {
               ),
             ],
           ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         TextField(
           controller: _payload,
           minLines: widget.compact ? 3 : 5,
@@ -930,77 +1025,127 @@ class PublishFormState extends State<PublishForm> {
             if (_payloadError != null) setState(() => _payloadError = null);
           },
         ),
-        const SizedBox(height: 4),
-        Row(
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 4,
           children: [
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: DropdownButton<PayloadEncoding>(
-                  value: _encoding,
-                  isExpanded: MediaQuery.textScalerOf(context).scale(1) > 1.3,
-                  underline: const SizedBox.shrink(),
-                  style: theme.textTheme.bodyMedium,
-                  items: [
-                    for (final e in PayloadEncoding.values)
-                      DropdownMenuItem(
-                        value: e,
-                        child: Text(
-                          l10n.writeAs(e.label),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                  ],
-                  onChanged: (e) => setState(() {
-                    _encoding = e!;
-                    _payloadError = null;
-                    _saveDraft();
-                  }),
+            MenuAnchor(
+              menuChildren: [
+                for (final e in PayloadEncoding.values)
+                  MenuItemButton(
+                    leadingIcon: Icon(e == _encoding ? Icons.check : null),
+                    onPressed: () => setState(() {
+                      _encoding = e;
+                      _payloadError = null;
+                      _saveDraft();
+                    }),
+                    child: Text(l10n.writeAs(e.label)),
+                  ),
+              ],
+              builder: (context, menu, _) => Tooltip(
+                message: l10n.payloadEncoding,
+                child: TextButton.icon(
+                  onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+                  iconAlignment: IconAlignment.end,
+                  icon: const Icon(Icons.arrow_drop_down, size: 20),
+                  label: Text(_encoding.label),
+                  style: TextButton.styleFrom(
+                    foregroundColor: theme.colorScheme.onSurface,
+                  ),
                 ),
               ),
             ),
             if (_encoding == PayloadEncoding.json ||
                 _encoding == PayloadEncoding.sparkplug)
-              PopupMenuButton<bool>(
-                tooltip: l10n.formatJson,
-                icon: const Icon(Icons.format_align_left),
-                onSelected: (pretty) => _formatJson(pretty: pretty),
-                itemBuilder: (_) => [
-                  PopupMenuItem(value: true, child: Text(l10n.prettyPrint)),
-                  PopupMenuItem(value: false, child: Text(l10n.minify)),
+              MenuAnchor(
+                menuChildren: [
+                  MenuItemButton(
+                    onPressed: () => _formatJson(pretty: true),
+                    child: Text(l10n.prettyPrint),
+                  ),
+                  MenuItemButton(
+                    onPressed: () => _formatJson(pretty: false),
+                    child: Text(l10n.minify),
+                  ),
                 ],
+                builder: (context, menu, _) => TextButton(
+                  onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+                  child: Text(l10n.formatShort),
+                ),
               ),
-            IconButton(
-              tooltip: l10n.insertPlaceholder,
-              icon: const Icon(Icons.data_object),
+            TextButton(
               onPressed: _insertPlaceholder,
+              child: Text(l10n.placeholderShort),
             ),
+            TextButton(onPressed: _saveTemplate, child: Text(l10n.save)),
+            if (!widget.compact)
+              TextButton(onPressed: _askRepeat, child: Text(l10n.repeatMenu)),
           ],
         ),
-        const SizedBox(height: 4),
+        if (_isV5)
+          _v5Section(context)
+        else
+          Text(
+            l10n.propertiesResponseTopicAndRequestsNeed,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// How it is sent, the button, and what became of the last message: always
+  /// in the same place, however long the payload is.
+  Widget _sendBar(BuildContext context) {
+    final theme = Theme.of(context);
+    final cooling = _cooldown?.isActive ?? false;
+    final small = theme.textTheme.bodySmall?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    void choose(VoidCallback change) => setState(() {
+      change();
+      _explain = true;
+      _saveDraft();
+    });
+    final Widget says = _sent != null && !_explain
+        ? ListenableBuilder(
+            listenable: session,
+            builder: (context, _) =>
+                DeliveryStatus(message: _sent!, detailed: true),
+          )
+        : Text(
+            '${[l10n.qosSentOnceNeverConfirmed, l10n.qosTheBrokerConfirmsMayArrive, l10n.qosTheBrokerConfirmsArrivesOnce][_qos]}'
+            '${_retain ? l10n.retainTheBrokerKeepsItFor : ''}',
+            style: small,
+          );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
         Wrap(
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 16,
-          runSpacing: 4,
+          spacing: 8,
           children: [
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 const Text('QoS'),
-                const SizedBox(width: 10),
-                SegmentedButton<int>(
-                  segments: const [
-                    ButtonSegment(value: 0, label: Text('0')),
-                    ButtonSegment(value: 1, label: Text('1')),
-                    ButtonSegment(value: 2, label: Text('2')),
-                  ],
-                  selected: {_qos},
-                  showSelectedIcon: false,
-                  onSelectionChanged: (s) => setState(() {
-                    _qos = s.first;
-                    _saveDraft();
-                  }),
+                const SizedBox(width: 8),
+                SizedBox(
+                  width: MediaQuery.textScalerOf(context).scale(16) * 3 + 72,
+                  child: SegmentedButton<int>(
+                    expandedInsets: EdgeInsets.zero,
+                    segments: const [
+                      ButtonSegment(value: 0, label: Text('0')),
+                      ButtonSegment(value: 1, label: Text('1')),
+                      ButtonSegment(value: 2, label: Text('2')),
+                    ],
+                    selected: {_qos},
+                    showSelectedIcon: false,
+                    onSelectionChanged: (s) => choose(() => _qos = s.first),
+                  ),
                 ),
               ],
             ),
@@ -1009,145 +1154,36 @@ class PublishFormState extends State<PublishForm> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(l10n.retain),
+                  const SizedBox(width: 6),
                   Switch(
                     value: _retain,
-                    onChanged: (v) => setState(() {
-                      _retain = v;
-                      _saveDraft();
-                    }),
+                    onChanged: (v) => choose(() => _retain = v),
                   ),
                 ],
               ),
             ),
           ],
         ),
-        Text(
-          '${[l10n.qosSentOnceNeverConfirmed, l10n.qosTheBrokerConfirmsMayArrive, l10n.qosTheBrokerConfirmsArrivesOnce][_qos]}'
-          '${_retain ? l10n.retainTheBrokerKeepsItFor : ''}',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-        if (_isV5)
-          _v5Section(context)
-        else
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text(
-              l10n.propertiesResponseTopicAndRequestsNeed,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 2),
         Row(
           children: [
-            Expanded(
-              child: FilledButton.icon(
-                onPressed: cooling ? null : _send,
-                icon: const Icon(Icons.send, size: 18),
-                label: Text(l10n.publish),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(48),
-                ),
+            Expanded(child: says),
+            const SizedBox(width: 12),
+            FilledButton.icon(
+              onPressed: cooling ? null : _send,
+              icon: const Icon(Icons.send, size: 18),
+              label: Text(l10n.publish),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 48),
+                // The same red as the word "Production" in the title.
+                backgroundColor: session.production
+                    ? AppColors.light.danger
+                    : null,
+                foregroundColor: session.production ? Colors.white : null,
               ),
-            ),
-            const SizedBox(width: 8),
-            IconButton.outlined(
-              tooltip: l10n.saveThisMessage,
-              onPressed: _saveTemplate,
-              icon: const Icon(Icons.bookmark_add_outlined),
             ),
           ],
         ),
-        if (_sent case final sent?)
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: ListenableBuilder(
-              listenable: session,
-              builder: (context, _) => Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  DeliveryStatus(message: sent, detailed: true),
-                  Padding(
-                    padding: const EdgeInsets.only(left: 24, top: 2),
-                    child: Text(
-                      '${Fmt.time(sent.timestamp)} · ${sent.topic} · '
-                      '${PayloadCodec.formatBytes(sent.size)}',
-                      style: AppTheme.mono(
-                        context,
-                        size: 12,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        if (!widget.compact) ...[
-          const SizedBox(height: 16),
-          ListenableBuilder(
-            listenable: session,
-            builder: (context, _) => _repeatRow(context),
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _repeatRow(BuildContext context) {
-    final theme = Theme.of(context);
-    final job = session.repeating;
-    if (job != null) {
-      return Row(
-        children: [
-          Icon(Icons.repeat, size: 18, color: context.colors.outgoing),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  l10n.repeatingEverySent(Fmt.interval(job.every), job.sent),
-                  style: theme.textTheme.bodyMedium,
-                ),
-                Text(
-                  l10n.editsAboveAreNotPickedUp(job.topic),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          OutlinedButton.icon(
-            onPressed: session.stopRepeat,
-            icon: const Icon(Icons.stop, size: 18),
-            label: Text(l10n.stop),
-          ),
-        ],
-      );
-    }
-    return Wrap(
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 8,
-      runSpacing: 4,
-      children: [
-        Text(l10n.repeatEvery),
-        ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: MediaQuery.textScalerOf(context).scale(76),
-          ),
-          child: TextField(
-            controller: _repeatEvery,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            textAlign: TextAlign.center,
-            decoration: const InputDecoration(suffixText: 's'),
-          ),
-        ),
-        TextButton(onPressed: _startRepeat, child: Text(l10n.start)),
       ],
     );
   }
@@ -1204,99 +1240,98 @@ class PublishFormState extends State<PublishForm> {
   }
 
   Widget _v5Section(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(top: 8),
-      child: ExpansionTile(
-        initiallyExpanded: _showV5,
-        onExpansionChanged: (v) => _showV5 = v,
-        shape: const Border(),
-        title: Text(l10n.mqttProperties),
-        childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-        children: [
-          TextField(
-            controller: _contentType,
-            decoration: InputDecoration(
-              labelText: l10n.contentType,
-              hintText: 'application/json',
-            ),
+    return ExpansionTile(
+      initiallyExpanded: _showV5,
+      onExpansionChanged: (v) => _showV5 = v,
+      shape: const Border(),
+      collapsedShape: const Border(),
+      tilePadding: EdgeInsets.zero,
+      title: Text(l10n.mqttProperties),
+      childrenPadding: const EdgeInsets.only(top: 4, bottom: 12),
+      children: [
+        TextField(
+          controller: _contentType,
+          decoration: InputDecoration(
+            labelText: l10n.contentType,
+            hintText: 'application/json',
           ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _expiry,
-            keyboardType: TextInputType.number,
-            decoration: InputDecoration(
-              labelText: l10n.expiryInSeconds,
-              hintText: l10n.never,
-            ),
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _expiry,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(
+            labelText: l10n.expiryInSeconds,
+            hintText: l10n.never,
           ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _responseTopic,
-            decoration: InputDecoration(labelText: l10n.responseTopic2),
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _responseTopic,
+          decoration: InputDecoration(labelText: l10n.responseTopic2),
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          controller: _correlation,
+          decoration: InputDecoration(labelText: l10n.correlationData),
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: _awaitingReply ? null : _sendRequest,
+            icon: const Icon(Icons.swap_horiz),
+            label: Text(l10n.sendAndWaitForReply),
           ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _correlation,
-            decoration: InputDecoration(labelText: l10n.correlationData),
-          ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: _awaitingReply ? null : _sendRequest,
-              icon: const Icon(Icons.swap_horiz),
-              label: Text(l10n.sendAndWaitForReply),
-            ),
-          ),
-          _requestResult(context),
-          const SizedBox(height: 8),
-          for (final p in _props)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: p.$1,
-                      decoration: InputDecoration(labelText: l10n.key),
-                    ),
+        ),
+        _requestResult(context),
+        const SizedBox(height: 8),
+        for (final p in _props)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: p.$1,
+                    decoration: InputDecoration(labelText: l10n.key),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextField(
-                      controller: p.$2,
-                      decoration: InputDecoration(labelText: l10n.value),
-                    ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: p.$2,
+                    decoration: InputDecoration(labelText: l10n.value),
                   ),
-                  IconButton(
-                    tooltip: l10n.removeProperty,
-                    icon: const Icon(Icons.close),
-                    onPressed: () {
-                      setState(() => _props.remove(p));
-                      // Dispose once the row has left the tree.
-                      WidgetsBinding.instance.addPostFrameCallback((_) {
-                        p.$1.dispose();
-                        p.$2.dispose();
-                      });
-                    },
-                  ),
-                ],
-              ),
-            ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: () => setState(
-                () => _props.add((
-                  TextEditingController(),
-                  TextEditingController(),
-                )),
-              ),
-              icon: const Icon(Icons.add),
-              label: Text(l10n.userProperty),
+                ),
+                IconButton(
+                  tooltip: l10n.removeProperty,
+                  icon: const Icon(Icons.close),
+                  onPressed: () {
+                    setState(() => _props.remove(p));
+                    // Dispose once the row has left the tree.
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      p.$1.dispose();
+                      p.$2.dispose();
+                    });
+                  },
+                ),
+              ],
             ),
           ),
-        ],
-      ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: () => setState(
+              () => _props.add((
+                TextEditingController(),
+                TextEditingController(),
+              )),
+            ),
+            icon: const Icon(Icons.add),
+            label: Text(l10n.userProperty),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -1326,10 +1361,7 @@ class _Library extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(0, 24, 0, 4),
         ),
         if (templates.isEmpty)
-          Text(
-            l10n.saveAMessageWithTheBookmark,
-            style: theme.textTheme.bodySmall,
-          ),
+          Text(l10n.savedMessagesEmpty, style: theme.textTheme.bodySmall),
         for (final t in templates)
           ListTile(
             contentPadding: EdgeInsets.zero,
@@ -1406,7 +1438,7 @@ class _Library extends StatelessWidget {
       ),
       subtitle: Text(
         '${Fmt.time(m.timestamp, millis: false)} · '
-        '${m.decoded.isEmpty ? l10n.emptyPlaceholder : PayloadCodec.preview(m.decoded, m.payload, maxLength: 60)}',
+        '${m.decoded.isEmpty ? l10n.emptyPlaceholder : PayloadCodec.fields(m.decoded)?.map((f) => '${f.$1} ${f.$2}').join('  ') ?? PayloadCodec.preview(m.decoded, m.payload, maxLength: 60)}',
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),

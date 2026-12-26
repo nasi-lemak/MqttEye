@@ -201,6 +201,8 @@ const sizes = <String, (Size, double, Brightness)>{
   'phone': (Size(390, 844), 1, Brightness.dark),
   'large_text': (Size(390, 844), 2, Brightness.light),
   'landscape': (Size(740, 360), 1, Brightness.dark),
+  // With the setting "Compact rows".
+  'compact': (Size(360, 640), 1, Brightness.light),
   'tablet': (Size(1180, 820), 1, Brightness.light),
 };
 
@@ -257,7 +259,7 @@ void main() {
           FakeTransport.nextFailure = null;
           SharedPreferences.setMockInitialValues({});
           final prefs = await SharedPreferences.getInstance();
-          final settings = AppSettings(prefs);
+          final settings = AppSettings(prefs)..compact = sizeName == 'compact';
           final store = ProfileStore(prefs, MemorySecretStore());
           final profile = sampleProfile();
           await store.save(profile);

@@ -61,6 +61,12 @@ class SettingsScreen extends StatelessWidget {
             onChanged: (v) => s.highlightUpdates = v,
           ),
           SwitchListTile(
+            title: Text(l10n.compactRows),
+            subtitle: Text(l10n.compactRowsHint),
+            value: s.compact,
+            onChanged: (v) => s.compact = v,
+          ),
+          SwitchListTile(
             title: Text(l10n.readableTimestamps),
             subtitle: Text(l10n.showTheDateNextToNumbers),
             value: s.showDates,

@@ -733,7 +733,7 @@ abstract class AppLocalizations {
   /// No description provided for @recordingState.
   ///
   /// In en, this message translates to:
-  /// **'recording'**
+  /// **'Recording'**
   String get recordingState;
 
   /// No description provided for @repeatOnce.
@@ -1101,6 +1101,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'MQTT can\'t carry a message this large.'**
   String get messageTooLarge;
+
+  /// No description provided for @compactRows.
+  ///
+  /// In en, this message translates to:
+  /// **'Compact rows'**
+  String get compactRows;
+
+  /// No description provided for @compactRowsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'One line per topic and message, so more fits on the screen'**
+  String get compactRowsHint;
+
+  /// No description provided for @formatShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Format'**
+  String get formatShort;
+
+  /// No description provided for @placeholderShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Placeholder'**
+  String get placeholderShort;
+
+  /// No description provided for @repeatMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat…'**
+  String get repeatMenu;
+
+  /// No description provided for @repeatTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat this message'**
+  String get repeatTitle;
+
+  /// No description provided for @repeatExplained.
+  ///
+  /// In en, this message translates to:
+  /// **'Sends it again and again until you stop it. Changes you make later are not picked up.'**
+  String get repeatExplained;
+
+  /// No description provided for @savedMessagesEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Save a message to send it again later with one tap.'**
+  String get savedMessagesEmpty;
+
+  /// No description provided for @toolsNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Now'**
+  String get toolsNow;
+
+  /// No description provided for @toolsFindProblem.
+  ///
+  /// In en, this message translates to:
+  /// **'Find a problem'**
+  String get toolsFindProblem;
+
+  /// No description provided for @toolsLookAtData.
+  ///
+  /// In en, this message translates to:
+  /// **'Look at data'**
+  String get toolsLookAtData;
+
+  /// No description provided for @toolsWatchRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'Watch and record'**
+  String get toolsWatchRecord;
+
+  /// No description provided for @toolsAutomate.
+  ///
+  /// In en, this message translates to:
+  /// **'Send automatically'**
+  String get toolsAutomate;
+
+  /// No description provided for @exportEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'The stream is empty'**
+  String get exportEmpty;
+
+  /// No description provided for @payloadEncoding.
+  ///
+  /// In en, this message translates to:
+  /// **'Payload format'**
+  String get payloadEncoding;
 
   /// No description provided for @theDeviceKeyIsNotValid.
   ///

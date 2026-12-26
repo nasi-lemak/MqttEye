@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/formatters.dart';
 import '../../core/payload_codec.dart';
@@ -6,8 +7,10 @@ import '../../core/topic_matcher.dart';
 import '../../models/mqtt_message.dart';
 import '../../services/broker_session.dart';
 import '../../services/session_view.dart';
+import '../../services/app_settings.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/payload_line.dart';
 import '../widgets/publish_safety.dart';
 import 'message_sheet.dart';
 import '../../l10n/l10n.dart';
@@ -398,6 +401,15 @@ class _StreamItem extends StatelessWidget {
       color: scheme.onSurfaceVariant,
     );
     final delivery = m.outgoing ? describeDelivery(m) : null;
+    final title = name != null
+        ? theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600)
+        : AppTheme.mono(
+            context,
+            size: 13,
+            weight: FontWeight.w600,
+            color: scheme.onSurface,
+          );
+    final compact = context.select<AppSettings, bool>((s) => s.compact);
     return InkWell(
       onTap: onTap,
       child: Container(
@@ -409,7 +421,12 @@ class _StreamItem extends StatelessWidget {
               : null,
           border: Border(bottom: BorderSide(color: scheme.outlineVariant)),
         ),
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+        padding: EdgeInsets.fromLTRB(
+          12,
+          compact ? 10 : 8,
+          12,
+          compact ? 10 : 8,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -425,23 +442,19 @@ class _StreamItem extends StatelessWidget {
                   const SizedBox(width: 4),
                 ],
                 Expanded(
-                  child: Text(
-                    name ?? m.topic,
-                    // The end of a topic says most, so give it two lines
-                    // rather than cutting it off.
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: name != null
-                        ? theme.textTheme.bodyMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          )
-                        : AppTheme.mono(
-                            context,
-                            size: 13,
-                            weight: FontWeight.w600,
-                            color: scheme.onSurface,
-                          ),
-                  ),
+                  // The end of a topic says most, so give it two lines
+                  // rather than cutting it off.
+                  child: compact
+                      ? NameAndValue(
+                          name: TopicText(name ?? m.topic, style: title),
+                          value: PayloadLine(m, size: 12.5),
+                        )
+                      : Text(
+                          name ?? m.topic,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: title,
+                        ),
                 ),
                 const SizedBox(width: 8),
                 if (delivery != null) ...[
@@ -454,24 +467,13 @@ class _StreamItem extends StatelessWidget {
                   const SizedBox(width: 6),
                 ],
                 if (m.retain) ...[const RetainTag(), const SizedBox(width: 6)],
-                Text(Fmt.time(m.timestamp), style: small),
+                Text(Fmt.time(m.timestamp, millis: !compact), style: small),
               ],
             ),
-            const SizedBox(height: 2),
-            Text(
-              m.decoded.isEmpty
-                  ? m.retain
-                        ? l10n.emptyDeletesTheRetainedMessage
-                        : l10n.emptyPlaceholder
-                  : PayloadCodec.preview(m.decoded, m.payload, maxLength: 240),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: AppTheme.mono(
-                context,
-                size: 12.5,
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
+            if (!compact) ...[
+              const SizedBox(height: 2),
+              PayloadLine(m, maxLines: 2),
+            ],
           ],
         ),
       ),

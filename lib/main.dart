@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -43,6 +45,11 @@ Future<void> main() async {
   unawaited(Exporter.cleanUp());
   final background = BackgroundConnection(sessions, settings);
   NetworkWatch(sessions);
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks([
+      'IBM Plex',
+    ], await rootBundle.loadString('assets/fonts/OFL.txt'));
+  });
   final appLock = AppLock(settings)..attach();
 
   runApp(

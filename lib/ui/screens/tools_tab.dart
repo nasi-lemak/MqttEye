@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/formatters.dart';
 import '../../core/payload_codec.dart';
 import '../../l10n/l10n.dart';
+import '../../services/app_settings.dart';
 import '../../services/broker_session.dart';
 import '../../services/exporter.dart';
 import '../theme.dart';
@@ -43,24 +45,35 @@ class ToolsTab extends StatelessWidget {
         final failing = s.checkFailures.length;
         final refused = s.refusedSubscriptions.length;
         final responders = s.responders.where((r) => r.enabled).length;
-        String count(int n, String hint, String Function(num) text) =>
-            n == 0 ? hint : text(n);
+        String? count(int n, String Function(num) text) =>
+            n == 0 ? null : text(n);
 
         final groups = <(String, List<_Tool>)>[
           (
-            l.toolsInvestigate,
+            l.toolsFindProblem,
             [
-              _Tool(
-                Icons.insights,
-                l.statistics,
-                l.statisticsHint,
-                (_) => StatsScreen(session: s),
-              ),
+              if (live && !s.profile.isDemo)
+                _Tool(
+                  Icons.network_check,
+                  l.checkConnection,
+                  l.checkConnectionHint,
+                  (_) => DiagnosticsScreen(profile: s.profile),
+                ),
               _Tool(
                 Icons.sensors_off_outlined,
                 l.quietTopics,
                 l.quietTopicsHint,
                 (_) => QuietTopicsScreen(session: s),
+              ),
+              _Tool(
+                Icons.rule,
+                l.payloadChecks,
+                l.payloadChecksHint,
+                (_) => ChecksScreen(session: s),
+                status: failing > 0
+                    ? l10n.topicTopicsFailing(failing)
+                    : count(s.checks.length, l.checkCount),
+                attention: failing > 0,
               ),
               _Tool(
                 Icons.difference_outlined,
@@ -69,11 +82,16 @@ class ToolsTab extends StatelessWidget {
                 (_) => BaselinesScreen(session: s),
               ),
               _Tool(
-                Icons.stacked_line_chart,
-                l.compareTopics,
-                l.compareTopicsHint,
-                (_) => CompareScreen(session: s),
+                Icons.insights,
+                l.statistics,
+                l.statisticsHint,
+                (_) => StatsScreen(session: s),
               ),
+            ],
+          ),
+          (
+            l.toolsLookAtData,
+            [
               _Tool(
                 Icons.table_chart_outlined,
                 l.tableView,
@@ -81,62 +99,49 @@ class ToolsTab extends StatelessWidget {
                 (_) => TableScreen(session: s),
               ),
               _Tool(
+                Icons.stacked_line_chart,
+                l.compareTopics,
+                l.compareTopicsHint,
+                (_) => CompareScreen(session: s),
+              ),
+              _Tool(
                 Icons.map_outlined,
                 l.mapView,
                 l.mapViewHint,
                 (_) => MapScreen(session: s),
               ),
-              if (live && !s.profile.isDemo)
-                _Tool(
-                  Icons.network_check,
-                  l.checkConnection,
-                  l.checkConnectionHint,
-                  (_) => DiagnosticsScreen(profile: s.profile),
-                ),
             ],
           ),
           (
-            l.toolsWatch,
+            l.toolsWatchRecord,
             [
               _Tool(
                 Icons.notifications_none,
                 l.alerts,
-                s.unseenAlerts > 0
-                    ? l10n.newLabel4(s.unseenAlerts)
-                    : count(enabledAlerts, l.alertsHint, l.activeRules),
+                l.alertsHint,
                 (_) => AlertsScreen(
                   session: s,
                   initialTab: s.unseenAlerts > 0 ? 1 : 0,
                 ),
+                status: s.unseenAlerts > 0
+                    ? l10n.newLabel4(s.unseenAlerts)
+                    : count(enabledAlerts, l.activeRules),
                 attention: s.unseenAlerts > 0,
               ),
-              _Tool(
-                Icons.rule,
-                l.payloadChecks,
-                failing > 0
-                    ? l10n.topicTopicsFailing(failing)
-                    : count(s.checks.length, l.payloadChecksHint, l.checkCount),
-                (_) => ChecksScreen(session: s),
-                attention: failing > 0,
-              ),
-            ],
-          ),
-          (
-            l.toolsRecord,
-            [
               if (live)
                 _Tool.action(
                   s.isRecording
                       ? Icons.stop_circle_outlined
                       : Icons.fiber_manual_record_outlined,
                   s.isRecording ? l.stopRecording : l.startRecording,
-                  s.isRecording
+                  l.recordingHint,
+                  (c) => toggleRecording(c, s),
+                  status: s.isRecording
                       ? l10n.messageMessages2(
                           s.recording!.messages,
                           PayloadCodec.formatBytes(s.recording!.bytes),
                         )
-                      : l.recordingHint,
-                  (c) => toggleRecording(c, s),
+                      : null,
                 ),
               if (live)
                 _Tool(
@@ -148,36 +153,38 @@ class ToolsTab extends StatelessWidget {
               _Tool.action(
                 Icons.ios_share,
                 l.exportMessages,
-                s.streamLength == 0
-                    ? l.exportMessagesHint
-                    : l10n.messagesJsonOrCsv(Fmt.compact(s.streamLength)),
+                l.exportMessagesHint,
                 (c) => exportStream(c, s),
+                status: s.streamLength == 0
+                    ? null
+                    : l10n.messageMessages(
+                        Fmt.compact(s.streamLength),
+                        s.streamLength,
+                      ),
               ),
             ],
           ),
           if (live)
             (
-              l.toolsSimulate,
+              l.toolsAutomate,
               [
                 _Tool(
                   Icons.playlist_play,
                   l.sequences,
-                  s.runningSequence != null
-                      ? l10n.running(s.runningSequence!.name)
-                      : count(
-                          s.sequences.length,
-                          l.sequencesHint,
-                          l.sequenceCount,
-                        ),
+                  l.sequencesHint,
                   (_) => SequencesScreen(session: s),
+                  status: s.runningSequence != null
+                      ? l10n.running(s.runningSequence!.name)
+                      : count(s.sequences.length, l.sequenceCount),
                 ),
                 _Tool(
                   Icons.quickreply_outlined,
                   l.autoResponders,
-                  s.respondersPaused && responders > 0
-                      ? l10n.pausedReady(responders)
-                      : count(responders, l.autoRespondersHint, l.activeCount),
+                  l.autoRespondersHint,
                   (_) => RespondersScreen(session: s),
+                  status: s.respondersPaused && responders > 0
+                      ? l10n.pausedReady(responders)
+                      : count(responders, l.activeCount),
                 ),
               ],
             ),
@@ -188,17 +195,17 @@ class ToolsTab extends StatelessWidget {
                 _Tool(
                   Icons.filter_alt_outlined,
                   l.subscriptions,
-                  refused > 0
-                      ? l10n.refusedByTheBroker(refused)
-                      : l.subscriptionsHint,
+                  l.subscriptionsHint,
                   (_) => SubscriptionsScreen(session: s),
+                  status: refused > 0 ? l10n.refusedByTheBroker(refused) : null,
                   attention: refused > 0,
                 ),
               _Tool(
                 Icons.data_object,
                 l.payloadDecoders,
-                count(s.decoders.length, l.payloadDecodersHint, l.decoderCount),
+                l.payloadDecodersHint,
                 (_) => DecodersScreen(session: s),
+                status: count(s.decoders.length, l.decoderCount),
               ),
               if (live)
                 _Tool(
@@ -256,20 +263,26 @@ class _Tool {
   _Tool(
     this.icon,
     this.title,
-    this.subtitle,
+    this.hint,
     WidgetBuilder screen, {
+    this.status,
     this.attention = false,
   }) : opens = true,
        run = ((context) =>
            Navigator.push(context, MaterialPageRoute<void>(builder: screen)));
 
-  _Tool.action(this.icon, this.title, this.subtitle, this.run)
+  _Tool.action(this.icon, this.title, this.hint, this.run, {this.status})
     : attention = false,
       opens = false;
 
   final IconData icon;
   final String title;
-  final String subtitle;
+
+  /// What it is for.
+  final String hint;
+
+  /// What it is doing now, if anything.
+  final String? status;
   final bool attention;
   final bool opens;
   final void Function(BuildContext context) run;
@@ -282,26 +295,59 @@ class _ToolRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return ListTile(
-      leading: Icon(tool.icon, color: theme.colorScheme.onSurfaceVariant),
-      title: Text(tool.title),
-      subtitle: Text(
-        tool.subtitle,
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: tool.attention
-              ? context.colors.danger
-              : theme.colorScheme.onSurfaceVariant,
-          fontWeight: tool.attention ? FontWeight.w600 : null,
+    final scheme = theme.colorScheme;
+    final compact = context.select<AppSettings, bool>((s) => s.compact);
+    return InkWell(
+      onTap: () => tool.run(context),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: compact ? 44 : 56),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 6, 12, 6),
+          child: Row(
+            children: [
+              Icon(tool.icon, size: 22, color: scheme.onSurfaceVariant),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(tool.title, style: theme.textTheme.bodyLarge),
+                    if (!compact)
+                      Text(
+                        tool.hint,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (tool.status case final status?) ...[
+                const SizedBox(width: 12),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 132),
+                  child: Text(
+                    status,
+                    textAlign: TextAlign.end,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: tool.attention
+                          ? context.colors.danger
+                          : scheme.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(width: 6),
+              if (tool.opens)
+                Icon(Icons.chevron_right, size: 20, color: scheme.outline)
+              else
+                const SizedBox(width: 20),
+            ],
+          ),
         ),
       ),
-      trailing: tool.opens
-          ? Icon(
-              Icons.chevron_right,
-              size: 20,
-              color: theme.colorScheme.outline,
-            )
-          : null,
-      onTap: () => tool.run(context),
     );
   }
 }

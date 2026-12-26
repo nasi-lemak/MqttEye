@@ -367,7 +367,7 @@ class AppLocalizationsMs extends AppLocalizations {
   String get offShort => 'dimatikan';
 
   @override
-  String get recordingState => 'merakam';
+  String get recordingState => 'Merakam';
 
   @override
   String get repeatOnce => 'sekali';
@@ -605,6 +605,54 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get messageTooLarge =>
       'MQTT tidak dapat menghantar mesej sebesar ini.';
+
+  @override
+  String get compactRows => 'Baris padat';
+
+  @override
+  String get compactRowsHint =>
+      'Satu baris bagi setiap topik dan mesej supaya lebih banyak muat pada skrin';
+
+  @override
+  String get formatShort => 'Format';
+
+  @override
+  String get placeholderShort => 'Pemegang tempat';
+
+  @override
+  String get repeatMenu => 'Ulang…';
+
+  @override
+  String get repeatTitle => 'Ulang mesej ini';
+
+  @override
+  String get repeatExplained =>
+      'Menghantarnya berulang kali sehingga anda berhentikannya. Perubahan selepas itu tidak diambil kira.';
+
+  @override
+  String get savedMessagesEmpty =>
+      'Simpan mesej untuk menghantarnya semula kemudian dengan satu ketikan.';
+
+  @override
+  String get toolsNow => 'Sekarang';
+
+  @override
+  String get toolsFindProblem => 'Cari masalah';
+
+  @override
+  String get toolsLookAtData => 'Lihat data';
+
+  @override
+  String get toolsWatchRecord => 'Pantau dan rakam';
+
+  @override
+  String get toolsAutomate => 'Hantar secara automatik';
+
+  @override
+  String get exportEmpty => 'Strim kosong';
+
+  @override
+  String get payloadEncoding => 'Format payload';
 
   @override
   String get theDeviceKeyIsNotValid => 'Kunci peranti bukan Base64 yang sah';

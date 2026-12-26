@@ -123,34 +123,12 @@ class _SessionScreenState extends State<SessionScreen> {
         !session.isReplay &&
         (view.tab == WorkspaceTab.topics || view.tab == WorkspaceTab.stream);
 
-    final Widget content = Column(
+    final Widget content = IndexedStack(
+      index: view.tab,
       children: [
-        ListenableBuilder(
-          listenable: session,
-          builder: (context, _) => _ConnectionStrip(session: session),
-        ),
-        if (canPause && view.pausedAt != null)
-          StatusStrip(
-            icon: Icons.pause,
-            color: Theme.of(context).colorScheme.primary,
-            text: l10n.pausedAtStillReceiving(
-              Fmt.time(view.pausedAt!, millis: false),
-            ),
-            action: TextButton(
-              onPressed: view.resume,
-              child: Text(l10n.resume),
-            ),
-          ),
-        Expanded(
-          child: IndexedStack(
-            index: view.tab,
-            children: [
-              // Hidden tabs stop rebuilding on every incoming message.
-              for (var i = 0; i < tabs.length; i++)
-                TickerMode(enabled: i == view.tab, child: tabs[i]),
-            ],
-          ),
-        ),
+        // Hidden tabs stop rebuilding on every incoming message.
+        for (var i = 0; i < tabs.length; i++)
+          TickerMode(enabled: i == view.tab, child: tabs[i]),
       ],
     );
 
@@ -159,6 +137,7 @@ class _SessionScreenState extends State<SessionScreen> {
       child: Scaffold(
         appBar: AppBar(
           titleSpacing: 0,
+          toolbarHeight: size.height < 480 ? 48 : null,
           title: BrokerTitle(session: session),
           actions: [
             _AlertsButton(session: session),
@@ -217,39 +196,60 @@ class _SessionScreenState extends State<SessionScreen> {
             ],
           ),
         ),
-        // What publishes or records by itself stands at the bottom: within
-        // reach, above messages at the bottom, and without moving the buttons
-        // of the page when it appears.
+        // Everything about the state of the connection stands at the bottom:
+        // within reach, and without pushing the page down when it appears.
         bottomNavigationBar: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (!session.isReplay)
-              SafeArea(
-                top: false,
-                bottom: wide,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
+            SafeArea(
+              top: false,
+              bottom: wide,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // What comes and goes by itself is on top, so that the
+                  // buttons below it stay where they are.
+                  ListenableBuilder(
+                    listenable: session,
+                    builder: (context, _) => _ConnectionStrip(session: session),
+                  ),
+                  if (canPause && view.pausedAt != null)
+                    StatusStrip(
+                      icon: Icons.pause,
+                      color: Theme.of(context).colorScheme.primary,
+                      text: l10n.pausedAtStillReceiving(
+                        Fmt.time(view.pausedAt!, millis: false),
+                      ),
+                      action: TextButton(
+                        onPressed: view.resume,
+                        child: Text(l10n.resume),
+                      ),
+                    ),
+                  if (!session.isReplay) ...[
                     UnlockedBar(session: session),
                     AutomationBar(session: session),
                     _RecordingStrip(session: session),
                   ],
-                ),
+                ],
               ),
+            ),
             if (!wide)
               MediaQuery.withClampedTextScaling(
                 // Five labels share the width; larger text would wrap inside
                 // the words. The icons carry tooltips and semantics.
                 maxScaleFactor: 1.2,
                 child: NavigationBarTheme(
-                  data: size.width >= 360
-                      ? NavigationBarTheme.of(context)
-                      : NavigationBarTheme.of(context).copyWith(
-                          labelTextStyle: WidgetStatePropertyAll(
-                            Theme.of(context).textTheme.labelSmall
-                                ?.copyWith(fontSize: 10, letterSpacing: 0),
-                          ),
-                        ),
+                  data: NavigationBarTheme.of(context).copyWith(
+                    labelTextStyle: WidgetStateProperty.resolveWith((states) {
+                      final style = NavigationBarTheme.of(context)
+                          .labelTextStyle
+                          ?.resolve(states);
+                      final scale = MediaQuery.textScalerOf(context).scale(1);
+                      return size.width >= 360 * scale.clamp(1, 1.2)
+                          ? style
+                          : style?.copyWith(fontSize: 10);
+                    }),
+                  ),
                   child: NavigationBar(
                     selectedIndex: view.tab,
                     onDestinationSelected: (i) => view.tab = i,
@@ -688,7 +688,7 @@ class _RecordingStrip extends StatelessWidget {
   );
 }
 
-/// Connection problems and what to do about them, under the app bar.
+/// Connection problems and what to do about them.
 class _ConnectionStrip extends StatefulWidget {
   const _ConnectionStrip({required this.session});
   final BrokerSession session;

@@ -581,6 +581,51 @@ class AppLocalizationsZh extends AppLocalizations {
   String get messageTooLarge => 'MQTT 无法传输这么大的消息。';
 
   @override
+  String get compactRows => '紧凑显示';
+
+  @override
+  String get compactRowsHint => '每个主题和消息只占一行，屏幕上能显示更多';
+
+  @override
+  String get formatShort => '格式化';
+
+  @override
+  String get placeholderShort => '占位符';
+
+  @override
+  String get repeatMenu => '重复发送…';
+
+  @override
+  String get repeatTitle => '重复发送此消息';
+
+  @override
+  String get repeatExplained => '会一直重复发送，直到您停止。之后的修改不会生效。';
+
+  @override
+  String get savedMessagesEmpty => '保存消息后，以后轻点一下即可再次发送。';
+
+  @override
+  String get toolsNow => '当前';
+
+  @override
+  String get toolsFindProblem => '排查问题';
+
+  @override
+  String get toolsLookAtData => '查看数据';
+
+  @override
+  String get toolsWatchRecord => '监视与录制';
+
+  @override
+  String get toolsAutomate => '自动发送';
+
+  @override
+  String get exportEmpty => '消息流为空';
+
+  @override
+  String get payloadEncoding => '载荷格式';
+
+  @override
   String get theDeviceKeyIsNotValid => '设备密钥不是有效的 Base64';
 
   @override

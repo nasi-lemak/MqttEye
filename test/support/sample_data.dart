@@ -27,6 +27,13 @@ Future<void> loadFonts() async {
     '$fonts/Roboto-Medium.ttf',
     '$fonts/Roboto-Bold.ttf',
   ]);
+  await loadFont('Plex Sans', [
+    for (final w in ['Regular', 'Medium', 'SemiBold'])
+      'assets/fonts/IBMPlexSans-$w.ttf',
+  ]);
+  await loadFont('Plex Mono', [
+    for (final w in ['Regular', 'SemiBold']) 'assets/fonts/IBMPlexMono-$w.ttf',
+  ]);
   await loadFont('MaterialIcons', ['$fonts/MaterialIcons-Regular.otf']);
   final mono =
       Platform.environment['MQTTEYE_MONO_FONT'] ??

@@ -144,18 +144,26 @@ class AppTheme {
     inversePrimary: _accentLight,
   );
 
-  static ThemeData light() => _build(lightScheme, AppColors.light);
-  static ThemeData dark() => _build(darkScheme, AppColors.dark);
+  /// [contrast] draws a line around every field, for people who asked their
+  /// phone for more contrast.
+  static ThemeData light({bool contrast = false}) =>
+      _build(lightScheme, AppColors.light, contrast);
+  static ThemeData dark({bool contrast = false}) =>
+      _build(darkScheme, AppColors.dark, contrast);
 
-  static ThemeData _build(ColorScheme scheme, AppColors colors) {
+  static ThemeData _build(ColorScheme scheme, AppColors colors, bool contrast) {
     final base = ThemeData(
       colorScheme: scheme,
       useMaterial3: true,
       visualDensity: VisualDensity.standard,
       splashFactory: InkSparkle.splashFactory,
+      fontFamily: 'Plex Sans',
     );
     final border = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(Corner.control),
+    );
+    OutlineInputBorder line(Color color, [double width = 1]) => _FilledBorder(
+      borderSide: BorderSide(color: color, width: width),
     );
     final text = base.textTheme;
     return base.copyWith(
@@ -192,13 +200,16 @@ class AppTheme {
         space: 1,
       ),
       inputDecorationTheme: InputDecorationTheme(
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(Corner.control),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(Corner.control),
-          borderSide: BorderSide(color: scheme.outline),
-        ),
+        // A field is an area to write in, not a frame: only the one in use and
+        // the one with an error have a line around them.
+        filled: true,
+        fillColor: scheme.surfaceContainerHigh,
+        border: line(contrast ? scheme.outline : Colors.transparent),
+        enabledBorder: line(contrast ? scheme.outline : Colors.transparent),
+        disabledBorder: line(Colors.transparent),
+        focusedBorder: line(scheme.primary, 2),
+        errorBorder: line(scheme.error),
+        focusedErrorBorder: line(scheme.error, 2),
         isDense: true,
         helperMaxLines: 3,
         errorMaxLines: 3,
@@ -237,12 +248,42 @@ class AppTheme {
         height: 64,
         elevation: 0,
         backgroundColor: scheme.surfaceContainer,
-        indicatorColor: scheme.primaryContainer,
+        indicatorColor: Colors.transparent,
+        iconTheme: WidgetStateProperty.resolveWith(
+          (s) => IconThemeData(
+            size: 24,
+            color: s.contains(WidgetState.selected)
+                ? scheme.primary
+                : scheme.onSurfaceVariant,
+          ),
+        ),
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (s) => text.labelMedium?.copyWith(
+            letterSpacing: 0,
+            color: s.contains(WidgetState.selected)
+                ? scheme.primary
+                : scheme.onSurfaceVariant,
+            fontWeight: s.contains(WidgetState.selected)
+                ? FontWeight.w600
+                : FontWeight.w400,
+          ),
+        ),
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
       ),
       navigationRailTheme: NavigationRailThemeData(
         backgroundColor: scheme.surfaceContainer,
-        indicatorColor: scheme.primaryContainer,
+        indicatorColor: Colors.transparent,
+        selectedIconTheme: IconThemeData(color: scheme.primary),
+        unselectedIconTheme: IconThemeData(color: scheme.onSurfaceVariant),
+        selectedLabelTextStyle: text.labelMedium?.copyWith(
+          letterSpacing: 0,
+          color: scheme.primary,
+          fontWeight: FontWeight.w600,
+        ),
+        unselectedLabelTextStyle: text.labelMedium?.copyWith(
+          letterSpacing: 0,
+          color: scheme.onSurfaceVariant,
+        ),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: scheme.surfaceContainerHigh,
@@ -278,8 +319,9 @@ class AppTheme {
     Color? color,
     FontWeight? weight,
   }) => TextStyle(
-    fontFamily: 'monospace',
-    fontFamilyFallback: const ['Menlo', 'Roboto Mono', 'Courier'],
+    fontFamily: 'Plex Mono',
+    // For what Plex Mono lacks, such as Chinese.
+    fontFamilyFallback: const ['monospace', 'Menlo', 'Roboto Mono'],
     fontSize: size ?? 13,
     color: color,
     fontWeight: weight,
@@ -288,6 +330,39 @@ class AppTheme {
 
   /// Syntax colours for JSON highlighting.
   static JsonColors jsonColors(BuildContext context) => context.colors.json;
+}
+
+/// Like an outlined field, but with the label inside: there is no line for it
+/// to sit on.
+class _FilledBorder extends OutlineInputBorder {
+  const _FilledBorder({super.borderSide})
+    : super(
+        borderRadius: const BorderRadius.all(Radius.circular(Corner.control)),
+      );
+
+  @override
+  bool get isOutline => false;
+
+  @override
+  _FilledBorder copyWith({
+    BorderSide? borderSide,
+    BorderRadius? borderRadius,
+    double? gapPadding,
+  }) => _FilledBorder(borderSide: borderSide ?? this.borderSide);
+
+  @override
+  _FilledBorder scale(double t) =>
+      _FilledBorder(borderSide: borderSide.scale(t));
+
+  @override
+  ShapeBorder? lerpFrom(ShapeBorder? a, double t) => a is _FilledBorder
+      ? _FilledBorder(borderSide: BorderSide.lerp(a.borderSide, borderSide, t))
+      : super.lerpFrom(a, t);
+
+  @override
+  ShapeBorder? lerpTo(ShapeBorder? b, double t) => b is _FilledBorder
+      ? _FilledBorder(borderSide: BorderSide.lerp(borderSide, b.borderSide, t))
+      : super.lerpTo(b, t);
 }
 
 class JsonColors {

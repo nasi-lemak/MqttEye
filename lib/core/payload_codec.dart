@@ -245,6 +245,68 @@ class PayloadCodec {
     caseSensitive: false,
   );
 
+  /// The fields of a JSON object with short values, for a list; null for
+  /// everything else. What was measured comes first, timestamps and sequence
+  /// numbers last.
+  static List<(String, String)>? fields(DecodedPayload d, {int limit = 12}) {
+    if (!d.isJson || (d.text?.length ?? 0) >= 16 * 1024) return null;
+    var json = d.json;
+    if (json is! Map || json.isEmpty) return null;
+    if (d.decoder == 'Sparkplug B' && json['metrics'] is Map) {
+      final metrics = json['metrics'] as Map;
+      if (metrics.isNotEmpty) json = metrics;
+    }
+    final all = _leaves(json).toList();
+    return [
+      for (final e in [
+        ...all.where((e) => !_bookkeeping.hasMatch(e.key)),
+        ...all.where((e) => _bookkeeping.hasMatch(e.key)),
+      ].take(limit))
+        (e.key, _short(e.value)),
+    ];
+  }
+
+  /// `{"Time": …, "ENERGY": {"Power": 156}}` is about the power: groups are
+  /// opened one level, and named only where there are several to tell apart.
+  static Iterable<MapEntry<String, Object?>> _leaves(Map json) sync* {
+    final groups = json.values.where((v) => v is Map && v.isNotEmpty).length;
+    for (final e in json.entries) {
+      final v = e.value;
+      if (v is! Map || v.isEmpty) {
+        yield MapEntry('${e.key}', v);
+        continue;
+      }
+      for (final inner in v.entries) {
+        yield MapEntry(
+          groups == 1 && !json.containsKey(inner.key)
+              ? '${inner.key}'
+              : '${e.key}.${inner.key}',
+          inner.value,
+        );
+      }
+    }
+  }
+
+  static String _short(Object? v) {
+    String cut(String s) => s.length > 40 ? '${s.substring(0, 40)}…' : s;
+    return switch (v) {
+      null => 'null',
+      '' => '""',
+      String() => cut(v.replaceAll(RegExp(r'\s+'), ' ')),
+      List() when v.isEmpty => '[]',
+      List() when v.length <= 4 && v.every((e) => e is! Map && e is! List) =>
+        cut('[${v.map(_short).join(' ')}]'),
+      // How many there are; opening the message shows them.
+      List() => '[${v.length}]',
+      Map() when v.isEmpty => '{}',
+      Map()
+          when v.length <= 3 && v.values.every((e) => e is num || e is bool) =>
+        cut('{${v.entries.map((e) => '${e.key} ${e.value}').join(' ')}}'),
+      Map() => '{${v.length}}',
+      _ => '$v',
+    };
+  }
+
   /// Like [preview], for a single line in a list: what was measured comes
   /// first, timestamps and sequence numbers last.
   static String summary(

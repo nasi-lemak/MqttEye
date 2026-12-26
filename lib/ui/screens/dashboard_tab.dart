@@ -16,6 +16,7 @@ import '../../services/broker_session.dart';
 import '../../services/mqtt_transport.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/payload_line.dart';
 import '../widgets/gauge.dart';
 import '../widgets/publish_safety.dart';
 import '../widgets/value_chart.dart';
@@ -119,35 +120,13 @@ class _DashboardTabState extends State<DashboardTab> {
                       padding: const EdgeInsets.fromLTRB(pad, 8, pad, 16),
                       children: [
                         if (!widget.kiosk)
-                          Row(
+                          OverflowBar(
+                            alignment: MainAxisAlignment.end,
                             children: [
-                              Expanded(
-                                child: Text(
-                                  l10n.tileTiles(tiles.length),
-                                  style: Theme.of(context).textTheme.bodySmall,
-                                ),
-                              ),
-                              if (pages.length == 1 && !_editing)
-                                IconButton(
-                                  tooltip: l10n.addPage,
-                                  icon: const Icon(Icons.post_add),
-                                  onPressed: () => _addPage(context),
-                                ),
-                              IconButton(
-                                tooltip: l10n.addTile,
-                                icon: const Icon(Icons.add),
+                              TextButton.icon(
                                 onPressed: _edit,
-                              ),
-                              IconButton(
-                                tooltip: l10n.fullScreenKiosk,
-                                icon: const Icon(Icons.fullscreen),
-                                onPressed: () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) =>
-                                        KioskScreen(session: session),
-                                  ),
-                                ),
+                                icon: const Icon(Icons.add, size: 18),
+                                label: Text(l10n.addTile),
                               ),
                               TextButton.icon(
                                 onPressed: () =>
@@ -157,6 +136,25 @@ class _DashboardTabState extends State<DashboardTab> {
                                   size: 18,
                                 ),
                                 label: Text(_editing ? l10n.done : l10n.edit),
+                              ),
+                              PopupMenuButton<VoidCallback>(
+                                onSelected: (run) => run(),
+                                itemBuilder: (_) => [
+                                  PopupMenuItem(
+                                    value: () => Navigator.push(
+                                      context,
+                                      MaterialPageRoute<void>(
+                                        builder: (_) =>
+                                            KioskScreen(session: session),
+                                      ),
+                                    ),
+                                    child: Text(l10n.fullScreenKiosk),
+                                  ),
+                                  PopupMenuItem(
+                                    value: () => _addPage(context),
+                                    child: Text(l10n.addPage),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
@@ -548,12 +546,7 @@ class _ValueBody extends StatelessWidget {
                     ),
                   ),
                 )
-              : Text(
-                  PayloadCodec.preview(m!.decoded, m.payload, maxLength: 160),
-                  maxLines: 4,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTheme.mono(context, size: 12),
-                ),
+              : PayloadLine(m!, maxLines: 4, size: 12.5),
         ),
         if (series.length >= 2)
           Sparkline(

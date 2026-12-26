@@ -119,9 +119,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: SingleChildScrollView(
-            child: PublishForm(session: s, replyTo: request),
-          ),
+          body: PublishForm(session: s, replyTo: request),
         ),
       ),
     );

@@ -227,7 +227,7 @@ void main() {
       find.widgetWithText(TextField, 'Payload'),
       '{\n  "state": "ON",\n  "brightness": 200,\n  "sent_at": {{timestamp}}\n}',
     );
-    await tester.tap(find.text('Write as Text'));
+    await tester.tap(find.byTooltip('Payload format'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Write as JSON').last);
     await tester.pumpAndSettle();

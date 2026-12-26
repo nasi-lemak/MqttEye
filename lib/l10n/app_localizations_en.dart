@@ -412,7 +412,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get offShort => 'off';
 
   @override
-  String get recordingState => 'recording';
+  String get recordingState => 'Recording';
 
   @override
   String get repeatOnce => 'once';
@@ -655,6 +655,54 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get messageTooLarge => 'MQTT can\'t carry a message this large.';
+
+  @override
+  String get compactRows => 'Compact rows';
+
+  @override
+  String get compactRowsHint =>
+      'One line per topic and message, so more fits on the screen';
+
+  @override
+  String get formatShort => 'Format';
+
+  @override
+  String get placeholderShort => 'Placeholder';
+
+  @override
+  String get repeatMenu => 'Repeat…';
+
+  @override
+  String get repeatTitle => 'Repeat this message';
+
+  @override
+  String get repeatExplained =>
+      'Sends it again and again until you stop it. Changes you make later are not picked up.';
+
+  @override
+  String get savedMessagesEmpty =>
+      'Save a message to send it again later with one tap.';
+
+  @override
+  String get toolsNow => 'Now';
+
+  @override
+  String get toolsFindProblem => 'Find a problem';
+
+  @override
+  String get toolsLookAtData => 'Look at data';
+
+  @override
+  String get toolsWatchRecord => 'Watch and record';
+
+  @override
+  String get toolsAutomate => 'Send automatically';
+
+  @override
+  String get exportEmpty => 'The stream is empty';
+
+  @override
+  String get payloadEncoding => 'Payload format';
 
   @override
   String get theDeviceKeyIsNotValid => 'The device key is not valid Base64';

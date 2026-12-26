@@ -15,6 +15,7 @@ import '../../services/broker_session.dart';
 import '../../services/exporter.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/payload_line.dart';
 import 'export_screen.dart';
 import 'publish_tab.dart';
 import 'session_screen.dart';
@@ -144,7 +145,9 @@ class _TopicTreeTabState extends State<TopicTreeTab> {
   Widget build(BuildContext context) {
     final settings = context.watch<AppSettings>();
     // Rows grow with the font instead of clipping it.
-    _extent = MediaQuery.textScalerOf(context).scale(24) + 24;
+    _extent =
+        MediaQuery.textScalerOf(context).scale(24) +
+        (settings.compact ? 16 : 24);
     return LiveBuilder(
       listenable: session,
       builder: (context) {
@@ -181,6 +184,7 @@ class _TopicTreeTabState extends State<TopicTreeTab> {
                             pausedAt: session.view.pausedAt,
                             searching: _query.isNotEmpty,
                             highlight: settings.highlightUpdates && !paused,
+                            compact: settings.compact,
                             onToggle: () => setState(() {
                               session.tree.setRowExpanded(r, !r.node.expanded);
                               _recompute = true;
@@ -249,6 +253,16 @@ class _TopicTreeTabState extends State<TopicTreeTab> {
     final theme = Theme.of(context);
     final settings = context.watch<AppSettings>();
     final tree = session.tree;
+    // A phone on its side has width to spare, but no height.
+    final low = MediaQuery.sizeOf(context).height < 480;
+    final counts = Text(
+      '${l10n.topicCount(tree.topicCount, Fmt.compact(tree.topicCount))} · '
+      '${l10n.messageCount(tree.receivedMessages, Fmt.compact(tree.receivedMessages))}'
+      '${session.isConnected ? ' · ${session.stats.incomingRate(DateTime.now()).toStringAsFixed(1)}/s' : ''}',
+      style: theme.textTheme.bodySmall?.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 4, 4),
       child: Column(
@@ -263,6 +277,13 @@ class _TopicTreeTabState extends State<TopicTreeTab> {
                   onChanged: _setQuery,
                 ),
               ),
+              if (low) ...[
+                const SizedBox(width: 12),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 260),
+                  child: counts,
+                ),
+              ],
               PopupMenuButton<Object>(
                 icon: Icon(
                   Icons.sort,
@@ -275,6 +296,8 @@ class _TopicTreeTabState extends State<TopicTreeTab> {
                   _recompute = true;
                   if (v is TopicSort) {
                     settings.treeSort = v;
+                  } else if (v == 'compact') {
+                    settings.compact = !settings.compact;
                   } else {
                     session.tree.setExpandedAll(v == 'expand');
                   }
@@ -287,6 +310,12 @@ class _TopicTreeTabState extends State<TopicTreeTab> {
                       child: Text(s.label),
                     ),
                   const PopupMenuDivider(),
+                  CheckedPopupMenuItem(
+                    value: 'compact',
+                    checked: settings.compact,
+                    child: Text(l10n.compactRows),
+                  ),
+                  const PopupMenuDivider(),
                   PopupMenuItem(value: 'expand', child: Text(l10n.expandAll)),
                   PopupMenuItem(
                     value: 'collapse',
@@ -296,17 +325,11 @@ class _TopicTreeTabState extends State<TopicTreeTab> {
               ),
             ],
           ),
-          Padding(
-            padding: const EdgeInsets.only(top: 4, left: 4, right: 8),
-            child: Text(
-              '${l10n.topicCount(tree.topicCount, Fmt.compact(tree.topicCount))} · '
-              '${l10n.messageCount(tree.receivedMessages, Fmt.compact(tree.receivedMessages))}'
-              '${session.isConnected ? ' · ${session.stats.incomingRate(DateTime.now()).toStringAsFixed(1)}/s' : ''}',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+          if (!low)
+            Padding(
+              padding: const EdgeInsets.only(top: 4, left: 4, right: 8),
+              child: counts,
             ),
-          ),
           if (tree.messagesOnIgnoredTopics > 0)
             Padding(
               padding: const EdgeInsets.only(top: 4, left: 4, right: 8),
@@ -564,6 +587,7 @@ class _TopicRow extends StatefulWidget {
     required this.pausedAt,
     required this.searching,
     required this.highlight,
+    required this.compact,
     required this.onToggle,
     required this.onOpen,
     required this.onLongPress,
@@ -575,6 +599,9 @@ class _TopicRow extends StatefulWidget {
   final DateTime? pausedAt;
   final bool searching;
   final bool highlight;
+
+  /// Name and value on one line.
+  final bool compact;
   final VoidCallback onToggle;
   final VoidCallback onOpen;
   final VoidCallback onLongPress;
@@ -632,11 +659,54 @@ class _TopicRowState extends State<_TopicRow>
     final small = theme.textTheme.bodySmall?.copyWith(
       color: scheme.onSurfaceVariant,
     );
-    final value = last == null
-        ? (n.hasValue ? l10n.noLongerInMemory : null)
-        : last.decoded.isEmpty
-        ? l10n.emptyPlaceholder
-        : PayloadCodec.summary(last.decoded, last.payload, maxLength: 80);
+    final Widget? value = last == null
+        ? n.hasValue
+              ? Text(l10n.noLongerInMemory, style: small)
+              : null
+        : PayloadLine(last, size: 12.5, muted: muted);
+    final pinned = widget.session.isPinned(n.path);
+    final name = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(
+          child: TopicText(
+            alias ?? widget.row.label,
+            style: alias != null
+                ? theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  )
+                : AppTheme.mono(
+                    context,
+                    size: 13.5,
+                    color: scheme.onSurface,
+                    weight: n.hasValue ? FontWeight.w600 : null,
+                  ),
+          ),
+        ),
+        if (alias != null && !widget.compact) ...[
+          const SizedBox(width: 6),
+          Flexible(
+            child: TopicText(
+              widget.row.label,
+              style: AppTheme.mono(
+                context,
+                size: 11.5,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ],
+        if (pinned) ...[
+          const SizedBox(width: 4),
+          Icon(
+            Icons.push_pin,
+            size: 12,
+            color: scheme.onSurfaceVariant,
+            semanticLabel: l10n.onDashboard,
+          ),
+        ],
+      ],
+    );
     // Deep trees keep room for text: indentation stops growing.
     final indent = 14.0 * widget.row.depth.clamp(0, 8);
 
@@ -674,64 +744,15 @@ class _TopicRowState extends State<_TopicRow>
               else
                 const SizedBox(width: 40),
               Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: TopicText(
-                            alias ?? widget.row.label,
-                            style: alias != null
-                                ? theme.textTheme.bodyMedium?.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                  )
-                                : AppTheme.mono(
-                                    context,
-                                    size: 13.5,
-                                    color: scheme.onSurface,
-                                    weight: n.hasValue ? FontWeight.w600 : null,
-                                  ),
-                          ),
-                        ),
-                        if (alias != null) ...[
-                          const SizedBox(width: 6),
-                          Flexible(
-                            child: TopicText(
-                              widget.row.label,
-                              style: AppTheme.mono(
-                                context,
-                                size: 11.5,
-                                color: scheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ),
-                        ],
-                        if (widget.session.isPinned(n.path)) ...[
-                          const SizedBox(width: 4),
-                          Icon(
-                            Icons.push_pin,
-                            size: 12,
-                            color: scheme.onSurfaceVariant,
-                            semanticLabel: l10n.onDashboard,
-                          ),
-                        ],
-                      ],
-                    ),
-                    if (value != null)
-                      Text(
-                        value,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTheme.mono(
-                          context,
-                          size: 12.5,
-                          color: muted ? scheme.outline : scheme.primary,
-                        ),
+                child: widget.compact
+                    ? value == null
+                          ? Align(alignment: Alignment.centerLeft, child: name)
+                          : NameAndValue(name: name, value: value)
+                    : Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [name, ?value],
                       ),
-                  ],
-                ),
               ),
               const SizedBox(width: 8),
               if (last != null)

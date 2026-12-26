@@ -23,6 +23,7 @@ class AppSettings extends ChangeNotifier {
     'confirmDestructive',
     'defaultFormat',
     'showSysTopics',
+    'compact',
     'rememberValues',
     'keepScreenOn',
     'backgroundConnection',
@@ -58,6 +59,7 @@ class AppSettings extends ChangeNotifier {
           0,
           ThemeMode.values.length - 1,
         )];
+    _compact = _prefs.getBool('compact') ?? false;
     _language = _prefs.getString('language') ?? '';
     _historyPerTopic = _prefs.getInt('historyPerTopic') ?? 200;
     _streamLimit = _prefs.getInt('streamLimit') ?? 5000;
@@ -99,6 +101,16 @@ class AppSettings extends ChangeNotifier {
   late int _chartHistoryHours;
   late bool _appLock;
   late int _appLockGraceSeconds;
+
+  late bool _compact;
+
+  /// Lists show one line per entry instead of two.
+  bool get compact => _compact;
+  set compact(bool v) {
+    _compact = v;
+    _prefs.setBool('compact', v);
+    notifyListeners();
+  }
 
   /// Language code of `appLanguages`; empty follows the system.
   String get language => _language;

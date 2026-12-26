@@ -157,6 +157,8 @@ class _MqttEyeAppState extends State<MqttEyeApp> with WidgetsBindingObserver {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
+      highContrastTheme: AppTheme.light(contrast: true),
+      highContrastDarkTheme: AppTheme.dark(contrast: true),
       themeMode: mode,
       home: const ConnectionsScreen(),
       builder: widget.appLock == null

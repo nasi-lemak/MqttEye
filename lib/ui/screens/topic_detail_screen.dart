@@ -17,6 +17,7 @@ import '../../services/broker_session.dart';
 import '../../services/exporter.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/payload_line.dart';
 import '../widgets/publish_safety.dart';
 import '../widgets/diff_view.dart';
 import '../widgets/payload_view.dart';
@@ -468,14 +469,7 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
               ],
             ),
             const SizedBox(height: 2),
-            Text(
-              m.decoded.isEmpty
-                  ? l10n.emptyPlaceholder
-                  : PayloadCodec.preview(m.decoded, m.payload),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: AppTheme.mono(context, size: 13),
-            ),
+            PayloadLine(m, maxLines: 2),
             if (change != null)
               Text(
                 change,
