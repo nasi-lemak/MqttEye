@@ -19,6 +19,7 @@ import 'profile_editor_screen.dart';
 import 'qr_screens.dart';
 import 'recordings_screen.dart';
 import 'session_screen.dart';
+import 'terms_screen.dart';
 import 'settings_screen.dart';
 
 class ConnectionsScreen extends StatelessWidget {
@@ -598,6 +599,12 @@ class _MoreWays extends StatelessWidget {
           title: Text(context.l10n.publicBrokers),
           subtitle: Text(context.l10n.publicBrokersHint),
           onTap: () => _public(context),
+        ),
+        ListTile(
+          leading: const Icon(Icons.menu_book_outlined),
+          title: Text(context.l10n.terms),
+          subtitle: Text(context.l10n.termsHint),
+          onTap: () => TermsScreen.open(context),
         ),
       ],
     );

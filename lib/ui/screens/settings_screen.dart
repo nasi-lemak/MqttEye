@@ -9,6 +9,7 @@ import '../../services/keep_alive.dart';
 import '../../services/profile_store.dart';
 import '../../services/session_manager.dart';
 import '../widgets/common.dart';
+import 'terms_screen.dart';
 import 'backup_ui.dart';
 import '../../l10n/l10n.dart';
 
@@ -260,9 +261,17 @@ class SettingsScreen extends StatelessWidget {
           ),
           SectionHeader(l10n.about),
           ListTile(
+            leading: const Icon(Icons.menu_book_outlined),
+            title: Text(l10n.terms),
+            subtitle: Text(l10n.termsHint),
+            onTap: () => TermsScreen.open(context),
+          ),
+          ListTile(
             leading: const Icon(Icons.info_outline),
             title: const Text('MqttEye'),
             subtitle: Text(l10n.mqttAndOverTcpTlsAnd),
+            onTap: () =>
+                showLicensePage(context: context, applicationName: 'MqttEye'),
           ),
         ],
       ),

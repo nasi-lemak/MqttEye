@@ -22,6 +22,7 @@ import 'package:mqtteye/services/exporter.dart';
 import 'package:mqtteye/services/profile_store.dart';
 import 'package:mqtteye/services/recorder.dart';
 import 'package:mqtteye/services/session_manager.dart';
+import 'package:mqtteye/ui/screens/terms_screen.dart';
 import 'package:mqtteye/ui/screens/alerts_screen.dart';
 import 'package:mqtteye/ui/screens/baselines_screen.dart';
 import 'package:mqtteye/ui/screens/checks_screen.dart';
@@ -194,6 +195,7 @@ final screens = <String, Build>{
     directory: Directory.systemTemp.createTempSync('mqtteye'),
   ),
   'settings': (_) => const SettingsScreen(),
+  'terms': (_) => const TermsScreen(),
 };
 
 const sizes = <String, (Size, double, Brightness)>{

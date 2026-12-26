@@ -747,6 +747,26 @@ class Redactor {
         caseSensitive: false,
       ),
     ),
+    // mqtt://plc-7:1883 and pump.plant.example.com. Whole names only: what
+    // comes before "@" is dealt with above.
+    (
+      Sensitive.network,
+      '://',
+      RegExp(
+        r'(?<=://|://\[secret\]@)[A-Za-z0-9\u00a1-\uffff][\w.\-\u00a1-\uffff]{0,252}',
+      ),
+    ),
+    (
+      Sensitive.network,
+      '.',
+      RegExp(
+        r'(?<![\w.\-@/$])(?:[a-z0-9_][a-z0-9_\-]{0,62}\.){1,6}'
+        r'(?:local|lan|localdomain|internal|intranet|corp|arpa|com|net|org|io|'
+        r'dev|cloud|edu|gov|info|biz|my|cn|sg|id|de|uk|fr|nl|eu|ch|at|it|es|'
+        r'jp|kr|in|au|ca|br|tr|pl)(?![\w\-(]|\.\w)',
+        caseSensitive: false,
+      ),
+    ),
     // 48°51'30.1"N 2°17'40.2"E
     (
       Sensitive.location,
@@ -800,15 +820,64 @@ class Redactor {
     ),
   ];
 
+  /// Only searched in text with spaces or other scripts than Latin.
+  static final _prosePatterns = <(Sensitive, RegExp)>[
+    // Number plates that look like nothing else: 京A12345, AB12 CDE.
+    (
+      Sensitive.personal,
+      RegExp(
+        r'[京津沪渝冀豫云辽黑湘皖鲁新苏浙赣鄂桂甘晋蒙陕吉闽贵粤青藏川宁琼]'
+        r'[A-Z][·• ]?[A-HJ-NP-Z0-9]{5,6}(?![A-Za-z0-9])',
+      ),
+    ),
+    // 12, Jalan Ampang 5; 221 Baker Street; Hauptstraße 5; 中山路88号
+    (
+      Sensitive.location,
+      RegExp(
+        r'(?<!\w)(?:(?:No\.? ?)?\d{1,5}[A-Z]?,? )?(?:Jalan|Jln|Lorong|Persiaran|Lebuh|Lebuhraya|Rue|Via|Calle)'
+        r' [A-Z0-9][\w/]{0,30}(?: [A-Z0-9][\w/]{0,30}){0,3}'
+        r'|(?<!\w)\d{1,5}[A-Z]?,? [A-Z][a-z]{1,30}(?: [A-Z][a-z]{1,30}){0,2} '
+        r'(?:Street|St|Road|Rd|Avenue|Ave|Lane|Drive|Boulevard|Blvd|Crescent)(?!\w)'
+        r'|(?<!\w)[A-ZÄÖÜ][a-zäöüß]{2,30}(?:straße|strasse|str\.|weg|gasse) \d{1,4}[a-z]?(?!\w)'
+        r'|[\u4e00-\u9fff]{2,10}[路街道巷弄]\d{1,5}号',
+      ),
+    ),
+  ];
+
+  static final _prose = RegExp(r'[ \u0080-\uffff]');
+
   /// `password hunter2`, `kata laluan ialah abc123`, `密码是8812`.
   static final _said = RegExp(
     r'((?:password|passwd|passwort|passphrase|passcode|pwd|pin|otp|token|'
-    r'kata ?laluan|密码|口令|验证码)(?:\s{1,4}(?:is|was|ialah|adalah|ist)|是|为)?'
+    r'kata ?laluan|(?:api|access|secret|encryption|device) ?key|'
+    r'(?:access|door|gate|alarm|entry|security|unlock|pairing) ?code|'
+    r'kod (?:akses|pintu|pagar|keselamatan|penggera)|kunci akses|'
+    r'门禁码|密钥|令牌|密码|口令|验证码)(?:\s{1,4}(?:is|was|ialah|adalah|ist)|是|为)?'
     // Also the next column of a table: password,hunter2
     r'(?:[\s：]{0,4}|[,;|\t]))(?!\d{4}-\d{2}-\d{2})([^\s|"'
     "'"
     r',;:=&}\[\]<>/]{3,100})',
     caseSensitive: false,
+  );
+
+  /// `number plate WXY 1234`: only with a word that says so, since "PM 10" and
+  /// "CO2" look the same.
+  static final _plateSaid = RegExp(
+    r'(\b(?:plate|plates|plat|vehicle|car|truck|van|lorry|lori|kereta|kenderaan|'
+    r'registration|车牌号?码?)(?: (?:no\.?|number|nombor|reg|registration|plate))?'
+    r'(?: (?:is|ialah)|是|为)?[ :#：]{0,3})'
+    r'([A-Za-z]{1,3}[ \-]?\d{1,4}(?:[ \-]?[A-Za-z]{1,3})?|\d{1,3}[ \-]?[A-Za-z]{1,3}[ \-]?\d{1,4})'
+    r'(?![\w.])',
+    caseSensitive: false,
+  );
+
+  /// `my name is Siti Aminah`, `signed by John Tan`.
+  static final _nameSaid = RegExp(
+    r'((?:[Mm]y name is|[Nn]ama saya(?: ialah)?|(?:[Ss]igned|[Rr]eported|'
+    r'[Cc]hecked|[Aa]pproved|[Cc]alled|[Ii]nspected) (?:off )?by|'
+    r'[Dd]iperiksa oleh|[Dd]ilaporkan oleh|[Hh]ubungi|[Aa]sk for)[ :]{1,3})'
+    r'([A-Z][a-z\u00c0-\u024f\u2019]{1,30}(?: (?:binti|bin|van|de|al|[A-Z]\.|[A-Z][a-z\u00c0-\u024f\u2019]{0,30})){0,4})'
+    r'|((?:我叫|联系人|负责人|签名人?|报告人)[：: ]{0,2})([\u4e00-\u9fff]{2,4})(?![\u4e00-\u9fff])',
   );
 
   /// `<password>x</password>`
@@ -919,6 +988,13 @@ class Redactor {
       if (!_on(kind) || !out.contains(needle)) continue;
       out = out.replaceAllMapped(pattern, (m) => _mark(kind, m[0]!));
     }
+    final prose = _prose.hasMatch(out);
+    if (prose) {
+      for (final (kind, pattern) in _prosePatterns) {
+        if (!_on(kind)) continue;
+        out = out.replaceAllMapped(pattern, (m) => _mark(kind, m[0]!));
+      }
+    }
     out = _checkedNumbers(out);
     if (_on(Sensitive.secrets) && (out.contains(':') || out.contains('='))) {
       out = out.replaceAllMapped(
@@ -951,6 +1027,19 @@ class Redactor {
         (m) => RegExp(r'[\d!@#$%^*?]').hasMatch(m[2]!)
             ? '${m[1]}${_mark(Sensitive.secrets, m[2]!)}'
             : m[0]!,
+      );
+    }
+    if (prose && _on(Sensitive.personal)) {
+      out = out.replaceAllMapped(
+        _plateSaid,
+        // Written as plates are: capitals and digits.
+        (m) => m[2]! == m[2]!.toUpperCase()
+            ? '${m[1]}${_mark(Sensitive.personal, m[2]!)}'
+            : m[0]!,
+      );
+      out = out.replaceAllMapped(
+        _nameSaid,
+        (m) => '${m[1] ?? m[3]}${_mark(Sensitive.personal, (m[2] ?? m[4])!)}',
       );
     }
     if (_on(Sensitive.secrets) && out.length >= 32) {

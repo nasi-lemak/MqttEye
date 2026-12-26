@@ -159,6 +159,9 @@ class _MapScreenState extends State<MapScreen> {
                             TileLayer(
                               urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                               userAgentPackageName: 'io.mqtteye.mqtteye',
+                              tileBuilder: theme.brightness == Brightness.dark
+                                  ? darkModeTileBuilder
+                                  : null,
                             ),
                           if (track.length >= 2)
                             PolylineLayer(

@@ -234,6 +234,33 @@ void main() {
             'id 11010519491231002X',
         ['4111', 'DE89', '900101', '6789', '13812345678', '4567', '110105'],
       ),
+      'host names': (
+        'cannot reach pump-3.plant.example.com, retrying mqtt://plc-7:1883 and '
+            'nas.local; also mqtts://bob:pw12@broker.acme.my/x',
+        ['plant.example', 'plc-7', 'nas.local', 'acme', 'pw12'],
+      ),
+      'host names in fields that say nothing': (
+        {'msg': 'ntp from time.acme.com ok', 'src': 'gw1.lan'},
+        ['acme', 'gw1'],
+      ),
+      'number plates': (
+        'gate opened for car WXY 1234, vehicle number: VAB 77, 车牌 京A12345, '
+            'visitor 粤B·D8888',
+        ['1234', 'VAB', '12345', 'D8888'],
+      ),
+      'names in sentences': (
+        'signed by Siti Aminah binti Omar. My name is John Tan, 联系人：王小明',
+        ['Siti', 'Aminah', 'Omar', 'John', 'Tan', '王小明'],
+      ),
+      'street addresses': (
+        'deliver to 12, Jalan Ampang 5 or 221 Baker Street, Hauptstraße 5, '
+            '上海市中山路88号',
+        ['Ampang', 'Baker', 'Hauptstraße', '中山路'],
+      ),
+      'codes in sentences': (
+        'door code is 4711#, api key ab12cd34, kod pintu 9921A',
+        ['4711', 'ab12cd34', '9921A'],
+      ),
       'Chinese field names': ({'密码': '开门', '温度': 21}, ['开门']),
     };
     cases.forEach((name, c) {
@@ -261,6 +288,12 @@ void main() {
       '{"pw":120,"pass_rate":0.98,"status_code":200}',
       '{"name":"temperature","value":21.5}',
       'password changed by the user, PIN required',
+      'car 3 left, plate 40 degrees, truck is in bay 2, vehicle stopped',
+      'CO2 412 ppm, PM10 12, line 3.5 at station 4.2, v1.2.3',
+      'sensor.kitchen_temperature is on, light.hall changed, main.dart loaded',
+      '{"entity":"binary_sensor.front_door","file":"config.yaml","e":"a.b.c"}',
+      'Pump signed off, checked by the system, door code changed',
+      'press Street View, 5 Road closures, 2 pumps in Hall',
       '{"counter":1700000000000000,"order":"900101-1","ratio":"3-4"}',
       '',
     ]) {

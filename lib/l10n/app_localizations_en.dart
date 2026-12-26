@@ -705,6 +705,68 @@ class AppLocalizationsEn extends AppLocalizations {
   String get payloadEncoding => 'Payload format';
 
   @override
+  String get terms => 'MQTT in eleven words';
+
+  @override
+  String get termsHint => 'New to MQTT? What the words in this app mean.';
+
+  @override
+  String get termsLink => 'What do these words mean?';
+
+  @override
+  String get termBroker =>
+      'The server in the middle. Devices send their messages to it, and it passes them on to everyone who subscribed.';
+
+  @override
+  String get termTopic =>
+      'The address of a message. Levels are separated by /, as in hall/pump/pressure. Nobody creates topics beforehand: publishing is enough.';
+
+  @override
+  String get termSubscriptionTitle => 'Subscription and wildcards';
+
+  @override
+  String get termSubscription =>
+      'Tells the broker which topics you want. + stands for one level, # for everything below: hall/+/pressure, hall/#';
+
+  @override
+  String get termPayload =>
+      'The content of a message, often a number, a word or JSON. MQTT itself doesn\'t look inside.';
+
+  @override
+  String get termQos =>
+      'How carefully a message is handed over between one client and the broker. 0: sent once, never confirmed. 1: confirmed, may arrive twice. 2: confirmed, arrives once. None of them says that a device received the message or acted on it.';
+
+  @override
+  String get termRetainedTitle => 'Retained message';
+
+  @override
+  String get termRetained =>
+      'The broker keeps the last retained message of a topic and gives it to everyone who subscribes later, so it can be old. An empty retained message deletes it.';
+
+  @override
+  String get termClientId =>
+      'The name of a connection at the broker. When two connections use the same one, the broker closes the older.';
+
+  @override
+  String get termSessionTitle => 'Session and clean start';
+
+  @override
+  String get termSession =>
+      'With clean start (clean session) off, the broker can remember your subscriptions and keep QoS 1 and 2 messages for you while you are away.';
+
+  @override
+  String get termKeepAlive =>
+      'How often a quiet connection shows that it is still there. If the broker hears nothing for one and a half times as long, it ends the connection.';
+
+  @override
+  String get termWill =>
+      'A message left with the broker in advance. It is published when the connection breaks without a goodbye; many devices report \"offline\" this way.';
+
+  @override
+  String get termSys =>
+      'Topics where some brokers publish figures about themselves. Not every broker has them, and many hide them.';
+
+  @override
   String get theDeviceKeyIsNotValid => 'The device key is not valid Base64';
 
   @override

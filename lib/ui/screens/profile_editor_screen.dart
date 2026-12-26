@@ -14,6 +14,7 @@ import '../../services/profile_store.dart';
 import '../../services/session_manager.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'terms_screen.dart';
 import 'diagnostics_screen.dart';
 import 'session_screen.dart';
 import 'subscriptions_screen.dart';
@@ -523,6 +524,7 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
   List<Widget> _protocolFields(BuildContext context) {
     final isV5 = p.version == MqttVersion.v5;
     return [
+      const TermsLink(),
       _pad(
         DropdownButtonFormField<MqttVersion>(
           initialValue: p.version,

@@ -1192,6 +1192,108 @@ abstract class AppLocalizations {
   /// **'Payload format'**
   String get payloadEncoding;
 
+  /// No description provided for @terms.
+  ///
+  /// In en, this message translates to:
+  /// **'MQTT in eleven words'**
+  String get terms;
+
+  /// No description provided for @termsHint.
+  ///
+  /// In en, this message translates to:
+  /// **'New to MQTT? What the words in this app mean.'**
+  String get termsHint;
+
+  /// No description provided for @termsLink.
+  ///
+  /// In en, this message translates to:
+  /// **'What do these words mean?'**
+  String get termsLink;
+
+  /// No description provided for @termBroker.
+  ///
+  /// In en, this message translates to:
+  /// **'The server in the middle. Devices send their messages to it, and it passes them on to everyone who subscribed.'**
+  String get termBroker;
+
+  /// No description provided for @termTopic.
+  ///
+  /// In en, this message translates to:
+  /// **'The address of a message. Levels are separated by /, as in hall/pump/pressure. Nobody creates topics beforehand: publishing is enough.'**
+  String get termTopic;
+
+  /// No description provided for @termSubscriptionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Subscription and wildcards'**
+  String get termSubscriptionTitle;
+
+  /// No description provided for @termSubscription.
+  ///
+  /// In en, this message translates to:
+  /// **'Tells the broker which topics you want. + stands for one level, # for everything below: hall/+/pressure, hall/#'**
+  String get termSubscription;
+
+  /// No description provided for @termPayload.
+  ///
+  /// In en, this message translates to:
+  /// **'The content of a message, often a number, a word or JSON. MQTT itself doesn\'t look inside.'**
+  String get termPayload;
+
+  /// No description provided for @termQos.
+  ///
+  /// In en, this message translates to:
+  /// **'How carefully a message is handed over between one client and the broker. 0: sent once, never confirmed. 1: confirmed, may arrive twice. 2: confirmed, arrives once. None of them says that a device received the message or acted on it.'**
+  String get termQos;
+
+  /// No description provided for @termRetainedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Retained message'**
+  String get termRetainedTitle;
+
+  /// No description provided for @termRetained.
+  ///
+  /// In en, this message translates to:
+  /// **'The broker keeps the last retained message of a topic and gives it to everyone who subscribes later, so it can be old. An empty retained message deletes it.'**
+  String get termRetained;
+
+  /// No description provided for @termClientId.
+  ///
+  /// In en, this message translates to:
+  /// **'The name of a connection at the broker. When two connections use the same one, the broker closes the older.'**
+  String get termClientId;
+
+  /// No description provided for @termSessionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Session and clean start'**
+  String get termSessionTitle;
+
+  /// No description provided for @termSession.
+  ///
+  /// In en, this message translates to:
+  /// **'With clean start (clean session) off, the broker can remember your subscriptions and keep QoS 1 and 2 messages for you while you are away.'**
+  String get termSession;
+
+  /// No description provided for @termKeepAlive.
+  ///
+  /// In en, this message translates to:
+  /// **'How often a quiet connection shows that it is still there. If the broker hears nothing for one and a half times as long, it ends the connection.'**
+  String get termKeepAlive;
+
+  /// No description provided for @termWill.
+  ///
+  /// In en, this message translates to:
+  /// **'A message left with the broker in advance. It is published when the connection breaks without a goodbye; many devices report \"offline\" this way.'**
+  String get termWill;
+
+  /// No description provided for @termSys.
+  ///
+  /// In en, this message translates to:
+  /// **'Topics where some brokers publish figures about themselves. Not every broker has them, and many hide them.'**
+  String get termSys;
+
   /// No description provided for @theDeviceKeyIsNotValid.
   ///
   /// In en, this message translates to:

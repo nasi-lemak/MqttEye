@@ -103,6 +103,11 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
+            ProfileFlags(
+              profile: widget.profile,
+              production: widget.profile.production,
+              readOnly: widget.profile.readOnly,
+            ),
             const SizedBox(height: 12),
             if (_diag.finished)
               _Summary(

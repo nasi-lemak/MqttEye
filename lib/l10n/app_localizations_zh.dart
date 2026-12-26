@@ -626,6 +626,65 @@ class AppLocalizationsZh extends AppLocalizations {
   String get payloadEncoding => '载荷格式';
 
   @override
+  String get terms => '十一个词了解 MQTT';
+
+  @override
+  String get termsHint => '初次接触 MQTT？了解本应用中各个词的含义。';
+
+  @override
+  String get termsLink => '这些词是什么意思？';
+
+  @override
+  String get termBroker => '处于中间的服务器。设备把消息发给它，它再转发给所有订阅者。';
+
+  @override
+  String get termTopic =>
+      '消息的地址，各层级以 / 分隔，例如 hall/pump/pressure。主题无需事先创建，直接发布即可。';
+
+  @override
+  String get termSubscriptionTitle => '订阅与通配符';
+
+  @override
+  String get termSubscription =>
+      '告诉 Broker 您需要哪些主题。+ 代表一个层级，# 代表其下所有层级：hall/+/pressure、hall/#';
+
+  @override
+  String get termPayload => '消息的内容，通常是数字、文字或 JSON。MQTT 本身不解读其中的内容。';
+
+  @override
+  String get termQos =>
+      '消息在客户端与 Broker 之间交接时的可靠程度。0：只发送一次，从不确认。1：会确认，可能重复送达。2：会确认，只送达一次。无论哪一级，都不表示设备已收到或执行了消息。';
+
+  @override
+  String get termRetainedTitle => '保留消息（Retain）';
+
+  @override
+  String get termRetained =>
+      'Broker 会保存每个主题最后一条保留消息，并发给之后的订阅者，因此内容可能较旧。发布一条空的保留消息即可删除它。';
+
+  @override
+  String get termClientId =>
+      '连接在 Broker 上的名称。如果两个连接使用同一个 Client ID，Broker 会关闭较早的那个。';
+
+  @override
+  String get termSessionTitle => '会话与全新开始';
+
+  @override
+  String get termSession =>
+      '关闭“全新开始”（清除会话）后，Broker 可以在您离线时记住您的订阅，并为您保存 QoS 1 和 2 的消息。';
+
+  @override
+  String get termKeepAlive =>
+      '空闲的连接多久报告一次自己仍然在线。如果 Broker 在 1.5 倍的时间内没有收到任何内容，就会断开连接。';
+
+  @override
+  String get termWill =>
+      '事先交给 Broker 的消息。当连接异常中断时，Broker 会将其发布；许多设备用这种方式报告“离线”。';
+
+  @override
+  String get termSys => '部分 Broker 在这些主题中发布自身的统计数据。并非所有 Broker 都有，也有不少会将其隐藏。';
+
+  @override
   String get theDeviceKeyIsNotValid => '设备密钥不是有效的 Base64';
 
   @override
@@ -2514,10 +2573,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get messagesInTheAppAndRecordings => '应用中的消息和本机上的录制保持不变。';
 
   @override
-  String get withFindings => '有发现';
+  String get withFindings => '含敏感信息';
 
   @override
-  String get withoutFindings => '无发现';
+  String get withoutFindings => '未发现敏感信息';
 
   @override
   String thePreviewEndsHereTheFile(Object messages) {
@@ -3323,7 +3382,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get filter => '过滤器';
 
   @override
-  String get openInExplorer => '在浏览器中打开';
+  String get openInExplorer => '以主题树查看';
 
   @override
   String get replayToABroker => '回放到 Broker';
@@ -4302,7 +4361,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String savedFromAnEarlierSessionNothing(Object ago) {
-    return '$ago从较早的会话保存。此后未收到任何消息。';
+    return '上次使用时保存的值（$ago）。此后没有收到新消息。';
   }
 
   @override
@@ -4312,12 +4371,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String storedByTheBrokerDeliveredWhen(Object ago) {
-    return '由 Broker 存储，$ago送达。发布时间未知。';
+    return '由 Broker 保存的消息，$ago送达。无法得知最初的发布时间。';
   }
 
   @override
   String receivedMessagesUsuallyComeEverySo(Object ago, Object usual) {
-    return '$ago收到，比平时的间隔（每 $usual 一次）更久。';
+    return '$ago收到。平时每 $usual 一次，这次间隔更长。';
   }
 
   @override
@@ -4504,12 +4563,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String savedBeforeThisSessionNothingNewer(Object ago) {
-    return '$ago保存，早于本次会话。未收到更新的消息。';
+    return '上次使用时保存的值（$ago）。本次还没有收到新消息。';
   }
 
   @override
   String retainedStoredByTheBrokerAnd(Object ago) {
-    return '保留消息：由 Broker 存储，$ago送达。Broker 不说明发布时间。';
+    return '保留消息：由 Broker 保存，$ago送达。无法得知最初的发布时间。';
   }
 
   @override
@@ -4563,7 +4622,7 @@ class AppLocalizationsZh extends AppLocalizations {
   }
 
   @override
-  String get deliveredAsARetainedMessageThe => '作为保留消息送达：由 Broker 存储，因此可能是旧消息';
+  String get deliveredAsARetainedMessageThe => '这是 Broker 保存的保留消息，可能是较早发布的';
 
   @override
   String get removedFromDashboard => '已从仪表板移除';
@@ -4608,7 +4667,7 @@ class AppLocalizationsZh extends AppLocalizations {
       'yes': '\n\n以上是已知有保留消息的主题。可能还有更多：Broker 不会标记实时消息是否已存储。',
       'other': '',
     });
-    return '如果 Broker 为$_temp0存储了消息，它们将对所有人消失；在再次发布之前，新的订阅者不会收到任何内容。$_temp1';
+    return '如果 Broker 为$_temp0存储了消息，删除后所有人都无法再收到它；在有新消息发布之前，新的订阅者也收不到任何内容。$_temp1';
   }
 
   @override
@@ -4758,7 +4817,7 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String qosRetainedTheBrokerKeepsIt(Object qos, String retain) {
     String _temp0 = intl.Intl.selectLogic(retain, {
-      'yes': '保留：Broker 会为新订阅者保存',
+      'yes': '保留：Broker 会为之后的订阅者保存',
       'other': '不保留',
     });
     return 'QoS $qos，$_temp0';

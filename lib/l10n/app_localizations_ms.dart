@@ -123,7 +123,7 @@ class AppLocalizationsMs extends AppLocalizations {
   String get mapView => 'Peta';
 
   @override
-  String get snapshots => 'Tangkapan';
+  String get snapshots => 'Snapshot';
 
   @override
   String get tableView => 'Paparan jadual';
@@ -171,7 +171,7 @@ class AppLocalizationsMs extends AppLocalizations {
   String get statistics => 'Statistik';
 
   @override
-  String get sequences => 'Jujukan';
+  String get sequences => 'Urutan';
 
   @override
   String get exportMessages => 'Eksport mesej';
@@ -327,7 +327,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String sequenceCount(num count) {
-    return '$count jujukan';
+    return '$count urutan';
   }
 
   @override
@@ -653,6 +653,69 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get payloadEncoding => 'Format payload';
+
+  @override
+  String get terms => 'MQTT dalam sebelas istilah';
+
+  @override
+  String get termsHint =>
+      'Baharu dengan MQTT? Maksud istilah dalam aplikasi ini.';
+
+  @override
+  String get termsLink => 'Apakah maksud istilah ini?';
+
+  @override
+  String get termBroker =>
+      'Pelayan di tengah. Peranti menghantar mesej kepadanya, dan ia menyampaikannya kepada semua yang melanggan.';
+
+  @override
+  String get termTopic =>
+      'Alamat sesuatu mesej. Aras dipisahkan dengan /, seperti hall/pump/pressure. Topik tidak perlu dicipta dahulu: terbitkan sahaja.';
+
+  @override
+  String get termSubscriptionTitle => 'Langganan dan aksara bebas';
+
+  @override
+  String get termSubscription =>
+      'Memberitahu broker topik yang anda mahu. + mewakili satu aras, # mewakili semua di bawahnya: hall/+/pressure, hall/#';
+
+  @override
+  String get termPayload =>
+      'Kandungan mesej, selalunya nombor, perkataan atau JSON. MQTT sendiri tidak melihat isinya.';
+
+  @override
+  String get termQos =>
+      'Tahap jaminan semasa mesej diserahkan antara klien dengan broker. 0: dihantar sekali, tidak pernah disahkan. 1: disahkan, mungkin tiba dua kali. 2: disahkan, tiba sekali sahaja. Tiada satu pun bermaksud peranti telah menerima atau melaksanakannya.';
+
+  @override
+  String get termRetainedTitle => 'Mesej retained';
+
+  @override
+  String get termRetained =>
+      'Broker menyimpan mesej retained terakhir bagi setiap topik dan memberikannya kepada sesiapa yang melanggan kemudian, jadi ia mungkin sudah lama. Mesej retained yang kosong memadamkannya.';
+
+  @override
+  String get termClientId =>
+      'Nama sesuatu sambungan pada broker. Jika dua sambungan menggunakan nama yang sama, broker menutup yang lebih lama.';
+
+  @override
+  String get termSessionTitle => 'Sesi dan mula bersih';
+
+  @override
+  String get termSession =>
+      'Apabila mula bersih (sesi bersih) dimatikan, broker boleh mengingati langganan anda dan menyimpan mesej QoS 1 dan 2 semasa anda tiada.';
+
+  @override
+  String get termKeepAlive =>
+      'Kekerapan sambungan yang senyap menunjukkan bahawa ia masih ada. Jika broker tidak menerima apa-apa selama satu setengah kali tempoh itu, ia menamatkan sambungan.';
+
+  @override
+  String get termWill =>
+      'Mesej yang ditinggalkan lebih awal kepada broker. Ia diterbitkan apabila sambungan terputus tanpa pemberitahuan; banyak peranti melaporkan \"luar talian\" dengan cara ini.';
+
+  @override
+  String get termSys =>
+      'Topik tempat sesetengah broker menerbitkan statistik tentang dirinya. Tidak semua broker memilikinya, dan banyak yang menyembunyikannya.';
 
   @override
   String get theDeviceKeyIsNotValid => 'Kunci peranti bukan Base64 yang sah';
@@ -1167,7 +1230,7 @@ class AppLocalizationsMs extends AppLocalizations {
   }
 
   @override
-  String get newSequence => 'Jujukan baharu';
+  String get newSequence => 'Urutan baharu';
 
   @override
   String get responseTopic => 'topik respons';
@@ -1367,7 +1430,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String sequence(Object name) {
-    return 'Jujukan \"$name\"';
+    return 'Urutan \"$name\"';
   }
 
   @override
@@ -1417,22 +1480,22 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String sequenceStarted(Object name) {
-    return 'Jujukan \"$name\" bermula';
+    return 'Urutan \"$name\" bermula';
   }
 
   @override
   String sequenceStopped(Object name) {
-    return 'Jujukan \"$name\" dihentikan';
+    return 'Urutan \"$name\" dihentikan';
   }
 
   @override
   String sequenceFinished(Object name) {
-    return 'Jujukan \"$name\" selesai';
+    return 'Urutan \"$name\" selesai';
   }
 
   @override
   String sequenceStopped2(Object name, Object sequenceError) {
-    return 'Jujukan \"$name\" berhenti: $sequenceError';
+    return 'Urutan \"$name\" berhenti: $sequenceError';
   }
 
   @override
@@ -1682,7 +1745,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get theCertificateOfTheBrokerIs =>
-      'Sijil broker ini tidak dipercayai oleh peranti anda. Diagnosis menunjukkan sijil itu dan apa yang perlu dibuat.';
+      'Sijil broker ini tidak dipercayai oleh peranti anda. \"Diagnos\" menunjukkan sijil itu dan apa yang perlu dibuat.';
 
   @override
   String get thisPortDoesNotUseTls =>
@@ -1690,7 +1753,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get theSecureConnectionCouldNotBe =>
-      'Sambungan selamat tidak dapat dibuat (jabat tangan TLS gagal). Diagnosis menunjukkan butirannya.';
+      'Sambungan selamat tidak dapat dibuat (jabat tangan TLS gagal). \"Diagnos\" menunjukkan butirannya.';
 
   @override
   String tlsError(Object e) {
@@ -1957,11 +2020,11 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String snapshot(Object dateTime) {
-    return 'Tangkapan $dateTime';
+    return 'Snapshot $dateTime';
   }
 
   @override
-  String get takeSnapshot => 'Ambil tangkapan';
+  String get takeSnapshot => 'Ambil snapshot';
 
   @override
   String get aFilterSuchAsOrDevices => 'Penapis seperti # atau devices/#';
@@ -1973,7 +2036,7 @@ class AppLocalizationsMs extends AppLocalizations {
   String get theBrokersStoredState => 'Keadaan yang disimpan oleh broker';
 
   @override
-  String get snapshot2 => 'Tangkapan';
+  String get snapshot2 => 'Snapshot';
 
   @override
   String savedTopicValueTopicValues(num count) {
@@ -1981,7 +2044,7 @@ class AppLocalizationsMs extends AppLocalizations {
   }
 
   @override
-  String get noSnapshotsYet => 'Belum ada tangkapan';
+  String get noSnapshotsYet => 'Belum ada snapshot';
 
   @override
   String get saveTheValueOfEveryTopic =>
@@ -2233,7 +2296,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get itsSettingsPasswordAndKeysDashboard =>
-      'Tetapan, kata laluan dan kunci, papan pemuka, peraturan, mesej disimpan, nilai terakhir dan tangkapannya dibuang daripada peranti ini. Tiada apa-apa berubah pada broker.';
+      'Tetapan, kata laluan dan kunci, papan pemuka, peraturan, mesej disimpan, nilai terakhir dan snapshotnya dibuang daripada peranti ini. Tiada apa-apa berubah pada broker.';
 
   @override
   String alsoDeleteRecordingRecordings(num count) {
@@ -2610,10 +2673,10 @@ class AppLocalizationsMs extends AppLocalizations {
       'Mesej dalam aplikasi dan rakaman pada peranti ini kekal seperti sedia ada.';
 
   @override
-  String get withFindings => 'Ada penemuan';
+  String get withFindings => 'Ada maklumat sensitif';
 
   @override
-  String get withoutFindings => 'Tiada penemuan';
+  String get withoutFindings => 'Tiada yang ditemui';
 
   @override
   String thePreviewEndsHereTheFile(Object messages) {
@@ -3444,7 +3507,7 @@ class AppLocalizationsMs extends AppLocalizations {
   String get filter => 'Penapis';
 
   @override
-  String get openInExplorer => 'Buka dalam peneroka';
+  String get openInExplorer => 'Lihat sebagai pepohon';
 
   @override
   String get replayToABroker => 'Main semula ke broker';
@@ -3571,11 +3634,11 @@ class AppLocalizationsMs extends AppLocalizations {
   }
 
   @override
-  String get noSequencesYet => 'Belum ada jujukan';
+  String get noSequencesYet => 'Belum ada urutan';
 
   @override
   String get aSequencePublishesSeveralMessagesWith =>
-      'Jujukan menerbitkan beberapa mesej dengan jeda di antaranya, cth. \"tetapkan mod, tunggu 2 s, cetus, tunggu 5 s, set semula\", untuk ujian peranti yang boleh diulang.';
+      'Urutan menerbitkan beberapa mesej dengan jeda di antaranya, cth. \"tetapkan mod, tunggu 2 s, cetus, tunggu 5 s, set semula\", untuk ujian peranti yang boleh diulang.';
 
   @override
   String playing2(Object name) {
@@ -3604,7 +3667,7 @@ class AppLocalizationsMs extends AppLocalizations {
   }
 
   @override
-  String get editSequence => 'Edit jujukan';
+  String get editSequence => 'Edit urutan';
 
   @override
   String delete3(Object name) {
@@ -3612,7 +3675,7 @@ class AppLocalizationsMs extends AppLocalizations {
   }
 
   @override
-  String get sequence2 => 'Jujukan';
+  String get sequence2 => 'Urutan';
 
   @override
   String get untilStopped => 'sehingga dihentikan';
@@ -3732,7 +3795,7 @@ class AppLocalizationsMs extends AppLocalizations {
   String get now => 'Sekarang';
 
   @override
-  String get diagnose => 'Diagnosis';
+  String get diagnose => 'Diagnos';
 
   @override
   String get retry => 'Cuba lagi';
@@ -4467,12 +4530,12 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String storedByTheBrokerDeliveredWhen(Object ago) {
-    return 'Disimpan oleh broker, dihantar $ago. Bila ia diterbitkan tidak diketahui.';
+    return 'Disimpan oleh broker, dihantar $ago. Masa asal penerbitannya tidak diketahui.';
   }
 
   @override
   String receivedMessagesUsuallyComeEverySo(Object ago, Object usual) {
-    return 'Diterima $ago, lebih lama daripada selang biasa (setiap $usual).';
+    return 'Diterima $ago. Biasanya setiap $usual, jadi kali ini lebih lama.';
   }
 
   @override
@@ -4670,7 +4733,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String retainedStoredByTheBrokerAnd(Object ago) {
-    return 'Retained: disimpan oleh broker dan dihantar $ago. Broker tidak menyatakan bila ia diterbitkan.';
+    return 'Retained: disimpan oleh broker dan dihantar $ago. Masa asal penerbitannya tidak diketahui.';
   }
 
   @override
@@ -4728,7 +4791,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get deliveredAsARetainedMessageThe =>
-      'Dihantar sebagai mesej retained: broker telah menyimpannya, jadi ia mungkin lama';
+      'Dihantar sebagai mesej retained: ia disimpan oleh broker, jadi mungkin sudah lama';
 
   @override
   String get removedFromDashboard => 'Dibuang daripada papan pemuka';
@@ -4764,11 +4827,17 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String ifTheBrokerHasStoredA(num n, String subtree) {
-    String _temp0 = intl.Intl.selectLogic(subtree, {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: 'topik-topik ini, semua mesej itu',
+      one: 'topik ini, mesej itu',
+    );
+    String _temp1 = intl.Intl.selectLogic(subtree, {
       'yes': '\n\nIni topik yang diketahui mempunyainya. Mungkin ada lagi: broker tidak menandai mesej langsung sebagai disimpan.',
       'other': '',
     });
-    return 'Jika broker telah menyimpan mesej untuk topik ini, ia akan hilang bagi semua orang, dan pelanggan baharu tidak menerima apa-apa sehingga sesuatu diterbitkan semula.$_temp0';
+    return 'Jika broker telah menyimpan mesej untuk $_temp0 akan hilang bagi semua orang, dan pelanggan baharu tidak menerima apa-apa sehingga sesuatu diterbitkan semula.$_temp1';
   }
 
   @override
@@ -4921,8 +4990,8 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String qosRetainedTheBrokerKeepsIt(Object qos, String retain) {
     String _temp0 = intl.Intl.selectLogic(retain, {
-      'yes': 'disimpan: broker menyimpannya untuk pelanggan baharu',
-      'other': 'tidak disimpan',
+      'yes': 'retained: broker menyimpannya untuk pelanggan baharu',
+      'other': 'bukan retained',
     });
     return 'QoS $qos, $_temp0';
   }

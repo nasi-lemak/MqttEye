@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/formatters.dart';
-import '../../core/payload_codec.dart';
 import '../../core/topic_matcher.dart';
 import '../../models/mqtt_message.dart';
 import '../../services/baseline_store.dart';
@@ -11,6 +10,7 @@ import '../../services/broker_session.dart';
 import '../../services/session_manager.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/payload_line.dart';
 import '../widgets/diff_view.dart';
 import 'topic_detail_screen.dart';
 import '../../l10n/l10n.dart';
@@ -189,18 +189,18 @@ class BaselineDiffScreen extends StatelessWidget {
       if (TopicMatcher.matches(baseline.filter, m.topic)) m.topic: m,
   };
 
-  static MqttMessageRecord _record(
-    String topic,
-    Uint8List payload,
-    DateTime t,
-  ) => MqttMessageRecord(
-    id: 0,
-    topic: topic,
-    payload: payload,
-    qos: 0,
-    retain: false,
-    timestamp: t,
-  );
+  MqttMessageRecord _record(String topic, Uint8List payload, DateTime t) {
+    final m = MqttMessageRecord(
+      id: 0,
+      topic: topic,
+      payload: payload,
+      qos: 0,
+      retain: false,
+      timestamp: t,
+    );
+    session.decodeLikeReceived(m);
+    return m;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -217,20 +217,7 @@ class BaselineDiffScreen extends StatelessWidget {
             for (final e in now.entries) e.key: e.value.payload,
           });
 
-          Widget preview(Uint8List bytes) => Text(
-            PayloadCodec.preview(
-              PayloadCodec.decode(bytes),
-              bytes,
-              maxLength: 80,
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTheme.mono(
-              context,
-              size: 12,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          );
+          Widget preview(MqttMessageRecord m) => PayloadLine(m, size: 12.5);
 
           Widget title(String topic) => Text(
             session.label(topic),
@@ -290,7 +277,7 @@ class BaselineDiffScreen extends StatelessWidget {
                     color: context.colors.warning,
                   ),
                   title: title(t),
-                  subtitle: preview(now[t]!.payload),
+                  subtitle: preview(now[t]!),
                   onTap: () => showModalBottomSheet(
                     context: context,
                     isScrollControlled: true,
@@ -324,7 +311,7 @@ class BaselineDiffScreen extends StatelessWidget {
                     color: context.colors.success,
                   ),
                   title: title(t),
-                  subtitle: preview(now[t]!.payload),
+                  subtitle: preview(now[t]!),
                   onTap: () => Navigator.push(
                     context,
                     MaterialPageRoute(
@@ -341,7 +328,9 @@ class BaselineDiffScreen extends StatelessWidget {
                     color: context.colors.danger,
                   ),
                   title: title(t),
-                  subtitle: preview(baseline.values[t]!),
+                  subtitle: preview(
+                    _record(t, baseline.values[t]!, baseline.created),
+                  ),
                 ),
             ],
           );

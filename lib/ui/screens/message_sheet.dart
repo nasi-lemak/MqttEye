@@ -5,6 +5,7 @@ import '../../models/mqtt_message.dart';
 import '../../services/broker_session.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'terms_screen.dart';
 import '../widgets/payload_view.dart';
 import 'publish_tab.dart';
 import 'session_screen.dart';
@@ -172,6 +173,8 @@ class MessageDetails extends StatelessWidget {
         const SizedBox(height: 16),
         SectionHeader(l10n.details, padding: const EdgeInsets.only(bottom: 6)),
         MessageMetaTable(message: m),
+        const SizedBox(height: 8),
+        const TermsLink(),
       ],
     );
   }

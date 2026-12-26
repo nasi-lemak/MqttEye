@@ -1411,6 +1411,13 @@ class BrokerSession extends ChangeNotifier {
     if (fired) notifyListeners();
   }
 
+  /// Decodes a message that did not come over the connection, such as a value
+  /// of a snapshot, the way a received one is.
+  void decodeLikeReceived(MqttMessageRecord rec) {
+    _decodeSparkplug(rec);
+    _applyDecoders(rec);
+  }
+
   final _sparkplugAliases = SparkplugAliasRegistry();
 
   /// Sparkplug B payloads are protobuf; decode them (resolving metric aliases
