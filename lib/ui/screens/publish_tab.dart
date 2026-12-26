@@ -276,6 +276,8 @@ class PublishFormState extends State<PublishForm> {
   bool _showV5 = false;
   String? _topicError;
   String? _payloadError;
+  final _topicKey = GlobalKey();
+  final _payloadKey = GlobalKey();
 
   /// Explain the chosen QoS and retain rather than what became of the last
   /// message.
@@ -582,7 +584,19 @@ class PublishFormState extends State<PublishForm> {
       _topicError = topicErr;
       _payloadError = payloadErr;
     });
-    return topicErr != null || payloadErr != null ? null : r;
+    if (topicErr == null && payloadErr == null) return r;
+    // The button stays on the screen while the field may not.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final field = (topicErr != null ? _topicKey : _payloadKey).currentContext;
+      if (field == null || !field.mounted) return;
+      Scrollable.ensureVisible(
+        field,
+        duration: const Duration(milliseconds: 200),
+        // The payload's error is under it.
+        alignment: topicErr != null ? 0 : 1,
+      );
+    });
+    return null;
   }
 
   Future<void> _send() async {
@@ -716,6 +730,14 @@ class PublishFormState extends State<PublishForm> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(l10n.repeatExplained),
+            if (session.repeating case final running?) ...[
+              const SizedBox(height: 8),
+              Text(
+                l10n.repeatReplaces(running.topic),
+                style: Theme.of(ctx).textTheme.bodyMedium
+                    ?.copyWith(fontWeight: FontWeight.w600),
+              ),
+            ],
             const SizedBox(height: 16),
             TextField(
               controller: _repeatEvery,
@@ -1009,6 +1031,7 @@ class PublishFormState extends State<PublishForm> {
           ),
         const SizedBox(height: 10),
         TextField(
+          key: _payloadKey,
           controller: _payload,
           minLines: widget.compact ? 3 : 5,
           maxLines: 14,
@@ -1200,6 +1223,7 @@ class PublishFormState extends State<PublishForm> {
             .take(8);
       },
       fieldViewBuilder: (context, controller, focus, onSubmit) => TextField(
+        key: _topicKey,
         controller: controller,
         focusNode: focus,
         autocorrect: false,

@@ -396,6 +396,16 @@
   "termKeepAlive": "How often a quiet connection shows that it is still there. If the broker hears nothing for one and a half times as long, it ends the connection.",
   "termWill": "A message left with the broker in advance. It is published when the connection breaks without a goodbye; many devices report \"offline\" this way.",
   "termSys": "Topics where some brokers publish figures about themselves. Not every broker has them, and many hide them.",
+  "repeatReplaces": "This stops the repeat that is running now, on {name}.",
+  "@repeatReplaces": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "moreContrast": "More contrast",
+  "moreContrastHint": "Draws a line around input fields",
   "theDeviceKeyIsNotValid": "The device key is not valid Base64",
   "version": "Version",
   "uptime": "Uptime",

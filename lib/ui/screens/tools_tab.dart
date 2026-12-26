@@ -297,54 +297,57 @@ class _ToolRow extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final compact = context.select<AppSettings, bool>((s) => s.compact);
-    return InkWell(
-      onTap: () => tool.run(context),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: compact ? 44 : 56),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 6, 12, 6),
-          child: Row(
-            children: [
-              Icon(tool.icon, size: 22, color: scheme.onSurfaceVariant),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(tool.title, style: theme.textTheme.bodyLarge),
-                    if (!compact)
-                      Text(
-                        tool.hint,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
+    return Semantics(
+      button: true,
+      child: InkWell(
+        onTap: () => tool.run(context),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: compact ? 44 : 56),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 6, 12, 6),
+            child: Row(
+              children: [
+                Icon(tool.icon, size: 22, color: scheme.onSurfaceVariant),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(tool.title, style: theme.textTheme.bodyLarge),
+                      if (!compact)
+                        Text(
+                          tool.hint,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
                         ),
-                      ),
-                  ],
-                ),
-              ),
-              if (tool.status case final status?) ...[
-                const SizedBox(width: 12),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 132),
-                  child: Text(
-                    status,
-                    textAlign: TextAlign.end,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: tool.attention
-                          ? context.colors.danger
-                          : scheme.primary,
-                      fontWeight: FontWeight.w600,
-                    ),
+                    ],
                   ),
                 ),
+                if (tool.status case final status?) ...[
+                  const SizedBox(width: 12),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 132),
+                    child: Text(
+                      status,
+                      textAlign: TextAlign.end,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: tool.attention
+                            ? context.colors.danger
+                            : scheme.primary,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(width: 6),
+                if (tool.opens)
+                  Icon(Icons.chevron_right, size: 20, color: scheme.outline)
+                else
+                  const SizedBox(width: 20),
               ],
-              const SizedBox(width: 6),
-              if (tool.opens)
-                Icon(Icons.chevron_right, size: 20, color: scheme.outline)
-              else
-                const SizedBox(width: 20),
-            ],
+            ),
           ),
         ),
       ),

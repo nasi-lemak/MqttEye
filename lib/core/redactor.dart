@@ -203,7 +203,9 @@ class Redactor {
       final kind =
           _exact(names[i]) ??
           (i > 0 ? _afterLevel(names[i - 1], names[i], first: i == 1) : null);
-      levels[i] = kind != null ? _mark(kind, levels[i]) : _text(levels[i]);
+      levels[i] = kind != null
+          ? _mark(kind, levels[i])
+          : _text(levels[i], name: true);
     }
     return levels.join('/');
   }
@@ -756,17 +758,6 @@ class Redactor {
         r'(?<=://|://\[secret\]@)[A-Za-z0-9\u00a1-\uffff][\w.\-\u00a1-\uffff]{0,252}',
       ),
     ),
-    (
-      Sensitive.network,
-      '.',
-      RegExp(
-        r'(?<![\w.\-@/$])(?:[a-z0-9_][a-z0-9_\-]{0,62}\.){1,6}'
-        r'(?:local|lan|localdomain|internal|intranet|corp|arpa|com|net|org|io|'
-        r'dev|cloud|edu|gov|info|biz|my|cn|sg|id|de|uk|fr|nl|eu|ch|at|it|es|'
-        r'jp|kr|in|au|ca|br|tr|pl)(?![\w\-(]|\.\w)',
-        caseSensitive: false,
-      ),
-    ),
     // 48°51'30.1"N 2°17'40.2"E
     (
       Sensitive.location,
@@ -820,6 +811,34 @@ class Redactor {
     ),
   ];
 
+  static final _dotWord = RegExp(r'\.[a-z]{2}');
+
+  /// pump.plant.example.com, mqtt.acme.com.hk. Endings that mean nothing else.
+  static final _host = RegExp(
+    r'(?<![\w.\-@/$])(?:[A-Za-z0-9_][A-Za-z0-9_\-]{0,62}\.){1,6}'
+    r'(?:com|org|edu|gov|cloud|(?:com|net|org|edu|gov|co|ac)\.[a-z]{2})'
+    r'(?![\w\-(]|\.\w)',
+  );
+
+  /// nas.local, broker.acme.my, mqtt.acme.ai. These endings also occur in the
+  /// names of values (pump1.in, weight.net, valve.local), so names are left
+  /// alone, countries need two dots, and what is also a word or a kind of
+  /// signal needs a first part that sounds like a host.
+  static final _likelyHost = RegExp(
+    r'(?<![\w.\-@/$])(?:'
+    r'(?:[a-z0-9_][a-z0-9_\-]{0,62}\.){1,6}'
+    r'(?:net|local|lan|localdomain|internal|intranet|corp|arpa|biz|dev|app)'
+    r'|(?:[a-z0-9_][a-z0-9_\-]{0,62}\.){2,6}'
+    r'(?:my|cn|sg|de|uk|us|fr|nl|eu|au|ca|br|tr|pl|jp|kr|se|hk|tw|nz|ph|th|vn|'
+    r'es|be|dk|fi|cz|za|ie|ru|pt|gr|home|info)'
+    r'|(?:www|mqtts?|broker|api|mail|smtp|ntp|time|vpn|ftp|gw|gateway|srv|server|'
+    r'db|iot|hub|auth|login|app|web|ota|wss?)[a-z0-9_\-]{0,40}\.'
+    r'(?:[a-z0-9_][a-z0-9_\-]{0,62}\.){0,5}'
+    r'(?:in|at|it|id|io|ai|ch|no|is|to|me|home|info|'
+    r'my|cn|sg|de|uk|us|fr|nl|eu|au|ca|br|tr|pl|jp|kr|se|hk|tw|nz|ph|th|vn)'
+    r')(?![\w\-(]|\.\w|"\s?:)',
+  );
+
   /// Only searched in text with spaces or other scripts than Latin.
   static final _prosePatterns = <(Sensitive, RegExp)>[
     // Number plates that look like nothing else: 京A12345, AB12 CDE.
@@ -835,11 +854,11 @@ class Redactor {
       Sensitive.location,
       RegExp(
         r'(?<!\w)(?:(?:No\.? ?)?\d{1,5}[A-Z]?,? )?(?:Jalan|Jln|Lorong|Persiaran|Lebuh|Lebuhraya|Rue|Via|Calle)'
-        r' [A-Z0-9][\w/]{0,30}(?: [A-Z0-9][\w/]{0,30}){0,3}'
+        r' (?!Modbus|MQTT|HTTP|OPC|LoRa|Wi|BLE|Zigbee|TCP|UDP|Gateway|Ethernet|Serial|API|Cloud|VPN|RS|CAN|PLC|Bluetooth|USB|4G|5G|LTE)[A-Z0-9][\w/]{0,30}(?: [A-Z0-9][\w/]{0,30}){0,3}'
         r'|(?<!\w)\d{1,5}[A-Z]?,? [A-Z][a-z]{1,30}(?: [A-Z][a-z]{1,30}){0,2} '
-        r'(?:Street|St|Road|Rd|Avenue|Ave|Lane|Drive|Boulevard|Blvd|Crescent)(?!\w)'
+        r'(?:(?:Street|St|Road|Rd|Avenue|Ave|Boulevard|Blvd|Crescent)(?!\w)|(?:Lane|Drive)(?=, ))'
         r'|(?<!\w)[A-ZÄÖÜ][a-zäöüß]{2,30}(?:straße|strasse|str\.|weg|gasse) \d{1,4}[a-z]?(?!\w)'
-        r'|[\u4e00-\u9fff]{2,10}[路街道巷弄]\d{1,5}号',
+        r'|[\u4e00-\u9fff]{1,9}(?<![回管通线电支气油水轨旁风网铁链料液])[路街道巷弄]\d{1,5}号',
       ),
     ),
   ];
@@ -863,12 +882,16 @@ class Redactor {
   /// `number plate WXY 1234`: only with a word that says so, since "PM 10" and
   /// "CO2" look the same.
   static final _plateSaid = RegExp(
-    r'(\b(?:plate|plates|plat|vehicle|car|truck|van|lorry|lori|kereta|kenderaan|'
-    r'registration|车牌号?码?)(?: (?:no\.?|number|nombor|reg|registration|plate))?'
+    r'((?:\b(?:plate|plates|plat|vehicle|car|truck|van|lorry|lori|kereta|kenderaan|'
+    r'registration)|车牌号?码?)(?: (?:no\.?|number|nombor|reg|registration|plate))?'
     r'(?: (?:is|ialah)|是|为)?[ :#：]{0,3})'
     r'([A-Za-z]{1,3}[ \-]?\d{1,4}(?:[ \-]?[A-Za-z]{1,3})?|\d{1,3}[ \-]?[A-Za-z]{1,3}[ \-]?\d{1,4})'
     r'(?![\w.])',
     caseSensitive: false,
+  );
+
+  static final _notPlate = RegExp(
+    r'^(?:CO2?|NO[2X]?|SO2|O[23]|H2O?|PM|PH|RPM)\b|^PM\d',
   );
 
   /// `my name is Siti Aminah`, `signed by John Tan`.
@@ -876,8 +899,13 @@ class Redactor {
     r'((?:[Mm]y name is|[Nn]ama saya(?: ialah)?|(?:[Ss]igned|[Rr]eported|'
     r'[Cc]hecked|[Aa]pproved|[Cc]alled|[Ii]nspected) (?:off )?by|'
     r'[Dd]iperiksa oleh|[Dd]ilaporkan oleh|[Hh]ubungi|[Aa]sk for)[ :]{1,3})'
-    r'([A-Z][a-z\u00c0-\u024f\u2019]{1,30}(?: (?:binti|bin|van|de|al|[A-Z]\.|[A-Z][a-z\u00c0-\u024f\u2019]{0,30})){0,4})'
-    r'|((?:我叫|联系人|负责人|签名人?|报告人)[：: ]{0,2})([\u4e00-\u9fff]{2,4})(?![\u4e00-\u9fff])',
+    r'(?!Watchdog|System|Timer|Server|Broker|Controller|Scheduler|Sensor|Alarm|Auto|Gateway|Device|Node|Operator|Script|Service|Monitor|Admin|The|Home)([A-Z][a-z\u00c0-\u024f\u2019]{1,30}(?: (?:binti|bin|van|de|al|[A-Z]\.|[A-Z][a-z\u00c0-\u024f\u2019]{0,30})){0,4})'
+    r'|(我叫 ?|(?:联系人|负责人|签名人?|报告人)(?:[：: ]|是|为)\s{0,2})([\u4e00-\u9fff]{2,4})(?![\u4e00-\u9fff])',
+  );
+
+  /// `my name is john tan`: typed in a hurry, but still a name.
+  static final _myName = RegExp(
+    r'((?:my name is|nama saya(?: ialah)?) )([a-z\u00c0-\u024f]{2,30}(?: [a-z\u00c0-\u024f]{2,30})?)(?![\w\]])',
   );
 
   /// `<password>x</password>`
@@ -972,7 +1000,8 @@ class Redactor {
     r'(?<![\w+/=\-\[])[A-Za-z0-9+/_\-]{32,}={0,2}(?![\w+/])',
   );
 
-  String _text(String s) {
+  /// [name] when this is what a value is called, not a value.
+  String _text(String s, {bool name = false}) {
     if (s.isEmpty) return s;
     var out = _applyWords(s);
     // Shorter than anything the patterns can find.
@@ -987,6 +1016,11 @@ class Redactor {
     for (final (kind, needle, pattern) in _patterns) {
       if (!_on(kind) || !out.contains(needle)) continue;
       out = out.replaceAllMapped(pattern, (m) => _mark(kind, m[0]!));
+    }
+    if (_on(Sensitive.network) && out.contains(_dotWord)) {
+      String hide(Match m) => _mark(Sensitive.network, m[0]!);
+      out = out.replaceAllMapped(_host, hide);
+      if (!name) out = out.replaceAllMapped(_likelyHost, hide);
     }
     final prose = _prose.hasMatch(out);
     if (prose) {
@@ -1032,14 +1066,23 @@ class Redactor {
     if (prose && _on(Sensitive.personal)) {
       out = out.replaceAllMapped(
         _plateSaid,
-        // Written as plates are: capitals and digits.
-        (m) => m[2]! == m[2]!.toUpperCase()
+        // Written as plates are: capitals and digits, and more than "T1".
+        (m) =>
+            m[2]! == m[2]!.toUpperCase() &&
+                m[2]!.replaceAll(RegExp('[ -]'), '').length > 3 &&
+                !_notPlate.hasMatch(m[2]!)
             ? '${m[1]}${_mark(Sensitive.personal, m[2]!)}'
             : m[0]!,
       );
       out = out.replaceAllMapped(
         _nameSaid,
         (m) => '${m[1] ?? m[3]}${_mark(Sensitive.personal, (m[2] ?? m[4])!)}',
+      );
+    }
+    if (prose && _on(Sensitive.personal)) {
+      out = out.replaceAllMapped(
+        _myName,
+        (m) => '${m[1]}${_mark(Sensitive.personal, m[2]!)}',
       );
     }
     if (_on(Sensitive.secrets) && out.length >= 32) {

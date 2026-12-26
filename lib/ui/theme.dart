@@ -203,7 +203,7 @@ class AppTheme {
         // A field is an area to write in, not a frame: only the one in use and
         // the one with an error have a line around them.
         filled: true,
-        fillColor: scheme.surfaceContainerHigh,
+        fillColor: scheme.surfaceContainerHighest,
         border: line(contrast ? scheme.outline : Colors.transparent),
         enabledBorder: line(contrast ? scheme.outline : Colors.transparent),
         disabledBorder: line(Colors.transparent),
@@ -286,7 +286,9 @@ class AppTheme {
         ),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: scheme.surfaceContainerHigh,
+        // Fields must stand out from it.
+        backgroundColor: scheme.surfaceContainerLow,
+        surfaceTintColor: Colors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(Corner.sheet),
         ),

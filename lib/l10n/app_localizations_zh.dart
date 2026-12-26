@@ -664,6 +664,17 @@ class AppLocalizationsZh extends AppLocalizations {
   String get termSys => '部分 Broker 在这些主题中发布自身的统计数据。并非所有 Broker 都有，也有不少会将其隐藏。';
 
   @override
+  String repeatReplaces(Object name) {
+    return '这会停止当前在 $name 上的重复发送。';
+  }
+
+  @override
+  String get moreContrast => '增强对比度';
+
+  @override
+  String get moreContrastHint => '为输入框加上边框';
+
+  @override
   String get theDeviceKeyIsNotValid => '设备密钥不是有效的 Base64';
 
   @override

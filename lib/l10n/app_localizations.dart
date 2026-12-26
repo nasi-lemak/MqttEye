@@ -1252,6 +1252,24 @@ abstract class AppLocalizations {
   /// **'Topics where some brokers publish figures about themselves. Not every broker has them, and many hide them.'**
   String get termSys;
 
+  /// No description provided for @repeatReplaces.
+  ///
+  /// In en, this message translates to:
+  /// **'This stops the repeat that is running now, on {name}.'**
+  String repeatReplaces(Object name);
+
+  /// No description provided for @moreContrast.
+  ///
+  /// In en, this message translates to:
+  /// **'More contrast'**
+  String get moreContrast;
+
+  /// No description provided for @moreContrastHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Draws a line around input fields'**
+  String get moreContrastHint;
+
   /// No description provided for @theDeviceKeyIsNotValid.
   ///
   /// In en, this message translates to:

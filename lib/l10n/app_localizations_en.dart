@@ -746,6 +746,17 @@ class AppLocalizationsEn extends AppLocalizations {
       'Topics where some brokers publish figures about themselves. Not every broker has them, and many hide them.';
 
   @override
+  String repeatReplaces(Object name) {
+    return 'This stops the repeat that is running now, on $name.';
+  }
+
+  @override
+  String get moreContrast => 'More contrast';
+
+  @override
+  String get moreContrastHint => 'Draws a line around input fields';
+
+  @override
   String get theDeviceKeyIsNotValid => 'The device key is not valid Base64';
 
   @override

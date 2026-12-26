@@ -243,6 +243,16 @@ void main() {
         {'msg': 'ntp from time.acme.com ok', 'src': 'gw1.lan'},
         ['acme', 'gw1'],
       ),
+      'hosts of many countries': (
+        'mqtt.acme.us iot.acme.ai x.acme.app a.b.se www.acme.co.nz '
+            'mqtt.acme.com.hk hub.home',
+        ['acme', 'a.b', 'hub.home'],
+      ),
+      'plates in Chinese': (
+        '车牌号WXY1234 访客车牌：VAB 77 车牌 QAA9988',
+        ['WXY', 'VAB', 'QAA'],
+      ),
+      'a name in small letters': ('hi, my name is john tan', ['john', 'tan']),
       'number plates': (
         'gate opened for car WXY 1234, vehicle number: VAB 77, 车牌 京A12345, '
             'visitor 粤B·D8888',
@@ -293,6 +303,12 @@ void main() {
       'sensor.kitchen_temperature is on, light.hall changed, main.dart loaded',
       '{"entity":"binary_sensor.front_door","file":"config.yaml","e":"a.b.c"}',
       'Pump signed off, checked by the system, door code changed',
+      '{"Pump1.In":4.2,"Line.At":3,"tank.out.in":1,"weight.net":3.5}',
+      '{"valve.local":true,"temp.internal":40,"mode":"stopped.it restarted"}',
+      'Motor stopped.It restarted',
+      '加热回路1号 输送管道3号 签名验证失败',
+      '3 Servo Drive fault, Sent Via Modbus 3, Checked by Watchdog',
+      'truck CO2 412 ppm, plate T1 85 C, car PM 10',
       'press Street View, 5 Road closures, 2 pumps in Hall',
       '{"counter":1700000000000000,"order":"900101-1","ratio":"3-4"}',
       '',
@@ -324,6 +340,8 @@ void main() {
       'token/refresh',
       'zigbee/contact/front_door',
       'homeassistant/binary_sensor/hall/state',
+      'plant/Pump1.In/value',
+      'plant/pump1.in/value',
     ]) {
       expect(r.topic(t), t);
     }

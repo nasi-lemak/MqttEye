@@ -144,6 +144,7 @@ class _MqttEyeAppState extends State<MqttEyeApp> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final mode = context.select<AppSettings, ThemeMode>((s) => s.themeMode);
+    final contrast = context.select<AppSettings, bool>((s) => s.contrast);
     final locale = _applyLanguage(
       context.select<AppSettings, String>((s) => s.language),
     );
@@ -155,8 +156,8 @@ class _MqttEyeAppState extends State<MqttEyeApp> with WidgetsBindingObserver {
       scaffoldMessengerKey: _messenger,
       navigatorKey: _navigator,
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
+      theme: AppTheme.light(contrast: contrast),
+      darkTheme: AppTheme.dark(contrast: contrast),
       highContrastTheme: AppTheme.light(contrast: true),
       highContrastDarkTheme: AppTheme.dark(contrast: true),
       themeMode: mode,

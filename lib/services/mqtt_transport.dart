@@ -180,7 +180,7 @@ abstract class MqttTransport {
     final before = inflow.received;
     // The ping waits behind what is still being sent, and so does its answer.
     final queued = Duration(
-      milliseconds: min((_sent - _delivered) * 1000 ~/ slowestUplink, 120000),
+      milliseconds: min((_sent - _delivered) * 1000 ~/ slowestUplink, 600000),
     );
     _ownPing = Stopwatch()..start();
     _pinged();

@@ -1414,7 +1414,8 @@ class BrokerSession extends ChangeNotifier {
   /// Decodes a message that did not come over the connection, such as a value
   /// of a snapshot, the way a received one is.
   void decodeLikeReceived(MqttMessageRecord rec) {
-    _decodeSparkplug(rec);
+    // An old birth message must not rename what is live now.
+    _decodeSparkplug(rec, learn: false);
     _applyDecoders(rec);
   }
 
@@ -1422,11 +1423,11 @@ class BrokerSession extends ChangeNotifier {
 
   /// Sparkplug B payloads are protobuf; decode them (resolving metric aliases
   /// learned from BIRTH messages) so every view can show them as JSON.
-  void _decodeSparkplug(MqttMessageRecord rec) {
+  void _decodeSparkplug(MqttMessageRecord rec, {bool learn = true}) {
     final topic = SparkplugTopic.parse(rec.topic);
     if (topic == null || topic.isState || rec.payload.isEmpty) return;
     try {
-      final p = _sparkplugAliases.decode(topic, rec.payload);
+      final p = _sparkplugAliases.decode(topic, rec.payload, learn: learn);
       rec.decoded = DecodedPayload.structured('Sparkplug B', p.toJson());
     } on Object {
       // Not valid Sparkplug; fall back to generic detection.
@@ -1811,8 +1812,10 @@ class BrokerSession extends ChangeNotifier {
   Future<void> restoreInSlices(List<MqttMessageRecord> records) async {
     final restored = <String>{};
     final slices = Slices();
+    final clears = _clears;
     for (final r in records) {
-      if (_disposed) return;
+      // What was cleared meanwhile must not come back.
+      if (_disposed || clears != _clears) return;
       _restoreOne(r, restored);
       if (slices.due) {
         _markDirty();
@@ -1858,6 +1861,8 @@ class BrokerSession extends ChangeNotifier {
   Iterable<MqttMessageRecord> get latestValues =>
       tree.allTopics.map((n) => n.last!);
 
+  int _clears = 0;
+
   /// How often received data was deleted.
   int removals = 0;
 
@@ -1868,6 +1873,7 @@ class BrokerSession extends ChangeNotifier {
   /// Sparkplug metric names stay: devices only send them when they (re)start.
   void clearData() {
     removals++;
+    _clears++;
     tree.clear();
     _deleted.clear();
     _stream.clear();

@@ -612,7 +612,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get repeatExplained =>
-      'Menghantarnya berulang kali sehingga anda berhentikannya. Perubahan selepas itu tidak diambil kira.';
+      'Menghantarnya berulang kali sehingga anda menghentikannya. Perubahan selepas itu tidak diambil kira.';
 
   @override
   String get savedMessagesEmpty =>
@@ -695,6 +695,17 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get termSys =>
       'Topik tempat sesetengah broker menerbitkan statistik tentang dirinya. Tidak semua broker memilikinya, dan banyak yang menyembunyikannya.';
+
+  @override
+  String repeatReplaces(Object name) {
+    return 'Ini menghentikan ulangan yang sedang berjalan pada $name.';
+  }
+
+  @override
+  String get moreContrast => 'Lebih kontras';
+
+  @override
+  String get moreContrastHint => 'Melukis garisan di sekeliling medan input';
 
   @override
   String get theDeviceKeyIsNotValid => 'Kunci peranti bukan Base64 yang sah';

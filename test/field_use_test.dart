@@ -111,6 +111,64 @@ void main() {
     await leave(tester, sessions.dispose);
   });
 
+  testWidgets('what is wrong comes into view when publishing', (tester) async {
+    final (_, sessions, _) = await pumpApp(tester, profiles: [plant()]);
+    await tester.tap(find.text('Plant'));
+    await settle(tester);
+    await tester.tap(tab('Publish'));
+    await settle(tester);
+    await tester.enterText(find.widgetWithText(TextField, 'Topic'), 'a/#');
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Payload'),
+      List.filled(40, 'a line of text').join('\n'),
+    );
+    FocusManager.instance.primaryFocus?.unfocus();
+    await settle(tester);
+    await tester.drag(find.text('Repeat…'), const Offset(0, -600));
+    await settle(tester);
+    await tester.tap(find.widgetWithText(FilledButton, 'Publish'));
+    await settle(tester);
+    expect(FakeTransport.created.last.publishedRequests, isEmpty);
+    expect(
+      tester.getTopLeft(find.widgetWithText(TextField, 'Topic')).dy,
+      greaterThanOrEqualTo(56),
+    );
+    await leave(tester, sessions.dispose);
+  });
+
+  testWidgets('a second repeat says that it ends the first', (tester) async {
+    final (_, sessions, _) = await pumpApp(tester, profiles: [plant()]);
+    await tester.tap(find.text('Plant'));
+    await settle(tester);
+    await tester.tap(tab('Publish'));
+    await settle(tester);
+    await tester.enterText(find.widgetWithText(TextField, 'Topic'), 'hall/set');
+    await tester.tap(find.text('Repeat…'));
+    await settle(tester);
+    await tester.tap(find.text('Start'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('Repeat…'));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.textContaining('running now, on hall/set'), findsOneWidget);
+    sessions.sessions.single.stopRepeat();
+    await leave(tester, sessions.dispose);
+  });
+
+  testWidgets('tools are buttons to a screen reader', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final (_, sessions, _) = await pumpApp(tester, profiles: [plant()]);
+    await tester.tap(find.text('Plant'));
+    await settle(tester);
+    await tester.tap(tab('Tools'));
+    await settle(tester);
+    expect(
+      tester.getSemantics(find.text('Statistics')),
+      isSemantics(isButton: true, hasTapAction: true),
+    );
+    semantics.dispose();
+    await leave(tester, sessions.dispose);
+  });
+
   testWidgets('compact rows show name and value on one line', (tester) async {
     final (_, sessions, settings) = await pumpApp(tester, profiles: [plant()]);
     await tester.tap(find.text('Plant'));
@@ -136,5 +194,6 @@ void main() {
     await settle(tester);
     expect(find.text('Broker'), findsOneWidget);
     expect(find.textContaining('may arrive twice'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text(r'$SYS'), 300);
   });
 }

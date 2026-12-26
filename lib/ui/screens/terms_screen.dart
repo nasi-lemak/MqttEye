@@ -32,7 +32,7 @@ class TermsScreen extends StatelessWidget {
             (l.termSessionTitle, l.termSession),
             ('Keep alive', l.termKeepAlive),
             (l.lastWill, l.termWill),
-            (r'\$SYS', l.termSys),
+            (r'$SYS', l.termSys),
           ])
             Padding(
               padding: const EdgeInsets.only(bottom: 18),

@@ -24,6 +24,7 @@ class AppSettings extends ChangeNotifier {
     'defaultFormat',
     'showSysTopics',
     'compact',
+    'contrast',
     'rememberValues',
     'keepScreenOn',
     'backgroundConnection',
@@ -60,6 +61,7 @@ class AppSettings extends ChangeNotifier {
           ThemeMode.values.length - 1,
         )];
     _compact = _prefs.getBool('compact') ?? false;
+    _contrast = _prefs.getBool('contrast') ?? false;
     _language = _prefs.getString('language') ?? '';
     _historyPerTopic = _prefs.getInt('historyPerTopic') ?? 200;
     _streamLimit = _prefs.getInt('streamLimit') ?? 5000;
@@ -101,6 +103,16 @@ class AppSettings extends ChangeNotifier {
   late int _chartHistoryHours;
   late bool _appLock;
   late int _appLockGraceSeconds;
+
+  late bool _contrast;
+
+  /// Lines around fields. Only iOS tells the app about its own setting.
+  bool get contrast => _contrast;
+  set contrast(bool v) {
+    _contrast = v;
+    _prefs.setBool('contrast', v);
+    notifyListeners();
+  }
 
   late bool _compact;
 

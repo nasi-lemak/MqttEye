@@ -57,4 +57,20 @@ void main() {
       }
     });
   }
+
+  test('fields stand out from pages, dialogs and sheets', () {
+    for (final t in [AppTheme.light(), AppTheme.dark()]) {
+      final field = t.inputDecorationTheme.fillColor;
+      for (final behind in [
+        t.scaffoldBackgroundColor,
+        t.dialogTheme.backgroundColor!,
+        t.bottomSheetTheme.backgroundColor!,
+        t.colorScheme.surfaceContainerLow,
+      ]) {
+        final a = field!.computeLuminance() + 0.05;
+        final b = behind.computeLuminance() + 0.05;
+        expect(a > b ? a / b : b / a, greaterThan(1.18));
+      }
+    }
+  });
 }

@@ -150,9 +150,15 @@ class SparkplugAliasRegistry {
 
   void clear() => _scopes.clear();
 
-  /// Decodes [bytes] received on [topic], learning or applying aliases.
-  SparkplugPayload decode(SparkplugTopic topic, Uint8List bytes) {
+  /// Decodes [bytes] received on [topic], learning (if [learn]) or applying
+  /// aliases.
+  SparkplugPayload decode(
+    SparkplugTopic topic,
+    Uint8List bytes, {
+    bool learn = true,
+  }) {
     final p = SparkplugCodec.decode(bytes);
+    if (!learn && topic.isBirth) return p;
     final scope = _scopes.putIfAbsent(topic.aliasScope, () => {});
     if (topic.messageType == 'NBIRTH') scope.clear();
     for (final m in p.metrics) {

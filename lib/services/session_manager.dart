@@ -107,15 +107,24 @@ class SessionManager extends ChangeNotifier {
       s.attended = _attended;
       final snap = snapshots;
       if (snap != null && _settings.rememberValues) {
-        snap.load(profile.id).then((records) {
-          if (_sessions[profile.id] == s) s.restoreInSlices(records);
-        });
+        _restoring[profile.id] = () async {
+          try {
+            final records = await snap.load(profile.id);
+            if (_sessions[profile.id] == s) await s.restoreInSlices(records);
+          } finally {
+            _restoring.remove(profile.id);
+          }
+        }();
       }
       // May be called during build; notify afterwards.
       Future.microtask(notifyListeners);
       return s;
     });
   }
+
+  /// Saved values still on their way into a session. Until they are all there,
+  /// saving would replace the complete file with a part of it.
+  final Map<String, Future<void>> _restoring = {};
 
   void _onSessionChanged() {
     // Only bubble up connection state changes, not message traffic.
@@ -139,6 +148,8 @@ class SessionManager extends ChangeNotifier {
     final snap = snapshots;
     if (snap == null || !_settings.rememberValues) return;
     for (final e in _sessions.entries.toList()) {
+      await _restoring[e.key];
+      if (_sessions[e.key] != e.value) continue;
       final version = e.value.dataVersion;
       final removals = e.value.removals;
       final now = DateTime.now();
