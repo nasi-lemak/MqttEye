@@ -1,32 +1,38 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/sparkplug.dart';
+import '../../core/topic_tree.dart';
+import '../../models/connection_profile.dart';
+import '../../services/app_settings.dart';
 import '../../services/broker_session.dart';
+import 'publish_safety.dart';
 import '../theme.dart';
+import '../../l10n/l10n.dart';
 
-Color stateColor(SessionState s) {
+Color stateColor(BuildContext context, SessionState s) {
   switch (s) {
     case SessionState.connected:
-      return AppTheme.success;
+      return context.colors.success;
     case SessionState.connecting:
     case SessionState.reconnecting:
-      return AppTheme.warning;
+      return context.colors.warning;
     case SessionState.disconnected:
-      return Colors.grey;
+      return Theme.of(context).colorScheme.outline;
   }
 }
 
 String stateLabel(SessionState s) {
   switch (s) {
     case SessionState.connected:
-      return 'Connected';
+      return l10n.connected;
     case SessionState.connecting:
-      return 'Connecting…';
+      return l10n.connecting;
     case SessionState.reconnecting:
-      return 'Reconnecting…';
+      return l10n.reconnecting;
     case SessionState.disconnected:
-      return 'Disconnected';
+      return l10n.disconnected;
   }
 }
 
@@ -81,25 +87,19 @@ class _StatusDotState extends State<StatusDot>
 
   @override
   Widget build(BuildContext context) {
-    final color = stateColor(widget.state);
+    final color = stateColor(context, widget.state);
     return FadeTransition(
       opacity: Tween(begin: 0.3, end: 1.0).animate(_c),
       child: Container(
         width: widget.size,
         height: widget.size,
-        decoration: BoxDecoration(
-          color: color,
-          shape: BoxShape.circle,
-          boxShadow: widget.state == SessionState.connected
-              ? [BoxShadow(color: color.withValues(alpha: 0.5), blurRadius: 6)]
-              : null,
-        ),
+        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
       ),
     );
   }
 }
 
-/// Compact rounded label such as `QoS 1` or `R`.
+/// Compact label for a fact about a message, such as `QoS 1`.
 class Tag extends StatelessWidget {
   const Tag(this.text, {super.key, this.color, this.tooltip, this.icon});
   final String text;
@@ -109,13 +109,13 @@ class Tag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = color ?? Theme.of(context).colorScheme.onSurfaceVariant;
+    final scheme = Theme.of(context).colorScheme;
+    final c = color ?? scheme.onSurfaceVariant;
     final w = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
       decoration: BoxDecoration(
-        color: c.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: c.withValues(alpha: 0.35), width: 0.8),
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: color ?? scheme.outlineVariant),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -124,12 +124,15 @@ class Tag extends StatelessWidget {
             Icon(icon, size: 11, color: c),
             const SizedBox(width: 3),
           ],
-          Text(
-            text,
-            style: TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w600,
-              color: c,
+          Flexible(
+            child: Text(
+              text,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: c,
+              ),
             ),
           ),
         ],
@@ -139,19 +142,253 @@ class Tag extends StatelessWidget {
   }
 }
 
+/// Markers that change how careful one should be with a connection.
+class ProfileFlags extends StatelessWidget {
+  const ProfileFlags({
+    super.key,
+    required this.profile,
+    this.production,
+    this.readOnly,
+  });
+  final ConnectionProfile profile;
+
+  /// What applies right now, when that differs from the saved settings.
+  final bool? production, readOnly;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = profile;
+    final tags = [
+      if (production ?? p.production)
+        Tag(
+          l10n.production,
+          color: context.colors.danger,
+          tooltip: l10n.publishingAsksForConfirmation,
+        ),
+      if (readOnly ?? p.readOnly)
+        Tag(
+          l10n.readOnly,
+          icon: Icons.lock_outline,
+          tooltip: l10n.thisAppNeverPublishesOnThis,
+        ),
+      if (p.isDemo)
+        Tag(l10n.demo, tooltip: l10n.simulatedOnThisDeviceNoNetwork),
+      if (p.protocol.isSecure && p.allowUntrusted)
+        Tag(
+          l10n.certificateNotChecked,
+          color: context.colors.warning,
+          tooltip: l10n.anyoneOnTheNetworkCouldImpersonate,
+        ),
+    ];
+    if (tags.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Wrap(spacing: 6, runSpacing: 4, children: tags),
+    );
+  }
+}
+
+/// A one-line notice across the top of a workspace, with an optional action.
+class StatusStrip extends StatelessWidget {
+  const StatusStrip({
+    super.key,
+    required this.icon,
+    required this.color,
+    required this.text,
+    this.action,
+  });
+  final IconData icon;
+  final Color color;
+  final String text;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      child: Container(
+        width: double.infinity,
+        constraints: const BoxConstraints(minHeight: 40),
+        decoration: BoxDecoration(
+          color: Color.alphaBlend(
+            color.withValues(alpha: 0.10),
+            theme.colorScheme.surface,
+          ),
+          border: Border(left: BorderSide(color: color, width: 3)),
+        ),
+        padding: const EdgeInsets.fromLTRB(13, 4, 8, 4),
+        child: Row(
+          children: [
+            Icon(icon, size: 18, color: color),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                text,
+                maxLines: 6,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodyMedium,
+              ),
+            ),
+            ?action,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Title of a page that belongs to one broker, with the broker's name and
+/// whether publishing there needs care.
+class BrokerPageTitle extends StatelessWidget {
+  const BrokerPageTitle(this.title, {super.key, required this.session});
+  final String title;
+  final BrokerSession session;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return ListenableBuilder(
+      listenable: session,
+      builder: (context, _) => MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.35,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleMedium,
+            ),
+            Text(
+              [
+                if (session.production) l10n.production,
+                if (session.readOnly) l10n.readOnly,
+                session.profile.name,
+              ].join(' · '),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: session.production
+                    ? context.colors.danger
+                    : theme.colorScheme.onSurfaceVariant,
+                fontWeight: session.production ? FontWeight.w600 : null,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class QosTag extends StatelessWidget {
   const QosTag(this.qos, {super.key});
   final int qos;
   @override
   Widget build(BuildContext context) =>
-      Tag('QoS $qos', tooltip: 'Quality of service $qos');
+      Tag('QoS $qos', tooltip: l10n.qualityOfService(qos));
 }
 
 class RetainTag extends StatelessWidget {
   const RetainTag({super.key});
   @override
-  Widget build(BuildContext context) =>
-      const Tag('R', color: AppTheme.warning, tooltip: 'Retained message');
+  Widget build(BuildContext context) => Semantics(
+    label: l10n.retained2,
+    excludeSemantics: true,
+    child: Tag('R', tooltip: l10n.deliveredAsARetainedMessageThe),
+  );
+}
+
+/// A name and its value, for lists of facts.
+class FactRow extends StatelessWidget {
+  const FactRow(this.label, this.value, {super.key});
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            flex: 2,
+            child: Text(
+              label,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            flex: 4,
+            child: SelectableText(value, style: theme.textTheme.bodySmall),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Search box used above lists.
+class FilterField extends StatelessWidget {
+  const FilterField({
+    super.key,
+    required this.controller,
+    required this.hint,
+    required this.onChanged,
+  });
+  final TextEditingController controller;
+  final String hint;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: controller,
+    builder: (context, _) => TextField(
+      controller: controller,
+      autocorrect: false,
+      enableSuggestions: false,
+      textInputAction: TextInputAction.search,
+      decoration: InputDecoration(
+        hintText: hint,
+        prefixIcon: const Icon(Icons.search, size: 20),
+        prefixIconConstraints: const BoxConstraints(minWidth: 40),
+        suffixIcon: controller.text.isEmpty
+            ? null
+            : IconButton(
+                tooltip: l10n.clear,
+                icon: const Icon(Icons.close, size: 18),
+                onPressed: () {
+                  controller.clear();
+                  onChanged('');
+                },
+              ),
+        contentPadding: const EdgeInsets.symmetric(vertical: 11),
+      ),
+      onChanged: onChanged,
+    ),
+  );
+}
+
+/// Adds [topic] to the dashboard or takes it off, saying so.
+void togglePinWithUndo(
+  BuildContext context,
+  BrokerSession session,
+  String topic,
+) {
+  session.togglePin(topic);
+  showSnack(
+    context,
+    session.isPinned(topic) ? l10n.addedToDashboard : l10n.removedFromDashboard,
+  );
 }
 
 class EmptyState extends StatelessWidget {
@@ -176,7 +413,7 @@ class EmptyState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 56, color: theme.colorScheme.outline),
+            Icon(icon, size: 40, color: theme.colorScheme.outline),
             const SizedBox(height: 16),
             Text(
               title,
@@ -201,26 +438,10 @@ class EmptyState extends StatelessWidget {
   }
 }
 
-/// Deterministic color for a topic (used as an accent in the stream).
-Color topicColor(String topic, Brightness b) {
-  final root = topic.split('/').first;
-  var h = 0;
-  for (final c in root.codeUnits) {
-    h = (h * 31 + c) & 0x7fffffff;
-  }
-  final hue = (h % 360).toDouble();
-  return HSLColor.fromAHSL(
-    1,
-    hue,
-    0.65,
-    b == Brightness.dark ? 0.65 : 0.42,
-  ).toColor();
-}
-
 Future<void> copyToClipboard(
   BuildContext context,
   String text, {
-  String what = 'Copied',
+  String? what,
 }) async {
   await Clipboard.setData(ClipboardData(text: text));
   if (!context.mounted) return;
@@ -228,21 +449,77 @@ Future<void> copyToClipboard(
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
-        content: Text(what),
+        content: Text(what ?? l10n.copied),
         duration: const Duration(milliseconds: 1200),
       ),
     );
 }
 
 void showSnack(BuildContext context, String message, {bool error = false}) {
+  // The bar would appear behind a sheet, where nobody sees it.
+  if (error && ModalRoute.of(context) is ModalBottomSheetRoute) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: Icon(Icons.error_outline, color: Theme.of(ctx).colorScheme.error),
+        content: Text(message),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(ctx.l10n.ok),
+          ),
+        ],
+      ),
+    );
+    return;
+  }
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
-        content: Text(message),
-        backgroundColor: error ? AppTheme.danger : null,
+        content: Text(
+          message,
+          style: error
+              ? TextStyle(color: Theme.of(context).colorScheme.onError)
+              : null,
+        ),
+        backgroundColor: error ? Theme.of(context).colorScheme.error : null,
       ),
     );
+}
+
+/// For editors: asks before Back throws away what was entered.
+///
+/// Every setState counts as an edit, because that is what an editor uses it
+/// for; text fields report through [markEdited].
+mixin UnsavedEdits<T extends StatefulWidget> on State<T> {
+  bool _edited = false;
+
+  @override
+  void setState(VoidCallback fn) {
+    _edited = true;
+    super.setState(fn);
+  }
+
+  void markEdited() {
+    if (!_edited) setState(() {});
+  }
+
+  Widget guardEdits(Widget child) => PopScope(
+    canPop: !_edited,
+    onPopInvokedWithResult: (didPop, _) async {
+      if (didPop) return;
+      final leave = await confirm(
+        context,
+        title: l10n.discardChanges,
+        message: l10n.whatYouEnteredHereHasNot,
+        confirmLabel: l10n.discard,
+        destructive: true,
+      );
+      if (leave && mounted) Navigator.pop(context);
+    },
+    child: child,
+  );
 }
 
 Future<bool> confirm(
@@ -260,11 +537,14 @@ Future<bool> confirm(
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(ctx, false),
-          child: const Text('Cancel'),
+          child: Text(l10n.cancel),
         ),
         FilledButton(
           style: destructive
-              ? FilledButton.styleFrom(backgroundColor: AppTheme.danger)
+              ? FilledButton.styleFrom(
+                  backgroundColor: Theme.of(ctx).colorScheme.error,
+                  foregroundColor: Theme.of(ctx).colorScheme.onError,
+                )
               : null,
           onPressed: () => Navigator.pop(ctx, true),
           child: Text(confirmLabel),
@@ -311,7 +591,7 @@ Future<String?> promptText(
   String? label,
   String? hint,
   String? helper,
-  String confirmLabel = 'Save',
+  String? confirmLabel,
 }) {
   final controller = TextEditingController(text: initial);
   return showDialog<String>(
@@ -334,11 +614,11 @@ Future<String?> promptText(
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
+            child: Text(l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, controller.text),
-            child: Text(confirmLabel),
+            child: Text(confirmLabel ?? l10n.save),
           ),
         ],
       ),
@@ -356,26 +636,64 @@ Future<void> requestRebirth(
   final node = SparkplugTopic.edgeNodeOf(topic);
   if (node == null) return;
   final (group, edge) = node;
-  if (!session.isConnected) {
-    showSnack(context, 'Not connected', error: true);
-    return;
-  }
-  if (!await confirm(
-    context,
-    title: 'Request rebirth from $edge?',
-    message:
-        'Publishes "Node Control/Rebirth = true" to '
-        '${SparkplugTopic.ncmdTopic(group, edge)}. The edge node then '
-        'resends its birth certificates with all metric names and values.',
-    confirmLabel: 'Send',
-  )) {
+  if (!await mayPublish(
+        context,
+        session,
+        action: l10n.requestRebirthFrom2(edge),
+        topic: SparkplugTopic.ncmdTopic(group, edge),
+        note: l10n.thisIsACommandToThe,
+        confirmLabel: l10n.sendCommand,
+      ) ||
+      !context.mounted) {
     return;
   }
   try {
-    final t = session.requestSparkplugRebirth(group, edge);
-    if (context.mounted) showSnack(context, 'Rebirth requested on $t');
+    final t = session.requestSparkplugRebirth(group, edge, confirmed: true);
+    if (context.mounted) {
+      showSnack(context, l10n.rebirthRequestSentToWatchFor(t));
+    }
   } catch (e) {
-    if (context.mounted) showSnack(context, 'Failed: $e', error: true);
+    if (context.mounted) showSnack(context, '$e', error: true);
+  }
+}
+
+/// Clears the retained message on [node] (or everything retained below it).
+/// The topics leave the tree when the broker confirms.
+Future<void> deleteRetainedWithConfirm(
+  BuildContext context,
+  BrokerSession session,
+  TopicNode node, {
+  bool subtree = false,
+}) async {
+  final n = subtree
+      ? node.descendants().where((d) => d.knownRetained).length
+      : 1;
+  final ask =
+      session.production || context.read<AppSettings>().confirmDestructive;
+  if (!await mayPublish(
+        context,
+        session,
+        action: n == 1
+            ? l10n.deleteTheRetainedMessage
+            : l10n.deleteRetainedMessages(n),
+        topic: subtree ? '${node.path}/#' : node.path,
+        danger: ask
+            ? '${l10n.ifTheBrokerHasStoredA(n, subtree ? 'yes' : 'no')}'
+                  '\n\n${l10n.deleteRetainedLocalToo}'
+            : null,
+      ) ||
+      !context.mounted) {
+    return;
+  }
+  try {
+    if (subtree) {
+      session.deleteRetainedSubtree(node, confirmed: true);
+    } else {
+      session.deleteRetained(node.path, confirmed: true);
+    }
+    showSnack(context, l10n.deleteRequestSentTheTopicDisappears(n));
+  } catch (e) {
+    showSnack(context, '$e', error: true);
   }
 }
 
@@ -387,15 +705,77 @@ Future<void> renameTopic(
 ) async {
   final name = await promptText(
     context,
-    title: 'Friendly name',
+    title: l10n.friendlyName2,
     initial: session.nameOf(topic) ?? '',
-    label: 'Name',
-    hint: 'e.g. Kitchen sensor',
-    helper:
-        'Shown instead of "$topic" in the tree, stream, charts and alerts. '
-        'Leave empty to remove.',
+    label: l10n.name,
+    hint: l10n.eGKitchenSensor,
+    helper: l10n.shownInsteadOfInTheTree(topic),
   );
   if (name != null) session.setTopicName(topic, name);
+}
+
+/// A topic on one line. When it doesn't fit, the start is shortened: the last
+/// levels tell topics apart.
+class TopicText extends StatelessWidget {
+  const TopicText(this.topic, {super.key, this.style, this.endOnly = false});
+  final String topic;
+
+  /// Leaves out the first levels (`…/pump/state`) rather than the middle.
+  final bool endOnly;
+  final TextStyle? style;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget text(String s) =>
+        Text(s, maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
+    final cut = topic.lastIndexOf('/');
+    if (cut <= 0) return text(topic);
+    return LayoutBuilder(
+      builder: (context, box) {
+        bool fits(String s) {
+          final painter = TextPainter(
+            text: TextSpan(
+              text: s,
+              style: DefaultTextStyle.of(context).style.merge(style),
+            ),
+            maxLines: 1,
+            textDirection: Directionality.of(context),
+            textScaler: MediaQuery.textScalerOf(context),
+          )..layout();
+          final ok = painter.width <= box.maxWidth;
+          painter.dispose();
+          return ok;
+        }
+
+        if (fits(topic)) return text(topic);
+        if (endOnly) {
+          var rest = topic;
+          do {
+            rest = rest.substring(rest.indexOf('/', 1) + 1);
+          } while (rest.contains('/') && !fits('…/$rest'));
+          return Semantics(
+            label: topic,
+            excludeSemantics: true,
+            child: text('…/$rest'),
+          );
+        }
+        return Semantics(
+          label: topic,
+          excludeSemantics: true,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(child: text(topic.substring(0, cut))),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: box.maxWidth * 0.75),
+                child: text(topic.substring(cut)),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
 }
 
 /// Section header used in forms and detail screens.
@@ -414,11 +794,9 @@ class SectionHeader extends StatelessWidget {
         children: [
           Expanded(
             child: Text(
-              title.toUpperCase(),
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: theme.colorScheme.primary,
-                letterSpacing: 0.8,
-                fontWeight: FontWeight.w700,
+              title,
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
           ),
@@ -487,15 +865,7 @@ class _SparkPainter extends CustomPainter {
         ..lineTo(size.width, size.height)
         ..lineTo(0, size.height)
         ..close();
-      canvas.drawPath(
-        area,
-        Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [color.withValues(alpha: 0.35), color.withValues(alpha: 0)],
-          ).createShader(Offset.zero & size),
-      );
+      canvas.drawPath(area, Paint()..color = color.withValues(alpha: 0.12));
     }
     canvas.drawPath(
       path,

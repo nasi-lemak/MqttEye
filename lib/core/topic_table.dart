@@ -36,7 +36,7 @@ class TopicTable {
     List<String> fields,
   ) {
     final f = filter.trim();
-    if (f.isEmpty || TopicMatcher.validateFilter(f) != null) return const [];
+    if (f.isEmpty || TopicMatcher.validateFilter(f) != null) return [];
     final columns = fields.isEmpty ? const [''] : fields;
     final probes = [
       for (final c in columns) DashboardTile(type: TileType.value, field: c),

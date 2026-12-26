@@ -3,13 +3,17 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/formatters.dart';
 import '../../core/geo.dart';
 import '../../core/topic_matcher.dart';
+import '../../services/app_settings.dart';
 import '../../services/broker_session.dart';
 import '../widgets/value_chart.dart';
 import 'topic_detail_screen.dart';
+import '../widgets/common.dart';
+import '../../l10n/l10n.dart';
 
 /// A topic whose latest payload has a position.
 class _Located {
@@ -96,12 +100,14 @@ class _MapScreenState extends State<MapScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final settings = context.watch<AppSettings>();
+    final tiles = widget.showTiles && settings.mapImages;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Map'),
+        title: BrokerPageTitle(l10n.mapView, session: session),
         actions: [
           IconButton(
-            tooltip: 'Show all',
+            tooltip: l10n.showAll,
             icon: const Icon(Icons.fit_screen_outlined),
             onPressed: () => _fit(_located()),
           ),
@@ -129,10 +135,8 @@ class _MapScreenState extends State<MapScreen> {
                   controller: _filter,
                   autocorrect: false,
                   decoration: InputDecoration(
-                    labelText: 'Topics',
-                    helperText:
-                        '${items.length} with a position · looks for lat/lon '
-                        '(lng, latitude…) and GeoJSON points',
+                    labelText: l10n.tabTopics,
+                    helperText: l10n.withAPositionLooksForLat(items.length),
                     isDense: true,
                   ),
                   onChanged: (_) => setState(() => _fitted = false),
@@ -141,64 +145,89 @@ class _MapScreenState extends State<MapScreen> {
               Expanded(
                 child: Stack(
                   children: [
-                    FlutterMap(
-                      mapController: _map,
-                      options: MapOptions(
-                        initialCenter: const LatLng(20, 0),
-                        initialZoom: 2,
-                        onTap: (_, _) => setState(() => _selected = null),
-                      ),
-                      children: [
-                        if (widget.showTiles)
-                          TileLayer(
-                            urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                            userAgentPackageName: 'io.mqtteye.mqtteye',
-                          ),
-                        if (track.length >= 2)
-                          PolylineLayer(
-                            polylines: [
-                              Polyline(
-                                points: track,
-                                strokeWidth: 3,
-                                color: theme.colorScheme.primary.withValues(
-                                  alpha: 0.7,
+                    Semantics(
+                      label: l10n.mapWithPositions(items.length),
+                      child: FlutterMap(
+                        mapController: _map,
+                        options: MapOptions(
+                          initialCenter: const LatLng(20, 0),
+                          initialZoom: 2,
+                          onTap: (_, _) => setState(() => _selected = null),
+                        ),
+                        children: [
+                          if (tiles)
+                            TileLayer(
+                              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                              userAgentPackageName: 'io.mqtteye.mqtteye',
+                              tileBuilder: theme.brightness == Brightness.dark
+                                  ? darkModeTileBuilder
+                                  : null,
+                            ),
+                          if (track.length >= 2)
+                            PolylineLayer(
+                              polylines: [
+                                Polyline(
+                                  points: track,
+                                  strokeWidth: 3,
+                                  color: theme.colorScheme.primary.withValues(
+                                    alpha: 0.7,
+                                  ),
                                 ),
-                              ),
+                              ],
+                            ),
+                          MarkerLayer(
+                            markers: [
+                              for (final (i, it) in items.indexed)
+                                Marker(
+                                  point: LatLng(it.point.lat, it.point.lon),
+                                  width: 140,
+                                  height: 52,
+                                  alignment: Alignment.topCenter,
+                                  child: _Pin(
+                                    label:
+                                        session.nameOf(it.topic) ??
+                                        it.topic.split('/').last,
+                                    color:
+                                        seriesPalette[i % seriesPalette.length],
+                                    selected: it.topic == _selected,
+                                    onTap: () =>
+                                        setState(() => _selected = it.topic),
+                                  ),
+                                ),
                             ],
                           ),
-                        MarkerLayer(
-                          markers: [
-                            for (final (i, it) in items.indexed)
-                              Marker(
-                                point: LatLng(it.point.lat, it.point.lon),
-                                width: 140,
-                                height: 52,
-                                alignment: Alignment.topCenter,
-                                child: _Pin(
-                                  label:
-                                      session.nameOf(it.topic) ??
-                                      it.topic.split('/').last,
-                                  color:
-                                      seriesPalette[i % seriesPalette.length],
-                                  selected: it.topic == _selected,
-                                  onTap: () =>
-                                      setState(() => _selected = it.topic),
-                                ),
-                              ),
-                          ],
-                        ),
-                        if (widget.showTiles)
-                          const SimpleAttributionWidget(
-                            source: Text('OpenStreetMap contributors'),
-                          ),
-                      ],
+                          if (tiles)
+                            SimpleAttributionWidget(
+                              source: Text(l10n.openstreetmapContributors),
+                            ),
+                        ],
+                      ),
                     ),
+                    if (widget.showTiles && !settings.mapImages)
+                      Align(
+                        alignment: Alignment.topCenter,
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Card(
+                            child: ListTile(
+                              title: Text(l10n.showStreets),
+                              subtitle: Text(
+                                l10n.theImagesComeFromOpenstreetmapOrg,
+                              ),
+                              trailing: TextButton(
+                                onPressed: () => settings.mapImages = true,
+                                child: Text(l10n.showLabel),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     if (items.isEmpty)
-                      const Center(
+                      Center(
                         child: Card(
                           child: Padding(
-                            padding: EdgeInsets.all(16),
-                            child: Text('No topics with coordinates yet'),
+                            padding: const EdgeInsets.all(16),
+                            child: Text(l10n.noTopicsWithCoordinatesYet),
                           ),
                         ),
                       ),
@@ -214,7 +243,7 @@ class _MapScreenState extends State<MapScreen> {
                       title: Text(session.label(selected.topic)),
                       subtitle: Text(
                         '${selected.point} · ${Fmt.ago(selected.updated, DateTime.now())}'
-                        '${track.length >= 2 ? ' · track of ${track.length} points' : ''}',
+                        '${track.length >= 2 ? l10n.trackOfPoints(track.length) : ''}',
                       ),
                       trailing: FilledButton.tonal(
                         onPressed: () => Navigator.push(
@@ -226,7 +255,7 @@ class _MapScreenState extends State<MapScreen> {
                             ),
                           ),
                         ),
-                        child: const Text('Open'),
+                        child: Text(l10n.open),
                       ),
                     ),
                   ),
@@ -253,33 +282,41 @@ class _Pin extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            decoration: BoxDecoration(
-              color: selected ? color : Colors.white.withValues(alpha: 0.9),
-              borderRadius: BorderRadius.circular(6),
-              boxShadow: const [
-                BoxShadow(blurRadius: 2, color: Colors.black26),
-              ],
-            ),
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: selected ? Colors.white : Colors.black87,
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: GestureDetector(
+        onTap: onTap,
+        // Fixed size on the map, whatever the font size.
+        child: MediaQuery.withNoTextScaling(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: selected ? color : Colors.white.withValues(alpha: 0.9),
+                  borderRadius: BorderRadius.circular(6),
+                  boxShadow: const [
+                    BoxShadow(blurRadius: 2, color: Colors.black26),
+                  ],
+                ),
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: selected ? Colors.white : Colors.black87,
+                  ),
+                ),
               ),
-            ),
+              Icon(Icons.location_on, color: color, size: 30),
+            ],
           ),
-          Icon(Icons.location_on, color: color, size: 30),
-        ],
+        ),
       ),
     );
   }

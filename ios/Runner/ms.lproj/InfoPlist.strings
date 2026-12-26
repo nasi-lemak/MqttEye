@@ -1,0 +1,3 @@
+NSFaceIDUsageDescription = "Membuka kunci MqttEye apabila kunci aplikasi dihidupkan.";
+NSLocalNetworkUsageDescription = "Menyambung ke broker MQTT pada rangkaian anda sendiri.";
+NSCameraUsageDescription = "Mengimbas kod QR untuk mengimport sambungan MQTT.";

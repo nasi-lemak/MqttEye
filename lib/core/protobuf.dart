@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'float32.dart';
+
 /// Protobuf wire types.
 class WireType {
   WireType._();
@@ -27,7 +29,7 @@ class ProtoField {
 
   double get asFloat {
     final b = ByteData(4)..setUint32(0, asInt, Endian.little);
-    return b.getFloat32(0, Endian.little);
+    return shortFloat32(b.getFloat32(0, Endian.little));
   }
 
   double get asDouble {

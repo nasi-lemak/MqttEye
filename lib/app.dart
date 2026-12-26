@@ -35,14 +35,42 @@ class _MqttEyeAppState extends State<MqttEyeApp> with WidgetsBindingObserver {
   AlertNotifier? _alerts;
   AppShortcuts? _shortcuts;
 
+  /// Puts [l10n] into the language of the settings or the system. Everything
+  /// built is built again on a change: not every text depends on the context.
+  Locale _applyLanguage(String choice) {
+    final locale = resolveLanguage(
+      choice,
+      WidgetsBinding.instance.platformDispatcher.locales,
+    );
+    if (useLanguage(locale)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        void rebuild(Element e) {
+          e.markNeedsBuild();
+          e.visitChildren(rebuild);
+        }
+
+        if (mounted) (context as Element).visitChildren(rebuild);
+      });
+    }
+    return locale;
+  }
+
+  @override
+  void didChangeLocales(List<Locale>? locales) => setState(() {});
+
   @override
   void initState() {
     super.initState();
+    _applyLanguage(context.read<AppSettings>().language);
     WidgetsBinding.instance.addObserver(this);
     final sessions = context.read<SessionManager>();
     _alerts = AlertNotifier(
       sessions,
       messengerKey: _messenger,
+      discreet: () {
+        final settings = context.read<AppSettings>();
+        return settings.appLock || settings.hideContent;
+      },
       onOpen: (profileId) {
         final s = sessions.existing(profileId);
         if (s == null) return;
@@ -64,6 +92,17 @@ class _MqttEyeAppState extends State<MqttEyeApp> with WidgetsBindingObserver {
   /// Opens a connection from an app icon shortcut, on its dashboard when it
   /// has one.
   void _openFromShortcut(String profileId) {
+    // Whoever holds the phone must unlock the app before it connects.
+    if (widget.appLock case final lock? when lock.locked) {
+      late final VoidCallback opened;
+      opened = () {
+        if (lock.locked) return;
+        lock.removeListener(opened);
+        if (mounted) _openFromShortcut(profileId);
+      };
+      lock.addListener(opened);
+      return;
+    }
     final profile = context.read<ProfileStore>().byId(profileId);
     if (profile == null) return;
     final session = context.read<SessionManager>().sessionFor(profile);
@@ -73,15 +112,10 @@ class _MqttEyeAppState extends State<MqttEyeApp> with WidgetsBindingObserver {
       final nav = _navigator.currentState;
       if (nav == null) return;
       nav.popUntil((r) => r.isFirst);
-      nav.push(
-        MaterialPageRoute(
-          builder: (_) => SessionScreen(
-            session: session,
-            initialTab: profile.dashboard.isEmpty
-                ? 0
-                : SessionScreen.dashboardTab,
-          ),
-        ),
+      openWorkspace(
+        nav.context,
+        session,
+        tab: profile.dashboard.isEmpty ? null : WorkspaceTab.dashboard,
       );
     });
   }
@@ -110,15 +144,22 @@ class _MqttEyeAppState extends State<MqttEyeApp> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final mode = context.select<AppSettings, ThemeMode>((s) => s.themeMode);
+    final contrast = context.select<AppSettings, bool>((s) => s.contrast);
+    final locale = _applyLanguage(
+      context.select<AppSettings, String>((s) => s.language),
+    );
     return MaterialApp(
       title: 'MqttEye',
+      locale: locale,
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       scaffoldMessengerKey: _messenger,
       navigatorKey: _navigator,
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
+      theme: AppTheme.light(contrast: contrast),
+      darkTheme: AppTheme.dark(contrast: contrast),
+      highContrastTheme: AppTheme.light(contrast: true),
+      highContrastDarkTheme: AppTheme.dark(contrast: true),
       themeMode: mode,
       home: const ConnectionsScreen(),
       builder: widget.appLock == null

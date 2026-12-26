@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'connection_profile.dart';
+import '../l10n/l10n.dart';
 
 /// A starting point for a new connection to a well known broker/service.
 class BrokerPreset {
@@ -25,12 +26,12 @@ class BrokerPreset {
   /// the preset has no opinion).
   final void Function(ConnectionProfile p) apply;
 
-  static final all = <BrokerPreset>[
+  static List<BrokerPreset> get all => [
     BrokerPreset(
       id: 'generic',
-      name: 'Generic MQTT',
+      name: l10n.genericMqtt,
       icon: Icons.hub_outlined,
-      summary: 'Any broker over TCP, TLS or WebSockets',
+      summary: l10n.anyBrokerOverTcpTlsOr,
       guide: '',
       apply: (p) {},
     ),
@@ -38,16 +39,8 @@ class BrokerPreset {
       id: 'aws',
       name: 'AWS IoT Core',
       icon: Icons.cloud_outlined,
-      summary: 'Mutual TLS with a device certificate',
-      guide:
-          'Host: your account endpoint, e.g. abc123-ats.iot.eu-west-1.amazonaws.com '
-          '(AWS IoT console → Settings).\n'
-          'Load the device certificate and private key downloaded when you '
-          'created the thing. Amazon Root CA 1 is trusted by default.\n'
-          'Port 8883 is standard; port 443 works through firewalls using ALPN '
-          '"x-amzn-mqtt-ca" (already set).\n'
-          'The client ID must be allowed by the thing\'s IoT policy, usually the '
-          'thing name. AWS does not accept subscriptions to "#".',
+      summary: l10n.mutualTlsWithADeviceCertificate,
+      guide: l10n.hostYourAccountEndpointEG,
       apply: (p) {
         p
           ..protocol = MqttProtocol.tls
@@ -66,14 +59,8 @@ class BrokerPreset {
       id: 'azure',
       name: 'Azure IoT Hub',
       icon: Icons.cloud_queue,
-      summary: 'Device ID + SAS token generated from the device key',
-      guide:
-          'Host: <your-hub>.azure-devices.net. Client ID: the device ID.\n'
-          'Paste the device\'s primary key (IoT Hub → Devices → your device). '
-          'A fresh SAS token is generated on every connect.\n'
-          'Publish device-to-cloud messages to devices/<device-id>/messages/events/. '
-          'Cloud-to-device messages, twin responses and direct methods arrive '
-          'on the pre-filled subscriptions. IoT Hub does not allow "#".',
+      summary: l10n.deviceIdSasTokenGeneratedFrom,
+      guide: l10n.hostYourHubAzureDevicesNet,
       apply: (p) {
         p
           ..protocol = MqttProtocol.tls
@@ -96,10 +83,8 @@ class BrokerPreset {
       id: 'hivemq',
       name: 'HiveMQ Cloud',
       icon: Icons.cloud_circle_outlined,
-      summary: 'TLS with username & password',
-      guide:
-          'Host: the cluster URL from the HiveMQ Cloud console, e.g. '
-          'abc123.s1.eu.hivemq.cloud. Create credentials under Access Management.',
+      summary: l10n.tlsWithUsernamePassword,
+      guide: l10n.hostTheClusterUrlFromThe,
       apply: (p) {
         p
           ..protocol = MqttProtocol.tls
@@ -113,11 +98,8 @@ class BrokerPreset {
       id: 'emqx',
       name: 'EMQX Cloud',
       icon: Icons.cloud_sync_outlined,
-      summary: 'TLS with username & password',
-      guide:
-          'Host: the deployment address from the EMQX Cloud console. '
-          'Add authentication credentials under Access Control. Serverless '
-          'deployments only accept TLS (8883) or secure WebSockets (8084).',
+      summary: l10n.tlsWithUsernamePassword,
+      guide: l10n.hostTheDeploymentAddressFromThe,
       apply: (p) {
         p
           ..protocol = MqttProtocol.tls
@@ -130,10 +112,8 @@ class BrokerPreset {
       id: 'homeassistant',
       name: 'Home Assistant',
       icon: Icons.home_outlined,
-      summary: 'Mosquitto add-on on your local network',
-      guide:
-          'Host: your Home Assistant address, e.g. homeassistant.local or its IP. '
-          'Use a Home Assistant user (or the add-on\'s logins) as username and password.',
+      summary: l10n.mosquittoAddOnOnYourLocal,
+      guide: l10n.hostYourHomeAssistantAddressE,
       apply: (p) {
         p
           ..protocol = MqttProtocol.tcp
@@ -141,17 +121,15 @@ class BrokerPreset {
           ..version = MqttVersion.v311
           ..authMode = AuthMode.password;
         if (p.host.isEmpty) p.host = 'homeassistant.local';
-        if (p.name == 'New connection') p.name = 'Home Assistant';
+        if (p.name == ConnectionProfile.newName) p.name = 'Home Assistant';
       },
     ),
     BrokerPreset(
       id: 'mosquitto',
-      name: 'Local Mosquitto',
+      name: l10n.localMosquitto,
       icon: Icons.computer,
-      summary: 'Plain TCP on your LAN',
-      guide:
-          'Mosquitto 2 only allows anonymous clients when configured with '
-          '"allow_anonymous true"; otherwise set a username and password.',
+      summary: l10n.plainTcpOnYourLan,
+      guide: l10n.mosquittoOnlyAllowsAnonymousClientsWhen,
       apply: (p) {
         p
           ..protocol = MqttProtocol.tcp

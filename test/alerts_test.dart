@@ -6,8 +6,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mqtteye/models/alert_rule.dart';
 import 'package:mqtteye/models/connection_profile.dart';
 import 'package:mqtteye/models/mqtt_message.dart';
+import 'package:mqtteye/services/app_settings.dart';
 import 'package:mqtteye/services/broker_session.dart';
 import 'package:mqtteye/ui/screens/alerts_screen.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'fake_transport.dart';
 
@@ -175,7 +178,14 @@ void main() {
       transportFactory: FakeTransport.factory,
     );
     s.ingest(rec('door', 'open'));
-    await tester.pumpWidget(MaterialApp(home: AlertsScreen(session: s)));
+    SharedPreferences.setMockInitialValues({});
+    final settings = AppSettings(await SharedPreferences.getInstance());
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: settings,
+        child: MaterialApp(home: AlertsScreen(session: s)),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Door open'), findsOneWidget);
     await tester.tap(find.textContaining('History'));

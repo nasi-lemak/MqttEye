@@ -4,6 +4,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/formatters.dart';
+import '../../l10n/l10n.dart';
 
 class ChartPoint {
   const ChartPoint(this.time, this.value);
@@ -111,17 +112,56 @@ class MultiChart extends StatelessWidget {
     return out;
   }
 
+  /// [points] with a null wherever nothing arrived for much longer than
+  /// usual, so the chart doesn't draw values nobody sent.
+  static List<ChartPoint?> withGaps(List<ChartPoint> points) {
+    if (points.length < 4) return points;
+    final gaps = [
+      for (var i = 1; i < points.length; i++)
+        points[i].time.difference(points[i - 1].time).inMilliseconds,
+    ];
+    final sorted = [...gaps]..sort();
+    final limit = max(sorted[sorted.length ~/ 2] * 5, 5000);
+    return [
+      points.first,
+      for (var i = 1; i < points.length; i++) ...[
+        if (gaps[i - 1] > limit) null,
+        points[i],
+      ],
+    ];
+  }
+
+  /// Reduces each piece between gaps by itself: afterwards, a gap could not
+  /// be told from the distance between two points that are left.
+  static List<ChartPoint?> thinned(List<ChartPoint?> points) {
+    if (points.length <= maxDrawnPoints) return points;
+    final out = <ChartPoint?>[];
+    var piece = <ChartPoint>[];
+    void close() {
+      if (piece.isEmpty) return;
+      final share = maxDrawnPoints * piece.length ~/ points.length;
+      out.addAll(downsample(piece, max(4, share)));
+      piece = [];
+    }
+
+    for (final p in points) {
+      if (p == null) {
+        close();
+        out.add(null);
+      } else {
+        piece.add(p);
+      }
+    }
+    close();
+    return out;
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final active = [
       for (final s in series)
-        if (s.points.isNotEmpty)
-          ChartSeries(
-            label: s.label,
-            color: s.color,
-            points: downsample(s.points),
-          ),
+        if (s.points.isNotEmpty) s,
     ];
     if (active.isEmpty) return const SizedBox.shrink();
 
@@ -145,28 +185,37 @@ class MultiChart extends StatelessWidget {
     }
 
     final bars = <LineChartBarData>[];
+    // Points as drawn, with null where the line is interrupted.
+    final drawn = <List<ChartPoint?>>[];
     for (var i = 0; i < active.length; i++) {
       final s = active[i];
-      final many = s.points.length >= 200;
+      final pts = thinned(stepped ? s.points : withGaps(s.points));
+      drawn.add(pts);
+      // Points between two gaps have no line to show them.
+      final alone = {
+        for (var k = 0; k < pts.length; k++)
+          if (pts[k] case final p?)
+            if ((k == 0 || pts[k - 1] == null) &&
+                (k == pts.length - 1 || pts[k + 1] == null))
+              x(p),
+      };
       bars.add(
         LineChartBarData(
-          spots: [for (final p in s.points) FlSpot(x(p), y(i, p.value))],
-          isCurved: !stepped && !many,
-          preventCurveOverShooting: true,
+          spots: [
+            for (final p in pts)
+              p == null ? FlSpot.nullSpot : FlSpot(x(p), y(i, p.value)),
+          ],
           isStepLineChart: stepped,
           color: s.color,
           barWidth: 2,
-          dotData: FlDotData(show: s.points.length <= 40 && active.length == 1),
+          dotData: FlDotData(
+            checkToShowDot: (spot, _) =>
+                (s.points.length <= 40 && active.length == 1) ||
+                alone.contains(spot.x),
+          ),
           belowBarData: BarAreaData(
             show: active.length == 1,
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                s.color.withValues(alpha: 0.3),
-                s.color.withValues(alpha: 0),
-              ],
-            ),
+            color: s.color.withValues(alpha: 0.08),
           ),
         ),
       );
@@ -182,96 +231,126 @@ class MultiChart extends StatelessWidget {
     final maxX = max(active.map((s) => x(s.points.last)).reduce(max), 1.0);
     final labelStyle = theme.textTheme.labelSmall?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
-      fontSize: 10,
     );
 
-    return LineChart(
-      LineChartData(
-        minY: minY - pad,
-        maxY: maxY + pad,
-        minX: 0,
-        maxX: maxX,
-        clipData: const FlClipData.all(),
-        gridData: FlGridData(
-          drawVerticalLine: false,
-          getDrawingHorizontalLine: (_) => FlLine(
-            color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
-            strokeWidth: 0.8,
-          ),
-        ),
-        borderData: FlBorderData(show: false),
-        titlesData: FlTitlesData(
-          topTitles: const AxisTitles(),
-          rightTitles: const AxisTitles(),
-          leftTitles: AxisTitles(
-            sideTitles: SideTitles(
-              showTitles: true,
-              reservedSize: 44,
-              getTitlesWidget: (v, meta) {
-                if (v == meta.min || v == meta.max) {
-                  return const SizedBox.shrink();
-                }
-                return SideTitleWidget(
-                  meta: meta,
-                  child: Text(
-                    normalize ? '${v.round()}%' : Fmt.number(v),
-                    style: labelStyle,
-                  ),
-                );
-              },
-            ),
-          ),
-          bottomTitles: AxisTitles(
-            sideTitles: SideTitles(
-              showTitles: true,
-              reservedSize: 24,
-              interval: maxX / 3,
-              getTitlesWidget: (v, meta) {
-                if (v == meta.max && v != 0) return const SizedBox.shrink();
-                final t = DateTime.fromMillisecondsSinceEpoch(
-                  (t0 + v * 1000).round(),
-                );
-                return SideTitleWidget(
-                  meta: meta,
-                  child: Text(Fmt.time(t, millis: false), style: labelStyle),
-                );
-              },
-            ),
-          ),
-        ),
-        lineTouchData: LineTouchData(
-          touchTooltipData: LineTouchTooltipData(
-            getTooltipColor: (_) => theme.colorScheme.inverseSurface,
-            fitInsideHorizontally: true,
-            fitInsideVertically: true,
-            getTooltipItems: (spots) => [
-              for (final s in spots)
-                () {
-                  final ser = active[s.barIndex];
-                  final real = ser.points[s.spotIndex].value;
-                  final time = Fmt.time(ser.points[s.spotIndex].time);
-                  return LineTooltipItem(
-                    '${ser.label.isEmpty ? '' : '${ser.label}: '}${Fmt.number(real)}\n',
-                    TextStyle(color: ser.color, fontWeight: FontWeight.w700),
-                    children: [
-                      if (s == spots.last)
-                        TextSpan(
-                          text: time,
-                          style: TextStyle(
-                            color: theme.colorScheme.onInverseSurface,
-                            fontWeight: FontWeight.w400,
-                            fontSize: 11,
-                          ),
-                        ),
-                    ],
-                  );
-                }(),
-            ],
-          ),
-        ),
-        lineBarsData: bars,
+    final all = active.first.points;
+    return Semantics(
+      label: l10n.chartFromToLatestLowestHighest(
+        Fmt.time(all.first.time, millis: false),
+        Fmt.time(all.last.time, millis: false),
+        Fmt.number(all.last.value),
+        Fmt.number(ranges.first.$1),
+        Fmt.number(ranges.first.$2),
       ),
-      duration: Duration.zero,
+      child: ExcludeSemantics(
+        child: LineChart(
+          LineChartData(
+            minY: minY - pad,
+            maxY: maxY + pad,
+            minX: 0,
+            maxX: maxX,
+            clipData: const FlClipData.all(),
+            gridData: FlGridData(
+              drawVerticalLine: false,
+              getDrawingHorizontalLine: (_) => FlLine(
+                color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
+                strokeWidth: 0.8,
+              ),
+            ),
+            borderData: FlBorderData(show: false),
+            titlesData: FlTitlesData(
+              topTitles: const AxisTitles(),
+              rightTitles: const AxisTitles(),
+              leftTitles: AxisTitles(
+                sideTitles: SideTitles(
+                  showTitles: true,
+                  reservedSize: 44,
+                  getTitlesWidget: (v, meta) {
+                    if (v == meta.min || v == meta.max) {
+                      return const SizedBox.shrink();
+                    }
+                    return SideTitleWidget(
+                      meta: meta,
+                      child: Text(
+                        normalize ? '${v.round()}%' : Fmt.number(v),
+                        style: labelStyle,
+                      ),
+                    );
+                  },
+                ),
+              ),
+              bottomTitles: AxisTitles(
+                sideTitles: SideTitles(
+                  showTitles: true,
+                  reservedSize: 24,
+                  interval: maxX / 3,
+                  getTitlesWidget: (v, meta) {
+                    final t = DateTime.fromMillisecondsSinceEpoch(
+                      (t0 + v * 1000).round(),
+                    );
+                    return SideTitleWidget(
+                      meta: meta,
+                      // The last one would stick out of the screen.
+                      fitInside: SideTitleFitInsideData.fromTitleMeta(
+                        meta,
+                        distanceFromEdge: 0,
+                      ),
+                      child: Text(
+                        maxX > 20 * 3600
+                            ? '${t.day}.${t.month}. ${Fmt.time(t, millis: false).substring(0, 5)}'
+                            : Fmt.time(t, millis: false),
+                        style: labelStyle,
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+            lineTouchData: LineTouchData(
+              touchTooltipData: LineTouchTooltipData(
+                getTooltipColor: (_) => theme.colorScheme.inverseSurface,
+                fitInsideHorizontally: true,
+                fitInsideVertically: true,
+                getTooltipItems: (spots) => [
+                  for (final s in spots)
+                    () {
+                      final ser = active[s.barIndex];
+                      final real = drawn[s.barIndex][s.spotIndex]!.value;
+                      final time = Fmt.time(
+                        drawn[s.barIndex][s.spotIndex]!.time,
+                      );
+                      return LineTooltipItem(
+                        ser.label.isEmpty ? '' : '● ',
+                        TextStyle(color: ser.color),
+                        children: [
+                          TextSpan(
+                            text:
+                                '${ser.label.isEmpty ? '' : '${ser.label}: '}${Fmt.number(real)}\n',
+                            style: TextStyle(
+                              color: theme.colorScheme.onInverseSurface,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          if (s == spots.last)
+                            TextSpan(
+                              text: time,
+                              style: TextStyle(
+                                color: theme.colorScheme.onInverseSurface,
+                                fontWeight: FontWeight.w400,
+                                fontSize: 11,
+                              ),
+                            ),
+                        ],
+                      );
+                    }(),
+                ],
+              ),
+            ),
+            lineBarsData: bars,
+          ),
+          duration: Duration.zero,
+        ),
+      ),
     );
   }
 }

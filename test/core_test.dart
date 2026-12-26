@@ -124,6 +124,33 @@ void main() {
       expect(tree.visibleNodes().length, 5);
     });
 
+    test('a first look is not a closed line, but not against the user', () {
+      final tree = TopicTree();
+      tree.add(msg('plant/a/v', '1'));
+      tree.add(msg('plant/b/v', '1'));
+      final seen = tree.find('plant')!.firstSeen!;
+      final later = seen.add(const Duration(seconds: 2));
+      expect(tree.openFirstLook(tree.visibleRows(), seen), isFalse);
+      expect(tree.openFirstLook(tree.visibleRows(), later), isTrue);
+      expect(tree.visibleRows().length, 3);
+      tree.setRowExpanded(tree.visibleRows().first, false);
+      expect(tree.openFirstLook(tree.visibleRows(), later), isFalse);
+      expect(tree.visibleRows().length, 1);
+
+      // A large tree opens only when it has a single top level.
+      final large = TopicTree();
+      for (var i = 0; i < 40; i++) {
+        large.add(msg('plant/line${i % 4}/s$i', '1'));
+      }
+      final then = large
+          .find('plant')!
+          .firstSeen!
+          .add(const Duration(seconds: 2));
+      expect(large.openFirstLook(large.visibleRows(), then), isTrue);
+      expect(large.visibleRows().length, 5);
+      expect(large.openFirstLook(large.visibleRows(), then), isFalse);
+    });
+
     test('leading slash creates an empty level', () {
       final tree = TopicTree();
       tree.add(msg('/foo', '1'));

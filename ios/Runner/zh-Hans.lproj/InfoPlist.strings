@@ -1,0 +1,3 @@
+NSFaceIDUsageDescription = "开启应用锁后用于解锁 MqttEye。";
+NSLocalNetworkUsageDescription = "用于连接您自己网络中的 MQTT Broker。";
+NSCameraUsageDescription = "用于扫描二维码以导入 MQTT 连接。";

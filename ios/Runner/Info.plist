@@ -4,6 +4,8 @@
 	<dict>
 		<key>NSFaceIDUsageDescription</key>
 		<string>Unlock MqttEye when app lock is turned on.</string>
+		<key>NSLocalNetworkUsageDescription</key>
+		<string>Connect to MQTT brokers on your own network.</string>
 		<key>NSCameraUsageDescription</key>
 		<string>Scan QR codes to import MQTT connections.</string>
 		<key>CADisableMinimumFrameDurationOnPhone</key>
@@ -18,6 +20,12 @@
 		<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 		<key>CFBundleInfoDictionaryVersion</key>
 		<string>6.0</string>
+		<key>CFBundleLocalizations</key>
+		<array>
+			<string>en</string>
+			<string>zh-Hans</string>
+			<string>ms</string>
+		</array>
 		<key>CFBundleName</key>
 		<string>MqttEye</string>
 		<key>CFBundlePackageType</key>

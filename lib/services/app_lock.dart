@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:local_auth/local_auth.dart';
 
 import 'app_settings.dart';
+import '../l10n/l10n.dart';
 
 /// Checks the phone's fingerprint, face or screen lock; replaced in tests.
 abstract class Authenticator {
@@ -93,7 +94,7 @@ class AppLock extends ChangeNotifier with WidgetsBindingObserver {
     _authenticating = true;
     notifyListeners();
     try {
-      final ok = await authenticator.authenticate('Unlock MqttEye');
+      final ok = await authenticator.authenticate(l10n.unlockMqtteye);
       if (ok) _locked = false;
       return ok;
     } finally {
@@ -107,13 +108,12 @@ class AppLock extends ChangeNotifier with WidgetsBindingObserver {
   /// unlock it. Returns an error message, or null on success.
   Future<String?> enable() async {
     if (!await authenticator.isAvailable()) {
-      return 'Set up a fingerprint, face unlock or screen lock on this '
-          'phone first.';
+      return l10n.setUpAFingerprintFaceUnlock;
     }
     _authenticating = true;
     try {
-      if (!await authenticator.authenticate('Turn on app lock')) {
-        return 'Not verified; app lock stays off.';
+      if (!await authenticator.authenticate(l10n.turnOnAppLock)) {
+        return l10n.notVerifiedAppLockStaysOff;
       }
     } finally {
       _authenticating = false;

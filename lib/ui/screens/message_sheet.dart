@@ -5,9 +5,12 @@ import '../../models/mqtt_message.dart';
 import '../../services/broker_session.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'terms_screen.dart';
 import '../widgets/payload_view.dart';
 import 'publish_tab.dart';
+import 'session_screen.dart';
 import 'topic_detail_screen.dart';
+import '../../l10n/l10n.dart';
 
 /// Bottom sheet showing a single message in full.
 Future<void> showMessageSheet(
@@ -77,7 +80,9 @@ class MessageDetails extends StatelessWidget {
             Icon(
               m.outgoing ? Icons.north_east : Icons.south_west,
               size: 18,
-              color: m.outgoing ? AppTheme.outgoing : AppTheme.success,
+              color: m.outgoing
+                  ? context.colors.outgoing
+                  : context.colors.success,
             ),
             const SizedBox(width: 8),
             Expanded(
@@ -112,14 +117,14 @@ class MessageDetails extends StatelessWidget {
           children: [
             ActionChip(
               avatar: const Icon(Icons.copy, size: 16),
-              label: const Text('Topic'),
+              label: Text(l10n.copyTopic),
               onPressed: () =>
-                  copyToClipboard(context, m.topic, what: 'Topic copied'),
+                  copyToClipboard(context, m.topic, what: l10n.topicCopied),
             ),
             if (showOpenTopic && session.tree.find(m.topic) != null)
               ActionChip(
                 avatar: const Icon(Icons.open_in_new, size: 16),
-                label: const Text('Open topic'),
+                label: Text(l10n.openTopic),
                 onPressed: () {
                   onNavigate?.call();
                   Navigator.push(
@@ -131,21 +136,31 @@ class MessageDetails extends StatelessWidget {
                   );
                 },
               ),
-            if (!session.isReplay &&
+            if (session.canPublish &&
                 !m.outgoing &&
                 (m.responseTopic?.isNotEmpty ?? false))
               ActionChip(
                 avatar: const Icon(Icons.reply, size: 16),
-                label: const Text('Reply'),
+                label: Text(l10n.reply),
                 onPressed: () {
                   onNavigate?.call();
                   showPublishSheet(nav, session, replyTo: m);
                 },
               ),
-            if (!session.isReplay)
+            if (session.tree.find(m.topic) != null)
               ActionChip(
-                avatar: const Icon(Icons.replay, size: 16),
-                label: const Text('Republish'),
+                avatar: const Icon(Icons.account_tree_outlined, size: 16),
+                label: Text(l10n.showInTopics),
+                onPressed: () {
+                  onNavigate?.call();
+                  session.view.showInTree(m.topic, WorkspaceTab.topics);
+                  returnToWorkspace(nav, session);
+                },
+              ),
+            if (session.canPublish)
+              ActionChip(
+                avatar: const Icon(Icons.edit_outlined, size: 16),
+                label: Text(l10n.editAndPublish),
                 onPressed: () {
                   onNavigate?.call();
                   showPublishSheet(nav, session, fromMessage: m);
@@ -156,8 +171,10 @@ class MessageDetails extends StatelessWidget {
         const SizedBox(height: 16),
         PayloadView(key: ValueKey(m.id), message: m),
         const SizedBox(height: 16),
-        const SectionHeader('Details', padding: EdgeInsets.only(bottom: 6)),
+        SectionHeader(l10n.details, padding: const EdgeInsets.only(bottom: 6)),
         MessageMetaTable(message: m),
+        const SizedBox(height: 8),
+        const TermsLink(),
       ],
     );
   }

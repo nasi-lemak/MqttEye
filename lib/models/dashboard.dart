@@ -2,22 +2,41 @@ import 'dart:math';
 
 import '../core/formatters.dart';
 import '../core/json_path.dart';
+import '../core/json_text.dart';
 import '../core/payload_codec.dart';
 import 'mqtt_message.dart';
+import '../l10n/l10n.dart';
 
 enum TileType {
-  value('Value', 'Latest value with trend'),
-  gauge('Gauge', 'Dial between min and max'),
-  toggle('Switch', 'On/off state with a switch'),
-  button('Button', 'Publishes a fixed payload'),
-  slider('Slider', 'Publishes a number'),
-  text('Text input', 'Type and send a payload'),
-  chart('Chart', 'History of a numeric value'),
-  image('Image', 'Latest picture, e.g. a camera snapshot');
+  value,
+  gauge,
+  toggle,
+  button,
+  slider,
+  text,
+  chart,
+  image;
 
-  const TileType(this.label, this.description);
-  final String label;
-  final String description;
+  String get label => switch (this) {
+    value => l10n.value,
+    gauge => l10n.gauge,
+    toggle => l10n.switchLabel,
+    button => l10n.button,
+    slider => l10n.slider,
+    text => l10n.textInput,
+    chart => l10n.chart,
+    image => l10n.image2,
+  };
+  String get description => switch (this) {
+    value => l10n.latestValueWithTrend,
+    gauge => l10n.dialBetweenMinAndMax,
+    toggle => l10n.onOffStateWithASwitch,
+    button => l10n.publishesAFixedPayload,
+    slider => l10n.publishesANumber,
+    text => l10n.typeAndSendAPayload,
+    chart => l10n.historyOfANumericValue,
+    image => l10n.latestPictureEGACamera,
+  };
 
   /// Tiles that publish commands.
   bool get isControl =>
@@ -228,6 +247,7 @@ class DashboardTile {
 
   static double? asNumber(Object? v) {
     if (v is num) return v.toDouble();
+    if (v is JsonNumber) return v.toDouble();
     if (v is bool) return v ? 1 : 0;
     if (v is String) {
       final t = v.trim().toLowerCase();

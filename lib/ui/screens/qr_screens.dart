@@ -6,6 +6,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../../models/connection_profile.dart';
 import '../../services/profile_store.dart';
 import '../widgets/common.dart';
+import '../../l10n/l10n.dart';
 
 /// Shows a connection as a QR code that another phone can scan.
 Future<void> showProfileQr(BuildContext context, ConnectionProfile profile) {
@@ -22,61 +23,61 @@ Future<void> showProfileQr(BuildContext context, ConnectionProfile profile) {
         title: Text(profile.name),
         content: SizedBox(
           width: 300,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: data.length > ProfileStore.qrMaxLength
-                    ? const SizedBox(
-                        height: 120,
-                        child: Center(
-                          child: Text(
-                            'Too much data for a QR code',
-                            style: TextStyle(color: Colors.black),
-                          ),
-                        ),
-                      )
-                    : QrImageView(
-                        data: data,
-                        size: 260,
-                        backgroundColor: Colors.white,
-                        errorCorrectionLevel: QrErrorCorrectLevel.L,
-                      ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Scan with MqttEye (Import → Scan QR code). '
-                'Passwords and private keys are not included.',
-                style: theme.textTheme.bodySmall,
-                textAlign: TextAlign.center,
-              ),
-              if (dropped.isNotEmpty) ...[
-                const SizedBox(height: 6),
-                Text(
-                  'Left out to fit: ${dropped.join(', ')}. '
-                  'Use "Copy as JSON" to share everything.',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.error,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(12),
                   ),
+                  child: data.length > ProfileStore.qrMaxLength
+                      ? SizedBox(
+                          height: 120,
+                          child: Center(
+                            child: Text(
+                              l10n.tooMuchDataForAQr,
+                              style: const TextStyle(color: Colors.black),
+                            ),
+                          ),
+                        )
+                      : QrImageView(
+                          data: data,
+                          size: 260,
+                          backgroundColor: Colors.white,
+                          errorCorrectionLevel: QrErrorCorrectLevel.L,
+                        ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  l10n.qrContents,
+                  style: theme.textTheme.bodySmall,
                   textAlign: TextAlign.center,
                 ),
+                if (dropped.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    l10n.leftOutToFitUseCopy(dropped.join(', ')),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.error,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
         actions: [
           TextButton(
-            onPressed: () => copyToClipboard(ctx, data, what: 'JSON copied'),
-            child: const Text('Copy JSON'),
+            onPressed: () => copyToClipboard(ctx, data, what: l10n.jsonCopied),
+            child: Text(l10n.copyJson),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Done'),
+            child: Text(l10n.done),
           ),
         ],
       );
@@ -101,17 +102,17 @@ class _ScanProfileScreenState extends State<ScanProfileScreen> {
     for (final b in capture.barcodes) {
       final raw = b.rawValue;
       if (raw == null || !raw.contains('mqtteye.profiles')) {
-        setState(() => _error = 'Not an MqttEye connection QR code');
+        setState(() => _error = l10n.notAnMqtteyeConnectionQrCode);
         continue;
       }
       _handled = true;
       try {
-        final n = await context.read<ProfileStore>().importJson(raw);
+        final r = await context.read<ProfileStore>().import(raw);
         if (!mounted) return;
-        Navigator.pop(context, n);
+        Navigator.pop(context, r);
       } catch (e) {
         _handled = false;
-        setState(() => _error = 'Could not import: $e');
+        setState(() => _error = l10n.couldNotImport(e));
       }
       return;
     }
@@ -120,17 +121,17 @@ class _ScanProfileScreenState extends State<ScanProfileScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Scan connection QR code')),
+      appBar: AppBar(title: Text(l10n.scanConnectionQrCode)),
       body: Stack(
         children: [
           MobileScanner(
             onDetect: _onDetect,
             errorBuilder: (context, error) => EmptyState(
               icon: Icons.no_photography_outlined,
-              title: 'Camera unavailable',
+              title: l10n.cameraUnavailable,
               message:
                   error.errorDetails?.message ??
-                  'Allow camera access in system settings to scan QR codes.',
+                  l10n.allowCameraAccessInSystemSettings,
             ),
           ),
           Center(

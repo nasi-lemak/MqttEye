@@ -13,14 +13,19 @@ import '../../core/topic_tree.dart';
 import '../../models/dashboard.dart';
 import '../../models/mqtt_message.dart';
 import '../../services/broker_session.dart';
+import '../../services/mqtt_transport.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/payload_line.dart';
 import '../widgets/gauge.dart';
+import '../widgets/publish_safety.dart';
 import '../widgets/value_chart.dart';
 import 'compare_screen.dart';
 import 'kiosk_screen.dart';
 import 'tile_editor.dart';
 import 'topic_detail_screen.dart';
+import 'topic_tree_tab.dart';
+import '../../l10n/l10n.dart';
 
 /// Grid of tiles that show values and send commands (like MQTT Dash or
 /// IoT MQTT Panel).
@@ -68,10 +73,10 @@ class _DashboardTabState extends State<DashboardTab> {
   Future<void> _addPage(BuildContext context) async {
     final name = await promptText(
       context,
-      title: 'New dashboard page',
-      label: 'Name',
-      hint: 'e.g. Garage',
-      confirmLabel: 'Add',
+      title: l10n.newDashboardPage,
+      label: l10n.name,
+      hint: l10n.pageNameHint,
+      confirmLabel: l10n.add,
     );
     if (name != null) session.addPage(name);
   }
@@ -86,65 +91,42 @@ class _DashboardTabState extends State<DashboardTab> {
         final showPages = pages.length > 1 || (_editing && !widget.kiosk);
         return Scaffold(
           backgroundColor: Colors.transparent,
-          floatingActionButton: widget.kiosk
-              ? null
-              : FloatingActionButton(
-                  tooltip: 'Add tile',
-                  onPressed: _edit,
-                  child: const Icon(Icons.add),
-                ),
           body: session.tiles.isEmpty && pages.length == 1
               ? EmptyState(
                   icon: Icons.dashboard_customize_outlined,
-                  title: 'Build your dashboard',
-                  message:
-                      'Add tiles to watch values, gauges and charts, or to '
-                      'control devices with switches, buttons and sliders. '
-                      'You can also pin topics from the tree.',
+                  title: l10n.buildYourDashboard,
+                  message: l10n.addTilesToWatchValuesGauges,
                   action: FilledButton.icon(
                     onPressed: _edit,
                     icon: const Icon(Icons.add),
-                    label: const Text('Add tile'),
+                    label: Text(l10n.addTile),
                   ),
                 )
               : LayoutBuilder(
                   builder: (context, box) {
                     const pad = 12.0, gap = 10.0;
-                    final cols = max(2, (box.maxWidth / 200).floor());
+                    // Fewer columns when the font is large.
+                    final tile =
+                        MediaQuery.textScalerOf(context).scale(10) /
+                        10 *
+                        (box.maxWidth < 600 ? 138 : 190);
+                    final cols = max(
+                      1,
+                      ((box.maxWidth - pad * 2 + gap) / (tile + gap)).floor(),
+                    );
                     final w =
                         (box.maxWidth - pad * 2 - gap * (cols - 1)) / cols;
                     return ListView(
-                      padding: EdgeInsets.fromLTRB(
-                        pad,
-                        8,
-                        pad,
-                        widget.kiosk ? 16 : 96,
-                      ),
+                      padding: const EdgeInsets.fromLTRB(pad, 8, pad, 16),
                       children: [
                         if (!widget.kiosk)
-                          Row(
+                          OverflowBar(
+                            alignment: MainAxisAlignment.end,
                             children: [
-                              Text(
-                                '${tiles.length} tile${tiles.length == 1 ? '' : 's'}',
-                                style: Theme.of(context).textTheme.labelMedium,
-                              ),
-                              const Spacer(),
-                              if (pages.length == 1 && !_editing)
-                                IconButton(
-                                  tooltip: 'Add page',
-                                  icon: const Icon(Icons.post_add),
-                                  onPressed: () => _addPage(context),
-                                ),
-                              IconButton(
-                                tooltip: 'Kiosk mode',
-                                icon: const Icon(Icons.fullscreen),
-                                onPressed: () => Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) =>
-                                        KioskScreen(session: session),
-                                  ),
-                                ),
+                              TextButton.icon(
+                                onPressed: _edit,
+                                icon: const Icon(Icons.add, size: 18),
+                                label: Text(l10n.addTile),
                               ),
                               TextButton.icon(
                                 onPressed: () =>
@@ -153,7 +135,26 @@ class _DashboardTabState extends State<DashboardTab> {
                                   _editing ? Icons.check : Icons.edit_outlined,
                                   size: 18,
                                 ),
-                                label: Text(_editing ? 'Done' : 'Edit'),
+                                label: Text(_editing ? l10n.done : l10n.edit),
+                              ),
+                              PopupMenuButton<VoidCallback>(
+                                onSelected: (run) => run(),
+                                itemBuilder: (_) => [
+                                  PopupMenuItem(
+                                    value: () => Navigator.push(
+                                      context,
+                                      MaterialPageRoute<void>(
+                                        builder: (_) =>
+                                            KioskScreen(session: session),
+                                      ),
+                                    ),
+                                    child: Text(l10n.fullScreenKiosk),
+                                  ),
+                                  PopupMenuItem(
+                                    value: () => _addPage(context),
+                                    child: Text(l10n.addPage),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
@@ -168,7 +169,9 @@ class _DashboardTabState extends State<DashboardTab> {
                             padding: const EdgeInsets.symmetric(vertical: 48),
                             child: Center(
                               child: Text(
-                                widget.kiosk ? 'No tiles on this page' : 'No tiles on this page yet. Tap + to add one.',
+                                widget.kiosk
+                                    ? l10n.noTilesOnThisPage
+                                    : l10n.noTilesOnThisPageYet,
                                 style: Theme.of(context).textTheme.bodySmall,
                               ),
                             ),
@@ -223,17 +226,17 @@ class _PageBar extends StatelessWidget {
           children: [
             ListTile(
               leading: const Icon(Icons.edit_outlined),
-              title: Text('Rename "${page.name}"'),
+              title: Text(l10n.rename(page.name)),
               onTap: () => Navigator.pop(ctx, 'rename'),
             ),
             if (canDelete)
               ListTile(
-                leading: const Icon(
+                leading: Icon(
                   Icons.delete_outline,
-                  color: AppTheme.danger,
+                  color: context.colors.danger,
                 ),
-                title: const Text('Delete page'),
-                subtitle: const Text('Its tiles move to the first page'),
+                title: Text(l10n.deletePage),
+                subtitle: Text(l10n.itsTilesMoveToTheFirst),
                 onTap: () => Navigator.pop(ctx, 'delete'),
               ),
           ],
@@ -244,9 +247,9 @@ class _PageBar extends StatelessWidget {
     if (action == 'rename') {
       final name = await promptText(
         context,
-        title: 'Rename page',
+        title: l10n.renamePage,
         initial: page.name,
-        label: 'Name',
+        label: l10n.name,
       );
       if (name != null) session.renamePage(page.id, name);
     } else if (action == 'delete') {
@@ -279,7 +282,7 @@ class _PageBar extends StatelessWidget {
             if (editing)
               ActionChip(
                 avatar: const Icon(Icons.add, size: 16),
-                label: const Text('Page'),
+                label: Text(l10n.page),
                 onPressed: onAdd,
               ),
           ],
@@ -319,16 +322,26 @@ class _TileCard extends StatelessWidget {
     final accent = tile.color == null
         ? theme.colorScheme.primary
         : Color(tile.color!);
+    final grow = MediaQuery.textScalerOf(context).scale(10) / 10;
     final height = switch (tile.type) {
       TileType.chart => 220.0,
       TileType.image => 260.0,
-      TileType.slider || TileType.text => 150.0,
-      _ => 150.0,
+      _ => 144.0 * grow,
     };
 
     final body = switch (tile.type) {
-      TileType.value => _ValueBody(tile: tile, node: node, accent: accent),
-      TileType.gauge => _GaugeBody(tile: tile, message: m, accent: accent),
+      TileType.value => _ValueBody(
+        session: session,
+        tile: tile,
+        node: node,
+        accent: accent,
+      ),
+      TileType.gauge => _GaugeBody(
+        session: session,
+        tile: tile,
+        node: node,
+        accent: accent,
+      ),
       TileType.toggle => _ToggleBody(session: session, tile: tile, message: m),
       TileType.button => _ButtonBody(
         session: session,
@@ -342,7 +355,7 @@ class _TileCard extends StatelessWidget {
         tile: tile,
         accent: accent,
       ),
-      TileType.image => _ImageBody(tile: tile, message: m),
+      TileType.image => _ImageBody(session: session, tile: tile, node: node),
     };
 
     return SizedBox(
@@ -361,7 +374,8 @@ class _TileCard extends StatelessWidget {
                         TopicDetailScreen(session: session, topic: tile.topic),
                   ),
                 ),
-          onLongPress: onEdit,
+          // A wall display must not be changed by a long touch.
+          onLongPress: kiosk ? null : onEdit,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
             child: Column(
@@ -389,28 +403,26 @@ class _TileCard extends StatelessWidget {
                       ),
                     ),
                     if (!_subscribed)
-                      const Tooltip(
-                        message:
-                            'Not covered by any active subscription, so no '
-                            'state will arrive',
+                      Tooltip(
+                        message: l10n.notCoveredByAnyActiveSubscription,
                         child: Icon(
                           Icons.warning_amber_rounded,
                           size: 16,
-                          color: AppTheme.warning,
+                          color: context.colors.warning,
                         ),
                       ),
                     if (editing) ...[
                       _mini(
                         Icons.chevron_left,
-                        'Move earlier',
+                        l10n.moveEarlier,
                         () => session.moveTile(tile.id, -1),
                       ),
                       _mini(
                         Icons.chevron_right,
-                        'Move later',
+                        l10n.moveLater,
                         () => session.moveTile(tile.id, 1),
                       ),
-                      _mini(Icons.edit_outlined, 'Edit', onEdit),
+                      _mini(Icons.edit_outlined, l10n.edit, onEdit),
                     ],
                   ],
                 ),
@@ -444,51 +456,43 @@ String _format(Object? v) {
   return '$v';
 }
 
+/// When the value arrived, or that none has.
 class _Footer extends StatelessWidget {
-  const _Footer({required this.message});
-  final MqttMessageRecord? message;
+  const _Footer({required this.session, required this.node});
+  final BrokerSession session;
+  final TopicNode? node;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final m = message;
+    final m = node?.last;
     if (m == null) {
       return Text(
-        'Waiting for data',
-        style: theme.textTheme.labelSmall?.copyWith(
-          color: theme.colorScheme.outline,
+        l10n.nothingReceivedYet,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
         ),
       );
     }
-    final stale = DateTime.now().difference(m.timestamp).inMinutes >= 5;
-    return Row(
-      children: [
-        Icon(
-          m.restored ? Icons.history : Icons.schedule,
-          size: 12,
-          color: stale ? AppTheme.warning : theme.colorScheme.outline,
-        ),
-        const SizedBox(width: 3),
-        Flexible(
-          child: Text(
-            m.restored ? 'last session' : Fmt.ago(m.timestamp, DateTime.now()),
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: theme.colorScheme.outline,
-            ),
-          ),
-        ),
-      ],
+    return TopicAge(
+      session: session,
+      node: node!,
+      message: m,
+      suffix: l10n.ago2,
     );
   }
 }
 
 class _ValueBody extends StatelessWidget {
   const _ValueBody({
+    required this.session,
     required this.tile,
     required this.node,
     required this.accent,
   });
+  final BrokerSession session;
   final DashboardTile tile;
   final TopicNode? node;
   final Color accent;
@@ -537,17 +541,12 @@ class _ValueBody extends StatelessWidget {
                       ),
                       maxLines: 2,
                       style: theme.textTheme.headlineMedium?.copyWith(
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
                 )
-              : Text(
-                  PayloadCodec.preview(m!.decoded, m.payload, maxLength: 160),
-                  maxLines: 4,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTheme.mono(context, size: 12),
-                ),
+              : PayloadLine(m!, maxLines: 4, size: 12.5),
         ),
         if (series.length >= 2)
           Sparkline(
@@ -558,7 +557,7 @@ class _ValueBody extends StatelessWidget {
             color: accent,
           ),
         const SizedBox(height: 4),
-        _Footer(message: m),
+        _Footer(session: session, node: node),
       ],
     );
   }
@@ -566,25 +565,36 @@ class _ValueBody extends StatelessWidget {
 
 class _GaugeBody extends StatelessWidget {
   const _GaugeBody({
+    required this.session,
     required this.tile,
-    required this.message,
+    required this.node,
     required this.accent,
   });
+  final BrokerSession session;
   final DashboardTile tile;
-  final MqttMessageRecord? message;
+  final TopicNode? node;
   final Color accent;
 
   @override
   Widget build(BuildContext context) {
-    final v = message == null ? null : tile.numeric(message!);
-    return Gauge(
-      value: v,
-      min: tile.min,
-      max: tile.max,
-      color: accent,
-      label: v == null
-          ? '—'
-          : '${tile.formatNumber(v)}${tile.unit.isEmpty ? '' : ' ${tile.unit}'}',
+    final message = node?.last;
+    final v = message == null ? null : tile.numeric(message);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: Gauge(
+            value: v,
+            min: tile.min,
+            max: tile.max,
+            color: accent,
+            label: v == null
+                ? '—'
+                : '${tile.formatNumber(v)}${tile.unit.isEmpty ? '' : ' ${tile.unit}'}',
+          ),
+        ),
+        _Footer(session: session, node: node),
+      ],
     );
   }
 }
@@ -597,28 +607,46 @@ Future<bool> _send(
   DashboardTile tile,
   String value,
 ) async {
-  if (!session.isConnected) {
-    showSnack(context, 'Not connected', error: true);
+  final asks = session.needsConfirmation;
+  if (!await mayPublish(
+        context,
+        session,
+        action: l10n.publishFrom(tile.displayTitle),
+        request: PublishRequest(
+          topic: tile.effectiveCommandTopic,
+          payload: Uint8List.fromList(utf8.encode(value)),
+          qos: tile.qos,
+          retain: tile.retain,
+        ),
+        danger: tile.retain && value.isEmpty
+            ? l10n.anEmptyRetainedMessageRemovesThe
+            : null,
+      ) ||
+      !context.mounted) {
     return false;
   }
-  if (tile.confirm) {
+  if (tile.confirm && !asks) {
     final shown = value.length > 60 ? '${value.substring(0, 60)}…' : value;
     final ok = await confirm(
       context,
       title: '${tile.displayTitle}?',
-      message:
-          'Send ${shown.isEmpty ? 'an empty message' : '"$shown"'} to '
-          '${tile.effectiveCommandTopic}?',
-      confirmLabel: 'Send',
+      message: l10n.sendTo(
+        shown.isEmpty ? l10n.anEmptyMessage : '"$shown"',
+        tile.effectiveCommandTopic,
+      ),
+      confirmLabel: l10n.send,
     );
     if (!ok || !context.mounted) return false;
   }
   try {
-    session.publishFromTile(tile, value);
+    final rec = session.publishFromTile(tile, value, confirmed: true);
+    if (tile.type == TileType.button || tile.type == TileType.text) {
+      showDeliverySnack(context, session, rec);
+    }
     HapticFeedback.lightImpact();
     return true;
   } catch (e) {
-    showSnack(context, 'Publish failed: $e', error: true);
+    showSnack(context, l10n.publishFailed(e), error: true);
     return false;
   }
 }
@@ -640,15 +668,20 @@ class _ToggleBody extends StatefulWidget {
 class _ToggleBodyState extends State<_ToggleBody> {
   /// Optimistic state until the device reports back.
   bool? _pending;
+
+  /// Nothing came back on the state topic in time.
+  bool _unanswered = false;
   int? _pendingSince;
   Timer? _timeout;
 
   @override
   void didUpdateWidget(_ToggleBody old) {
     super.didUpdateWidget(old);
-    if (widget.message?.id != _pendingSince && _pending != null) {
+    if (widget.message?.id != _pendingSince &&
+        (_pending != null || _unanswered)) {
       // A new state message arrived; trust it.
       _pending = null;
+      _unanswered = false;
       _timeout?.cancel();
     }
   }
@@ -672,11 +705,16 @@ class _ToggleBodyState extends State<_ToggleBody> {
     }
     setState(() {
       _pending = on;
+      _unanswered = false;
       _pendingSince = widget.message?.id;
     });
     _timeout?.cancel();
     _timeout = Timer(const Duration(seconds: 4), () {
-      if (mounted) setState(() => _pending = null);
+      if (!mounted) return;
+      setState(() {
+        _pending = null;
+        _unanswered = true;
+      });
     });
   }
 
@@ -685,12 +723,13 @@ class _ToggleBodyState extends State<_ToggleBody> {
     final theme = Theme.of(context);
     final m = widget.message;
     final reported = m == null ? null : widget.tile.isOn(m);
-    final on = _pending ?? reported ?? false;
+    final known = _pending ?? reported;
+    final on = known ?? false;
     final label = _pending != null
-        ? 'Sending…'
+        ? l10n.sent
         : reported == null
-        ? (m == null ? 'Unknown' : _format(widget.tile.extract(m)))
-        : (reported ? 'On' : 'Off');
+        ? l10n.unknown
+        : (reported ? l10n.onLabel2 : l10n.off);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -701,22 +740,47 @@ class _ToggleBodyState extends State<_ToggleBody> {
                 child: Text(
                   label,
                   style: theme.textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w600,
                     color: on ? theme.colorScheme.primary : null,
                   ),
                 ),
               ),
-              Transform.scale(
-                scale: 1.2,
-                child: Switch(
-                  value: on,
-                  onChanged: widget.session.isConnected ? _set : null,
+              if (known == null)
+                // A switch would have to claim one of the two.
+                for (final v in const [false, true])
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                      padding: EdgeInsets.zero,
+                    ),
+                    onPressed: widget.session.canPublish ? () => _set(v) : null,
+                    child: Text(v ? l10n.onLabel2 : l10n.off),
+                  )
+              else
+                Transform.scale(
+                  scale: 1.2,
+                  child: Switch(
+                    value: on,
+                    onChanged: widget.session.canPublish ? _set : null,
+                  ),
                 ),
-              ),
             ],
           ),
         ),
-        _Footer(message: m),
+        if (_unanswered)
+          Text(
+            l10n.noNewStateReported,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: context.colors.warning,
+            ),
+          )
+        else
+          _Footer(
+            session: widget.session,
+            node: widget.session.tree.find(widget.tile.topic),
+          ),
       ],
     );
   }
@@ -741,19 +805,16 @@ class _ButtonBody extends StatelessWidget {
         child: FilledButton(
           style: FilledButton.styleFrom(
             backgroundColor: accent,
-            foregroundColor: Colors.white,
-            textStyle: const TextStyle(fontWeight: FontWeight.w700),
+            foregroundColor:
+                ThemeData.estimateBrightnessForColor(accent) == Brightness.dark
+                ? Colors.white
+                : Colors.black,
           ),
-          onPressed: session.isConnected
-              ? () async {
-                  if (await _send(context, session, tile, tile.payload) &&
-                      context.mounted) {
-                    showSnack(context, 'Sent to ${tile.effectiveCommandTopic}');
-                  }
-                }
+          onPressed: session.canPublish
+              ? () => _send(context, session, tile, tile.payload)
               : null,
           child: Text(
-            tile.payload.isEmpty ? 'Send' : tile.payload,
+            tile.payload.isEmpty ? l10n.send : tile.payload,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           ),
@@ -786,15 +847,21 @@ class _SliderBodyState extends State<_SliderBody> {
     final theme = Theme.of(context);
     final lo = t.min, hi = t.max > t.min ? t.max : t.min + 1;
     final reported = widget.message == null ? null : t.numeric(widget.message!);
-    final v = (_drag ?? reported ?? lo).clamp(lo, hi).toDouble();
+    final shown = _drag ?? reported;
+    final v = (shown ?? lo).clamp(lo, hi).toDouble();
     final divisions = t.step > 0 ? ((hi - lo) / t.step).round() : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          '${Fmt.number(v)}${t.unit.isEmpty ? '' : ' ${t.unit}'}',
+          shown == null
+              ? l10n.unknown
+              : '${Fmt.number(shown)}${t.unit.isEmpty ? '' : ' ${t.unit}'}'
+                    '${shown < lo || shown > hi ? l10n.outsideTheSlider : ''}',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w600,
           ),
         ),
         Expanded(
@@ -806,7 +873,7 @@ class _SliderBodyState extends State<_SliderBody> {
                 ? divisions
                 : null,
             label: Fmt.number(v),
-            onChanged: widget.session.isConnected
+            onChanged: widget.session.canPublish
                 ? (x) => setState(() => _drag = x)
                 : null,
             onChangeEnd: (x) async {
@@ -815,7 +882,10 @@ class _SliderBodyState extends State<_SliderBody> {
             },
           ),
         ),
-        _Footer(message: widget.message),
+        _Footer(
+          session: widget.session,
+          node: widget.session.tree.find(widget.tile.topic),
+        ),
       ],
     );
   }
@@ -848,7 +918,6 @@ class _TextBodyState extends State<_TextBody> {
           widget.tile.render(_c.text),
         ) &&
         mounted) {
-      showSnack(context, 'Sent');
       _c.clear();
     }
   }
@@ -859,12 +928,13 @@ class _TextBodyState extends State<_TextBody> {
       alignment: Alignment.bottomCenter,
       child: TextField(
         controller: _c,
-        enabled: widget.session.isConnected,
+        enabled: widget.session.canPublish,
         textInputAction: TextInputAction.send,
         onSubmitted: (_) => _submit(),
         decoration: InputDecoration(
           hintText: widget.tile.effectiveCommandTopic,
           suffixIcon: IconButton(
+            tooltip: l10n.send,
             icon: const Icon(Icons.send),
             onPressed: _submit,
           ),
@@ -894,7 +964,7 @@ class _ChartBody extends StatelessWidget {
     if (series.isEmpty) {
       return Center(
         child: Text(
-          'Waiting for numeric data',
+          l10n.waitingForNumericData2,
           style: Theme.of(context).textTheme.bodySmall,
         ),
       );
@@ -926,13 +996,18 @@ class _ChartBody extends StatelessWidget {
 }
 
 class _ImageBody extends StatelessWidget {
-  const _ImageBody({required this.tile, required this.message});
+  const _ImageBody({
+    required this.session,
+    required this.tile,
+    required this.node,
+  });
+  final BrokerSession session;
   final DashboardTile tile;
-  final MqttMessageRecord? message;
+  final TopicNode? node;
 
   @override
   Widget build(BuildContext context) {
-    final m = message;
+    final m = node?.last;
     PayloadImage? image;
     if (m != null) {
       if (tile.field.trim().isEmpty) {
@@ -948,7 +1023,7 @@ class _ImageBody extends StatelessWidget {
           child: image == null
               ? Center(
                   child: Text(
-                    m == null ? 'Waiting for an image' : 'Not an image',
+                    m == null ? l10n.waitingForAnImage : l10n.notAnImage,
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 )
@@ -964,7 +1039,7 @@ class _ImageBody extends StatelessWidget {
                 ),
         ),
         const SizedBox(height: 4),
-        _Footer(message: m),
+        _Footer(session: session, node: node),
       ],
     );
   }

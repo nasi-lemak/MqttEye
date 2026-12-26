@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../services/app_lock.dart';
+import '../../l10n/l10n.dart';
 
 /// Covers the whole app while [lock] is locked and asks to unlock.
 class AppLockGate extends StatefulWidget {
@@ -65,12 +66,12 @@ class _LockedView extends StatelessWidget {
                 color: theme.colorScheme.primary,
               ),
               const SizedBox(height: 16),
-              Text('MqttEye is locked', style: theme.textTheme.titleLarge),
+              Text(l10n.mqtteyeIsLocked, style: theme.textTheme.titleLarge),
               const SizedBox(height: 24),
               FilledButton.icon(
                 onPressed: lock.authenticating ? null : lock.unlock,
                 icon: const Icon(Icons.fingerprint),
-                label: const Text('Unlock'),
+                label: Text(l10n.unlock),
               ),
             ],
           ),

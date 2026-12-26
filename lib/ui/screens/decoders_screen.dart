@@ -9,6 +9,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/payload_view.dart';
 import '../widgets/topic_field.dart';
+import '../../l10n/l10n.dart';
 
 /// Lists the connection's custom payload decoders.
 class DecodersScreen extends StatelessWidget {
@@ -22,20 +23,19 @@ class DecodersScreen extends StatelessWidget {
       builder: (context, _) {
         final list = session.decoders;
         return Scaffold(
-          appBar: AppBar(title: const Text('Decoders')),
+          appBar: AppBar(
+            title: BrokerPageTitle(l10n.decoders, session: session),
+          ),
           floatingActionButton: FloatingActionButton.extended(
             icon: const Icon(Icons.add),
-            label: const Text('New decoder'),
+            label: Text(l10n.newDecoder),
             onPressed: () => _open(context, null),
           ),
           body: list.isEmpty
-              ? const EmptyState(
+              ? EmptyState(
                   icon: Icons.transform,
-                  title: 'No custom decoders',
-                  message:
-                      'Turn binary sensor payloads, LoRaWAN uplinks, CSV lines '
-                      'or key=value text into JSON so they can be charted, '
-                      'watched and alerted on.',
+                  title: l10n.noCustomDecoders,
+                  message: l10n.turnBinarySensorPayloadsLorawanUplinks,
                 )
               : ListView.separated(
                   padding: const EdgeInsets.only(bottom: 96),
@@ -88,7 +88,8 @@ class DecoderEditorScreen extends StatefulWidget {
   State<DecoderEditorScreen> createState() => _DecoderEditorScreenState();
 }
 
-class _DecoderEditorScreenState extends State<DecoderEditorScreen> {
+class _DecoderEditorScreenState extends State<DecoderEditorScreen>
+    with UnsavedEdits {
   late final CustomDecoder d =
       widget.decoder?.copy() ?? CustomDecoder(topicFilter: widget.topic ?? '#');
   late final _topic = TextEditingController(text: d.topicFilter);
@@ -142,105 +143,116 @@ class _DecoderEditorScreenState extends State<DecoderEditorScreen> {
       preview = d.decode(fresh);
     }
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.decoder == null ? 'New decoder' : 'Edit decoder'),
-        actions: [
-          if (widget.decoder != null)
-            IconButton(
-              tooltip: 'Delete',
-              icon: const Icon(Icons.delete_outline),
-              onPressed: () {
-                widget.session.removeDecoder(d.id);
-                Navigator.pop(context);
-              },
-            ),
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: FilledButton(onPressed: _save, child: const Text('Save')),
+    return guardEdits(
+      Scaffold(
+        appBar: AppBar(
+          title: Text(
+            widget.decoder == null ? l10n.newDecoder : l10n.editDecoder,
           ),
-        ],
-      ),
-      // Not a lazy list: fields scrolled away keep their edits.
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 48),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            TextFormField(
-              initialValue: d.name,
-              decoration: const InputDecoration(labelText: 'Name'),
-              onChanged: (v) => d.name = v,
-            ),
-            const SizedBox(height: 12),
-            TopicField(
-              controller: _topic,
-              topics: () => widget.session.tree.allTopicNames,
-              label: 'Topic filter',
-              hint: 'sensors/+/raw',
-              onChanged: (_) => setState(() {}),
-            ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<DecoderKind>(
-              initialValue: d.kind,
-              decoration: const InputDecoration(labelText: 'Type'),
-              items: [
-                for (final k in DecoderKind.values)
-                  DropdownMenuItem(value: k, child: Text(k.label)),
-              ],
-              onChanged: (v) => setState(() => d.kind = v!),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text(d.kind.description, style: theme.textTheme.bodySmall),
-            ),
-            const SizedBox(height: 12),
-            ...switch (d.kind) {
-              DecoderKind.binary => _binaryEditor(context),
-              DecoderKind.delimited => _delimitedEditor(),
-              DecoderKind.regex => _regexEditor(),
-              DecoderKind.keyValue => _kvEditor(),
-            },
-            const SectionHeader(
-              'Preview',
-              padding: EdgeInsets.fromLTRB(0, 24, 0, 8),
-            ),
-            if (sample == null)
-              Text(
-                'No message received on a matching topic yet.',
-                style: theme.textTheme.bodySmall,
-              )
-            else ...[
-              Text(
-                '${sample.topic} · ${PayloadCodec.preview(sample.decoded, sample.payload, maxLength: 60)}',
-                style: AppTheme.mono(context, size: 11.5),
+          actions: [
+            if (widget.decoder != null)
+              IconButton(
+                tooltip: l10n.delete,
+                icon: const Icon(Icons.delete_outline),
+                onPressed: () {
+                  widget.session.removeDecoder(d.id);
+                  Navigator.pop(context);
+                },
               ),
-              const SizedBox(height: 8),
-              preview == null
-                  ? Text(
-                      'The latest payload does not fit this decoder.',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: AppTheme.danger,
-                      ),
-                    )
-                  : PayloadView(
-                      showToolbar: false,
-                      message:
-                          MqttMessageRecord(
-                              id: 0,
-                              topic: sample.topic,
-                              payload: sample.payload,
-                              qos: 0,
-                              retain: false,
-                              timestamp: sample.timestamp,
-                            )
-                            ..decoded = DecodedPayload.structured(
-                              'Preview',
-                              preview,
-                            ),
-                    ),
-            ],
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: FilledButton(onPressed: _save, child: Text(l10n.save)),
+            ),
           ],
+        ),
+        // Not a lazy list: fields scrolled away keep their edits.
+        body: Form(
+          onChanged: markEdited,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 48),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                TextFormField(
+                  initialValue: d.name,
+                  decoration: InputDecoration(labelText: l10n.name),
+                  onChanged: (v) => d.name = v,
+                ),
+                const SizedBox(height: 12),
+                TopicField(
+                  controller: _topic,
+                  topics: () => widget.session.tree.allTopicNames,
+                  label: l10n.topicFilter,
+                  hint: 'sensors/+/raw',
+                  onChanged: (_) => setState(() {}),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<DecoderKind>(
+                  style: Theme.of(context).textTheme.bodyLarge,
+                  isExpanded: true,
+                  initialValue: d.kind,
+                  decoration: InputDecoration(labelText: l10n.type),
+                  items: [
+                    for (final k in DecoderKind.values)
+                      DropdownMenuItem(value: k, child: Text(k.label)),
+                  ],
+                  onChanged: (v) => setState(() => d.kind = v!),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    d.kind.description,
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                ...switch (d.kind) {
+                  DecoderKind.binary => _binaryEditor(context),
+                  DecoderKind.delimited => _delimitedEditor(),
+                  DecoderKind.regex => _regexEditor(),
+                  DecoderKind.keyValue => _kvEditor(),
+                },
+                SectionHeader(
+                  l10n.preview,
+                  padding: const EdgeInsets.fromLTRB(0, 24, 0, 8),
+                ),
+                if (sample == null)
+                  Text(
+                    l10n.noMessageReceivedOnAMatching,
+                    style: theme.textTheme.bodySmall,
+                  )
+                else ...[
+                  Text(
+                    '${sample.topic} · ${PayloadCodec.preview(sample.decoded, sample.payload, maxLength: 60)}',
+                    style: AppTheme.mono(context, size: 11.5),
+                  ),
+                  const SizedBox(height: 8),
+                  preview == null
+                      ? Text(
+                          l10n.theLatestPayloadDoesNotFit,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: context.colors.danger,
+                          ),
+                        )
+                      : PayloadView(
+                          message:
+                              MqttMessageRecord(
+                                  id: 0,
+                                  topic: sample.topic,
+                                  payload: sample.payload,
+                                  qos: 0,
+                                  retain: false,
+                                  timestamp: sample.timestamp,
+                                )
+                                ..decoded = DecodedPayload.structured(
+                                  l10n.preview,
+                                  preview,
+                                ),
+                        ),
+                ],
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -248,8 +260,10 @@ class _DecoderEditorScreenState extends State<DecoderEditorScreen> {
 
   List<Widget> _binaryEditor(BuildContext context) => [
     DropdownButtonFormField<BinarySource>(
+      style: Theme.of(context).textTheme.bodyLarge,
+      isExpanded: true,
       initialValue: d.source,
-      decoration: const InputDecoration(labelText: 'Bytes come from'),
+      decoration: InputDecoration(labelText: l10n.bytesComeFrom),
       items: [
         for (final s in BinarySource.values)
           DropdownMenuItem(value: s, child: Text(s.label)),
@@ -260,8 +274,8 @@ class _DecoderEditorScreenState extends State<DecoderEditorScreen> {
       const SizedBox(height: 12),
       TextFormField(
         initialValue: d.sourceField,
-        decoration: const InputDecoration(
-          labelText: 'JSON field',
+        decoration: InputDecoration(
+          labelText: l10n.jsonField,
           hintText: 'uplink_message.frm_payload',
         ),
         autocorrect: false,
@@ -270,12 +284,12 @@ class _DecoderEditorScreenState extends State<DecoderEditorScreen> {
     ],
     SwitchListTile(
       contentPadding: EdgeInsets.zero,
-      title: const Text('Little endian'),
-      subtitle: const Text('Least significant byte first'),
+      title: Text(l10n.littleEndian),
+      subtitle: Text(l10n.leastSignificantByteFirst),
       value: d.littleEndian,
       onChanged: (v) => setState(() => d.littleEndian = v),
     ),
-    const SectionHeader('Fields', padding: EdgeInsets.fromLTRB(0, 12, 0, 8)),
+    SectionHeader(l10n.fields, padding: const EdgeInsets.fromLTRB(0, 12, 0, 8)),
     for (var i = 0; i < d.fields.length; i++) _fieldRow(context, i),
     Align(
       alignment: Alignment.centerLeft,
@@ -284,7 +298,7 @@ class _DecoderEditorScreenState extends State<DecoderEditorScreen> {
           () => d.fields.add(StructField(name: 'field${d.fields.length + 1}')),
         ),
         icon: const Icon(Icons.add),
-        label: const Text('Add field'),
+        label: Text(l10n.addField),
       ),
     ),
   ];
@@ -306,7 +320,7 @@ class _DecoderEditorScreenState extends State<DecoderEditorScreen> {
                   child: TextFormField(
                     key: ValueKey('name-${f.hashCode}'),
                     initialValue: f.name,
-                    decoration: const InputDecoration(labelText: 'Name'),
+                    decoration: InputDecoration(labelText: l10n.name),
                     onChanged: (v) => setState(() => f.name = v),
                   ),
                 ),
@@ -314,8 +328,9 @@ class _DecoderEditorScreenState extends State<DecoderEditorScreen> {
                 Expanded(
                   flex: 2,
                   child: DropdownButtonFormField<FieldType>(
+                    style: Theme.of(context).textTheme.bodyLarge,
                     initialValue: f.type,
-                    decoration: const InputDecoration(labelText: 'Type'),
+                    decoration: InputDecoration(labelText: l10n.type),
                     items: [
                       for (final t in FieldType.values)
                         DropdownMenuItem(value: t, child: Text(t.name)),
@@ -335,18 +350,22 @@ class _DecoderEditorScreenState extends State<DecoderEditorScreen> {
                 if (f.type.size == 0)
                   Expanded(
                     child: _numField(
-                      'Bytes',
+                      l10n.bytesLabel,
                       f.length.toDouble(),
                       (v) => f.length = v.round(),
                     ),
                   )
                 else ...[
                   Expanded(
-                    child: _numField('× scale', f.scale, (v) => f.scale = v),
+                    child: _numField(l10n.scale, f.scale, (v) => f.scale = v),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: _numField('+ offset', f.offset, (v) => f.offset = v),
+                    child: _numField(
+                      l10n.offset,
+                      f.offset,
+                      (v) => f.offset = v,
+                    ),
                   ),
                 ],
                 const SizedBox(width: 48),
@@ -377,14 +396,14 @@ class _DecoderEditorScreenState extends State<DecoderEditorScreen> {
   List<Widget> _delimitedEditor() => [
     TextFormField(
       initialValue: d.delimiter,
-      decoration: const InputDecoration(labelText: 'Delimiter'),
+      decoration: InputDecoration(labelText: l10n.delimiter),
       onChanged: (v) => setState(() => d.delimiter = v),
     ),
     const SizedBox(height: 12),
     TextFormField(
       initialValue: d.names,
-      decoration: const InputDecoration(
-        labelText: 'Field names (comma separated)',
+      decoration: InputDecoration(
+        labelText: l10n.fieldNamesCommaSeparated,
         hintText: 'temperature, humidity, status',
       ),
       onChanged: (v) => setState(() => d.names = v),
@@ -395,10 +414,10 @@ class _DecoderEditorScreenState extends State<DecoderEditorScreen> {
     TextFormField(
       initialValue: d.pattern,
       style: AppTheme.mono(context, size: 13),
-      decoration: const InputDecoration(
-        labelText: 'Pattern',
+      decoration: InputDecoration(
+        labelText: l10n.pattern,
         hintText: r'T=(?<temp>[\d.]+) H=(?<hum>\d+)',
-        helperText: 'Named groups (?<name>...) become fields',
+        helperText: l10n.namedGroupsNameBecomeFields,
       ),
       onChanged: (v) => setState(() => d.pattern = v),
     ),
@@ -410,7 +429,7 @@ class _DecoderEditorScreenState extends State<DecoderEditorScreen> {
         Expanded(
           child: TextFormField(
             initialValue: d.pairSeparator,
-            decoration: const InputDecoration(labelText: 'Pair separator'),
+            decoration: InputDecoration(labelText: l10n.pairSeparator),
             onChanged: (v) => setState(() => d.pairSeparator = v),
           ),
         ),
@@ -418,7 +437,7 @@ class _DecoderEditorScreenState extends State<DecoderEditorScreen> {
         Expanded(
           child: TextFormField(
             initialValue: d.kvSeparator,
-            decoration: const InputDecoration(labelText: 'Key/value separator'),
+            decoration: InputDecoration(labelText: l10n.keyValueSeparator),
             onChanged: (v) => setState(() => d.kvSeparator = v),
           ),
         ),

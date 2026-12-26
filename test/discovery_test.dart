@@ -3,13 +3,13 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mqtteye/models/connection_profile.dart';
-import 'package:mqtteye/services/broker_session.dart';
-import 'package:mqtteye/ui/screens/devices_screen.dart';
 import 'package:mqtteye/core/discovery.dart';
 import 'package:mqtteye/core/topic_tree.dart';
+import 'package:mqtteye/models/connection_profile.dart';
 import 'package:mqtteye/models/dashboard.dart';
 import 'package:mqtteye/models/mqtt_message.dart';
+import 'package:mqtteye/services/broker_session.dart';
+import 'package:mqtteye/ui/screens/devices_screen.dart';
 
 var _id = 0;
 void put(TopicTree t, String topic, Object json) => t.add(

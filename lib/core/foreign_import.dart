@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import '../models/connection_profile.dart';
 import 'cert_files.dart';
+import '../l10n/l10n.dart';
 
 /// Connections read from another MQTT client's configuration.
 class ForeignImport {
@@ -96,7 +97,7 @@ class ForeignImport {
       final key = _embeddedCert(j['clientKey'], problems);
       if (key != null) p.clientKeyPem = key.privateKeyPem;
       for (final what in problems) {
-        notes.add('$name: could not read $what, load it again in the editor.');
+        notes.add(l10n.couldNotReadLoadItAgain(name, what));
       }
       if (p.subscriptions.isEmpty) {
         p.subscriptions.add(SubscriptionSpec(filter: '#'));
@@ -113,7 +114,7 @@ class ForeignImport {
       final bytes = Uint8List.fromList(base64Decode(_str(v['data'])));
       return CertFiles.parse(name, bytes);
     } catch (_) {
-      problems.add(name.isEmpty ? 'a certificate' : name);
+      problems.add(name.isEmpty ? l10n.aCertificate : name);
       return null;
     }
   }
@@ -183,23 +184,21 @@ class ForeignImport {
         ],
       );
       if (version == '3.1') {
-        notes.add('$name: MQTT 3.1 is not supported, using 3.1.1.');
+        notes.add(l10n.mqttIsNotSupportedUsing(name));
       }
       // MQTTX stores certificates as paths on the computer that exported
       // them, unless the value is the certificate itself.
       for (final (key, label, assign) in [
-        ('ca', 'CA certificate', (String v) => p.caCertPem = v),
-        ('cert', 'client certificate', (String v) => p.clientCertPem = v),
-        ('key', 'client key', (String v) => p.clientKeyPem = v),
+        ('ca', l10n.caCertificate, (String v) => p.caCertPem = v),
+        ('cert', l10n.clientCertificate, (String v) => p.clientCertPem = v),
+        ('key', l10n.clientKey, (String v) => p.clientKeyPem = v),
       ]) {
         final v = _str(j[key]).trim();
         if (v.isEmpty) continue;
         if (v.contains('-----BEGIN')) {
           assign(v);
         } else {
-          notes.add(
-            '$name: the $label is a file on another computer ($v); load it again in the editor.',
-          );
+          notes.add(l10n.theIsAFileOnAnother(name, label, v));
         }
       }
       if (p.subscriptions.isEmpty) {

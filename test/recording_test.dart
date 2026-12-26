@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -89,6 +90,62 @@ void main() {
     await r.stop();
   });
 
+  test('a recording cut off inside a character can still be read', () async {
+    final r = await SessionRecorder.start(dir, connection: 'c', broker: 'b');
+    for (var i = 0; i < 3; i++) {
+      r.write(rec('küche/ü', '$i'));
+    }
+    final file = (await r.stop()).file;
+    final bytes = file.readAsBytesSync();
+    file.writeAsBytesSync(bytes.sublist(0, bytes.lastIndexOf(0xC3) + 1));
+
+    final listed = await RecordingReader.list(dir);
+    expect(listed.single.messages, 2);
+    final read = await RecordingReader.messages(file).toList();
+    expect(read.map((m) => m.topic), ['küche/ü', 'küche/ü']);
+  });
+
+  test('a full disk stops the recording and says so', () async {
+    final s = BrokerSession(
+      profile: ConnectionProfile(host: 'h'),
+      transportFactory: FakeTransport.factory,
+    );
+    await s.connect();
+    final path = '${dir.path}/small.jsonl';
+    final real = File(path);
+    await IOOverrides.runZoned(
+      () => s.startRecording(dir),
+      createFile: (_) => _SmallDisk(real, 2000),
+    );
+    for (var i = 0; i < 50; i++) {
+      s.ingest(rec('a/b', 'x' * 60));
+      await pumpEventQueue();
+    }
+    expect(s.isRecording, isFalse);
+    expect(s.notice, contains('could not store more'));
+    expect(await s.stopRecording(), isNull);
+
+    // What the notice claims is what the file holds.
+    final kept = (await RecordingReader.messages(real).toList()).length;
+    expect(kept, greaterThan(3));
+    expect(s.notice, contains('$kept messages are saved'));
+    s.dismissNotice();
+    expect(s.notice, isNull);
+    s.dispose();
+  });
+
+  test('a disk that is full from the start is reported at once', () async {
+    final real = File('${dir.path}/none.jsonl');
+    await expectLater(
+      IOOverrides.runZoned(
+        () => SessionRecorder.start(dir, connection: 'c', broker: 'b'),
+        createFile: (_) => _SmallDisk(real, 10),
+      ),
+      throwsA(isA<FileSystemException>()),
+    );
+    expect(real.existsSync(), isFalse);
+  });
+
   test('replay session loads a recording without firing alerts', () async {
     final r = await SessionRecorder.start(dir, connection: 'c', broker: 'b');
     for (var i = 0; i < 5; i++) {
@@ -141,4 +198,51 @@ void main() {
     expect(player.error, isNull);
     target.dispose();
   });
+}
+
+/// A file on a disk with room for [space] more bytes.
+class _SmallDisk extends Fake implements File {
+  _SmallDisk(this.real, this.space);
+  final File real;
+  final int space;
+
+  @override
+  String get path => real.path;
+  @override
+  Uri get uri => real.uri;
+  @override
+  Future<RandomAccessFile> open({FileMode mode = FileMode.read}) async =>
+      _SmallDiskFile(await real.open(mode: mode), space);
+  @override
+  Future<FileSystemEntity> delete({bool recursive = false}) => real.delete();
+}
+
+class _SmallDiskFile extends Fake implements RandomAccessFile {
+  _SmallDiskFile(this.real, this.space);
+  final RandomAccessFile real;
+  int space;
+
+  @override
+  Future<RandomAccessFile> writeFrom(
+    List<int> buffer, [
+    int start = 0,
+    int? end,
+  ]) async {
+    final fits = min(space, buffer.length);
+    await real.writeFrom(buffer, 0, fits);
+    space -= fits;
+    if (fits < buffer.length) {
+      throw FileSystemException(
+        'writeFrom failed',
+        real.path,
+        const OSError('No space left on device', 28),
+      );
+    }
+    return this;
+  }
+
+  @override
+  Future<RandomAccessFile> truncate(int length) => real.truncate(length);
+  @override
+  Future<void> close() => real.close();
 }

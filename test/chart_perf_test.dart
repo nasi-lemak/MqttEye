@@ -40,6 +40,19 @@ void main() {
     expect(MultiChart.downsample(short), same(short));
   });
 
+  test('a gap in a long history is still a gap once reduced', () {
+    final t0 = DateTime(2026);
+    final pts = [
+      for (var i = 0; i < 10000; i++)
+        // Nothing for 20 s in the middle.
+        ChartPoint(t0.add(Duration(seconds: i < 5000 ? i : i + 20)), i % 9),
+    ];
+    final d = MultiChart.thinned(MultiChart.withGaps(pts));
+    expect(d.where((p) => p == null).length, 1);
+    expect(d.length, lessThan(MultiChart.maxDrawnPoints + 10));
+    expect(d.last, same(pts.last));
+  });
+
   test('series points are cached until the topic changes', () {
     final s = BrokerSession(profile: ConnectionProfile(host: 'h'));
     final t0 = DateTime(2026);

@@ -5,6 +5,7 @@ import 'package:mqtteye/models/connection_profile.dart';
 import 'package:mqtteye/services/app_settings.dart';
 import 'package:mqtteye/services/profile_store.dart';
 import 'package:mqtteye/services/session_manager.dart';
+import 'package:mqtteye/ui/screens/settings_screen.dart';
 import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -50,8 +51,14 @@ void main() {
   testWidgets('shows welcome screen and adds a public broker', (tester) async {
     final (store, _) = await pumpApp(tester);
     expect(find.text('Explore your MQTT broker'), findsOneWidget);
+    // Public brokers come with an explanation, and adding one connects to
+    // nothing.
+    await tester.tap(find.text('Public test brokers'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Anyone can read'), findsOneWidget);
     await tester.tap(find.text('HiveMQ public broker'));
     await tester.pumpAndSettle();
+    expect(FakeTransport.created, isEmpty);
     expect(store.profiles.single.host, 'broker.hivemq.com');
     expect(find.text('broker.hivemq.com'), findsNothing); // uri shown instead
     expect(find.text('mqtt://broker.hivemq.com:1883'), findsOneWidget);
@@ -65,7 +72,7 @@ void main() {
 
     await tester.tap(find.text('Local'));
     await tester.pumpAndSettle();
-    expect(find.text('Waiting for messages…'), findsOneWidget);
+    expect(find.text('Nothing received yet'), findsOneWidget);
 
     final t = FakeTransport.created.single;
     t.deliver('home/kitchen/temperature', '21.5', retain: true);
@@ -77,12 +84,11 @@ void main() {
     expect(find.text('home'), findsOneWidget);
     await tester.tap(find.byIcon(Icons.chevron_right).first);
     await tester.pumpAndSettle();
-    expect(find.text('kitchen'), findsOneWidget);
+    // A level with a single child shares its row.
+    expect(find.text('kitchen/temperature'), findsOneWidget);
     expect(find.text('door'), findsOneWidget);
 
-    await tester.tap(find.byIcon(Icons.chevron_right).at(1));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('temperature'));
+    await tester.tap(find.text('kitchen/temperature'));
     await tester.pumpAndSettle();
 
     // Topic details: value, history, chart.
@@ -90,7 +96,7 @@ void main() {
     expect(find.textContaining('22.0'), findsWidgets);
     await tester.tap(find.text('Chart'));
     await tester.pumpAndSettle();
-    expect(find.text('Last'), findsOneWidget);
+    expect(find.text('Latest'), findsOneWidget);
     await tester.tap(find.text('Diff'));
     await tester.pumpAndSettle();
     expect(find.textContaining('+1'), findsOneWidget);
@@ -104,9 +110,16 @@ void main() {
     expect(find.text('home/kitchen/temperature'), findsNWidgets(2));
     expect(find.text('home/door'), findsOneWidget);
 
-    // Stats tab.
-    await tester.tap(find.text('Stats'));
-    await tester.pump();
+    // Statistics under Tools.
+    await tester.tap(find.text('Tools'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Statistics'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.tap(find.text('Statistics'));
+    await tester.pumpAndSettle();
     expect(find.text('Received'), findsWidgets);
 
     await sessions.close(profile.id);
@@ -133,7 +146,9 @@ void main() {
     expect(t.publishedRequests.single.topic, 'lamp/set');
     expect(String.fromCharCodes(t.publishedRequests.single.payload), 'ON 0');
     await tester.pumpAndSettle();
-    expect(find.textContaining('Published'), findsWidgets);
+    // QoS 0: sent, and no claim beyond that.
+    expect(find.text('Sent'), findsWidgets);
+    expect(find.textContaining('cknowledged'), findsNothing);
   });
 
   testWidgets('shares a connection as QR code', (tester) async {
@@ -153,9 +168,18 @@ void main() {
     await pumpApp(tester);
     await tester.tap(find.byIcon(Icons.settings_outlined));
     await tester.pumpAndSettle();
-    expect(find.text('Remember last values'), findsOneWidget);
-    expect(find.text('Keep screen on'), findsOneWidget);
-    await tester.tap(find.text('Keep screen on'));
-    await tester.pumpAndSettle();
+    for (final name in ['Keep screen on', 'Remember last values']) {
+      final row = find.widgetWithText(SwitchListTile, name);
+      await tester.dragUntilVisible(
+        row,
+        find.byType(SettingsScreen),
+        const Offset(0, -200),
+      );
+      final before = tester.widget<SwitchListTile>(row).value;
+      await tester.ensureVisible(row);
+      await tester.tap(row);
+      await tester.pumpAndSettle();
+      expect(tester.widget<SwitchListTile>(row).value, !before);
+    }
   });
 }

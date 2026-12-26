@@ -7,8 +7,8 @@ import 'package:mqtteye/core/payload_codec.dart';
 import 'package:mqtteye/models/connection_profile.dart';
 import 'package:mqtteye/models/custom_decoder.dart';
 import 'package:mqtteye/models/mqtt_message.dart';
-import 'package:mqtteye/services/broker_session.dart';
 import 'package:mqtteye/services/app_settings.dart';
+import 'package:mqtteye/services/broker_session.dart';
 import 'package:mqtteye/ui/screens/decoders_screen.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -180,7 +180,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Key = value').last);
     await tester.pumpAndSettle();
-    final json = find.textContaining('"v": 230.1', findRichText: true);
+    final json = find.textContaining('v: 230.1', findRichText: true);
     await tester.scrollUntilVisible(
       json,
       200,

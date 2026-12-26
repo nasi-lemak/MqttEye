@@ -1,9 +1,11 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
 import '../../core/payload_codec.dart';
 import '../../core/text_diff.dart';
 import '../../models/mqtt_message.dart';
 import '../theme.dart';
+import '../../l10n/l10n.dart';
 
 /// Line diff between two payloads (JSON is pretty printed first so that
 /// changed fields line up).
@@ -30,8 +32,10 @@ class DiffView extends StatelessWidget {
           padding: const EdgeInsets.only(bottom: 8),
           child: Text(
             added == 0 && removed == 0
-                ? 'Payloads are identical'
-                : '+$added  −$removed lines',
+                ? listEquals(before.payload, after.payload)
+                      ? l10n.payloadsAreIdentical
+                      : l10n.sameValuesOtherFormat
+                : l10n.lines(added, removed),
             style: theme.textTheme.labelMedium,
           ),
         ),
@@ -50,8 +54,12 @@ class DiffView extends StatelessWidget {
               for (final l in lines)
                 Container(
                   color: switch (l.op) {
-                    DiffOp.added => AppTheme.success.withValues(alpha: 0.16),
-                    DiffOp.removed => AppTheme.danger.withValues(alpha: 0.16),
+                    DiffOp.added => context.colors.success.withValues(
+                      alpha: 0.16,
+                    ),
+                    DiffOp.removed => context.colors.danger.withValues(
+                      alpha: 0.16,
+                    ),
                     DiffOp.same => null,
                   },
                   padding: const EdgeInsets.symmetric(
@@ -69,8 +77,8 @@ class DiffView extends StatelessWidget {
                           },
                           style: TextStyle(
                             color: switch (l.op) {
-                              DiffOp.added => AppTheme.success,
-                              DiffOp.removed => AppTheme.danger,
+                              DiffOp.added => context.colors.success,
+                              DiffOp.removed => context.colors.danger,
                               DiffOp.same => theme.colorScheme.outline,
                             },
                             fontWeight: FontWeight.w700,

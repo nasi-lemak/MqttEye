@@ -104,6 +104,10 @@ void main() {
     final n = s.deleteRetainedSubtree(s.tree.find('dev')!);
     expect(n, 2);
     final cleared = t.publishedRequests.where((r) => r.retain);
+    // Asked with QoS 1, and nothing disappears before the broker agreed.
+    expect(cleared.every((r) => r.qos == 1), isTrue);
+    expect(s.tree.find('dev/1/state'), isNotNull);
+    await settle();
     expect(cleared.map((r) => r.topic), ['dev/1/state', 'dev/2/state']);
     expect(cleared.every((r) => r.payload.isEmpty), isTrue);
     expect(s.tree.find('dev/1'), isNull);
@@ -144,6 +148,31 @@ void main() {
       // Subscriptions are restored on the new connection.
       expect(FakeTransport.created.last.subscribed.map((e) => e.filter), ['#']);
       s.dispose();
+    });
+  });
+
+  test('many reconnects leave one connection and one of each answer', () {
+    fakeAsync((async) {
+      final s = newSession();
+      s.connect();
+      async.flushMicrotasks();
+      for (var i = 0; i < 50; i++) {
+        FakeTransport.created.last.drop();
+        async.elapse(const Duration(minutes: 2));
+        expect(s.state, SessionState.connected, reason: 'round $i');
+      }
+      expect(s.stats.reconnects, 50);
+      expect(FakeTransport.created, hasLength(51));
+      expect(FakeTransport.created.where((t) => t.connected), hasLength(1));
+
+      // A late message from an old connection must not count.
+      FakeTransport.created.first.deliver('late', 'x');
+      FakeTransport.created.last.deliver('now', 'x');
+      async.flushMicrotasks();
+      expect(s.tree.find('late'), isNull);
+      expect(s.tree.find('now')?.messageCount, 1);
+      s.dispose();
+      expect(async.pendingTimers, isEmpty);
     });
   });
 

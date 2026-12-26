@@ -4,11 +4,11 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mqtteye/models/mqtt_message.dart';
-import 'package:mqtteye/ui/screens/publish_tab.dart';
 import 'package:mqtteye/models/connection_profile.dart';
+import 'package:mqtteye/models/mqtt_message.dart';
 import 'package:mqtteye/services/broker_session.dart';
 import 'package:mqtteye/services/mqtt_transport.dart';
+import 'package:mqtteye/ui/screens/publish_tab.dart';
 
 import 'fake_transport.dart';
 
@@ -20,9 +20,9 @@ class ResponderTransport extends FakeTransport {
   bool silent = false;
 
   @override
-  void publish(PublishRequest request) {
-    super.publish(request);
-    if (request.topic != 'svc/req' || silent) return;
+  int? doPublish(PublishRequest request) {
+    final id = super.doPublish(request);
+    if (request.topic != 'svc/req' || silent) return id;
     for (final corr in ['other', null]) {
       emit(
         IncomingMessage(
@@ -36,6 +36,7 @@ class ResponderTransport extends FakeTransport {
         ),
       );
     }
+    return id;
   }
 }
 
@@ -118,9 +119,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Scaffold(
-          body: SingleChildScrollView(
-            child: PublishForm(session: s, replyTo: request),
-          ),
+          body: PublishForm(session: s, replyTo: request),
         ),
       ),
     );

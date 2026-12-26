@@ -1,12 +1,16 @@
 name: CI
 
-# Kept cheap for a private repo on the free plan:
-# - every push runs only the Linux test job (a few minutes);
-# - the Android and iOS builds (slow; macOS minutes count 10x) run only when
-#   started by hand (Actions -> CI -> Run workflow) or for a v* tag.
+# Kept cheap for a private repo on the free plan. Each change is tested once:
+# - a pull request is tested on every push to it (as merged with its base);
+# - the default branch is tested when something lands on it;
+# - a v* tag is tested and built for Android and iOS;
+# - anything else, including Android and iOS builds, is started by hand
+#   (Actions -> CI -> Run workflow). macOS minutes count 10x.
+# A branch without a pull request is not tested by itself.
 on:
   push:
-    branches: ['**']
+    # The default branch today, and the usual names should it be renamed.
+    branches: [claude/mqtt-mobile-app-450ljx, main, master]
     tags: ['v*']
     paths-ignore: ['**.md', 'docs/**']
   pull_request:
@@ -18,10 +22,14 @@ on:
         type: boolean
         default: false
 
-# A newer push to the same branch cancels the older run.
+permissions:
+  contents: read
+
+# A newer push to the same pull request or branch cancels the older run.
+# Builds started by hand and tags have their own group and always finish.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.ref_type == 'branch' && github.event_name == 'push' }}
 
 jobs:
   test:
@@ -72,19 +80,44 @@ jobs:
         run: |
           echo "$MQTTEYE_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
           echo "MQTTEYE_KEYSTORE_PATH=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
-      - run: flutter build apk --release
-      - run: flutter build appbundle --release
-      # Artifacts count against the (small) free storage quota: keep a week.
-      - uses: actions/upload-artifact@v4
+      # To try on a phone: one processor type, about a third of the size.
+      - name: Build test APK
+        if: github.ref_type != 'tag'
+        run: flutter build apk --release --target-platform android-arm64
+      - name: Build release APK and app bundle
+        if: github.ref_type == 'tag'
+        run: |
+          flutter build apk --release
+          flutter build appbundle --release
+      # Stored files count against the small free quota, which is shared by all
+      # repositories of the account. Test builds can be made again at any time:
+      # three days. A full quota must not look like a broken build, so the
+      # upload may fail; the step after it says so.
+      - name: Upload test APK
+        id: upload
+        if: github.ref_type != 'tag'
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
         with:
-          name: mqtteye-apk
+          name: mqtteye-test-apk
           path: build/app/outputs/flutter-apk/app-release.apk
-          retention-days: 7
-      - uses: actions/upload-artifact@v4
+          retention-days: 3
+          compression-level: 0
+      - name: Say when the APK could not be stored
+        if: github.ref_type != 'tag' && steps.upload.outcome == 'failure'
+        run: echo "::warning title=APK not stored::The build succeeded, but GitHub could not store the APK. This is usually the account's artifact storage quota, not a fault in the code."
+      # What is handed to a store or to users: kept as long as GitHub allows by
+      # default, and a failed upload fails the release.
+      - name: Upload release files
+        if: github.ref_type == 'tag'
+        uses: actions/upload-artifact@v4
         with:
-          name: mqtteye-aab
-          path: build/app/outputs/bundle/release/app-release.aab
-          retention-days: 7
+          name: mqtteye-${{ github.ref_name }}
+          path: |
+            build/app/outputs/flutter-apk/app-release.apk
+            build/app/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 90
 
   ios:
     runs-on: macos-latest

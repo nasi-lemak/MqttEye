@@ -10,15 +10,20 @@ import '../../services/broker_session.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'topic_detail_screen.dart';
+import '../../l10n/l10n.dart';
 
 enum _QuietFilter {
-  overdue('Overdue'),
-  fiveMinutes('Quiet > 5 min'),
-  hour('Quiet > 1 h'),
-  all('All');
+  overdue,
+  fiveMinutes,
+  hour,
+  all;
 
-  const _QuietFilter(this.label);
-  final String label;
+  String get label => switch (this) {
+    overdue => l10n.overdue,
+    fiveMinutes => l10n.quietMin,
+    hour => l10n.quietH,
+    all => l10n.all,
+  };
 }
 
 /// Topics sorted by how long they have been silent, to spot devices that
@@ -68,11 +73,16 @@ class _QuietTopicsScreenState extends State<QuietTopicsScreen> {
     final theme = Theme.of(context);
     final showSys = context.watch<AppSettings>().showSysTopics;
     return Scaffold(
-      appBar: AppBar(title: const Text('Quiet topics')),
+      appBar: AppBar(
+        title: BrokerPageTitle(l10n.quietTopics, session: session),
+      ),
       body: ListenableBuilder(
         listenable: session,
         builder: (context, _) {
-          final all = QuietTopics.find(session.tree);
+          final all = QuietTopics.find(
+            session.tree,
+            observed: (n) => session.observedSilence(n.path, n.last?.timestamp),
+          );
           final items = [
             for (final q in all)
               if ((showSys || !q.node.path.startsWith(r'$')) && _keep(q)) q,
@@ -80,14 +90,24 @@ class _QuietTopicsScreenState extends State<QuietTopicsScreen> {
           return CenteredList(
             padding: const EdgeInsets.only(bottom: 24),
             children: [
+              if (!session.isConnected && !session.isReplay)
+                StatusStrip(
+                  icon: Icons.cloud_off,
+                  color: context.colors.warning,
+                  text: l10n.notSelectSinceNothingCanArrive(
+                    session.offlineSince == null
+                        ? 'none'
+                        : Fmt.time(session.offlineSince!, millis: false),
+                  ),
+                ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                 child: Text(
                   _filter == _QuietFilter.overdue
-                      ? 'Topics silent for more than '
-                            '${QuietTopics.overdueFactor}× their usual interval, '
-                            'and values only known from the last session.'
-                      : 'Longest silent first.',
+                      ? l10n.topicsSilentForMoreThanTheir(
+                          QuietTopics.overdueFactor,
+                        )
+                      : l10n.longestSilentFirst,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -107,10 +127,8 @@ class _QuietTopicsScreenState extends State<QuietTopicsScreen> {
                         onSelected: (_) => setState(() => _filter = f),
                       ),
                     FilterChip(
-                      label: const Text('Static retained'),
-                      tooltip:
-                          'Include retained topics that were only sent once, '
-                          'such as configuration',
+                      label: Text(l10n.staticRetained),
+                      tooltip: l10n.includeRetainedTopicsThatWereOnly,
                       selected: _includeStatic,
                       onSelected: (v) => setState(() => _includeStatic = v),
                     ),
@@ -122,14 +140,24 @@ class _QuietTopicsScreenState extends State<QuietTopicsScreen> {
                 SizedBox(
                   height: 320,
                   child: EmptyState(
-                    icon: Icons.check_circle_outline,
+                    icon:
+                        _filter == _QuietFilter.overdue &&
+                            all.any((q) => q.isLate)
+                        ? Icons.hourglass_empty
+                        : Icons.check_circle_outline,
                     title: all.isEmpty
-                        ? 'No topics yet'
+                        ? l10n.noTopicsYet
                         : _filter == _QuietFilter.overdue
-                        ? 'Nothing overdue'
-                        : 'No topics this quiet',
-                    message: _filter == _QuietFilter.overdue && all.isNotEmpty
-                        ? 'Every topic with a regular rhythm has reported on time.'
+                        ? l10n.nothingOverdue
+                        : l10n.noTopicsThisQuiet,
+                    message:
+                        _filter == _QuietFilter.overdue &&
+                            all.isNotEmpty &&
+                            session.isConnected
+                        ? switch (all.where((q) => q.isLate).length) {
+                            0 => l10n.everyTopicWithARegularRhythm,
+                            final n => l10n.quietWatching(n),
+                          }
                         : null,
                   ),
                 )
@@ -154,7 +182,7 @@ class _QuietTile extends StatelessWidget {
     final topic = item.node.path;
     final name = session.displayName(topic);
     final color = item.isOverdue || item.notSeenThisSession
-        ? AppTheme.warning
+        ? context.colors.warning
         : theme.colorScheme.onSurfaceVariant;
     final usual = item.usualInterval;
     return ListTile(
@@ -176,13 +204,13 @@ class _QuietTile extends StatelessWidget {
         [
           if (name != null) topic,
           if (item.notSeenThisSession)
-            'not seen since the last session'
+            l10n.notSeenSinceTheLastSession
           else if (usual != null)
-            'usually every ${Fmt.shortDuration(usual)}'
+            l10n.usuallyEvery(Fmt.interval(usual))
           else if (item.isStatic)
-            'retained, sent once'
+            l10n.retainedSentOnce
           else
-            'not enough messages to know its rhythm',
+            l10n.notEnoughMessagesToKnowIts,
         ].join(' · '),
         maxLines: 2,
         overflow: TextOverflow.ellipsis,

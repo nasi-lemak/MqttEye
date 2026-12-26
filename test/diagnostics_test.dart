@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mqtteye/models/connection_profile.dart';
@@ -24,6 +25,17 @@ void main() {
         hint(const SocketException('Connection refused')),
         contains('port 1883'),
       );
+    });
+    test('no route to a local broker on iOS', () {
+      final p = ConnectionProfile(host: '192.168.1.5');
+      const error = 'SocketException: No route to host';
+      expect(ConnectionDiagnostics.explain(error, p), contains('firewall'));
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      expect(
+        ConnectionDiagnostics.explain(error, p),
+        contains('Local Network'),
+      );
+      debugDefaultTargetPlatformOverride = null;
     });
     test('timeout', () {
       expect(hint(TimeoutException('x')), contains('firewall'));

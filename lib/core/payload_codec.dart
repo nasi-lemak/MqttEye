@@ -3,37 +3,52 @@ import 'dart:typed_data';
 
 import 'binary_formats.dart';
 import 'image_sniffer.dart';
+import 'json_text.dart';
 import 'protobuf.dart';
 import 'sparkplug.dart';
+import '../l10n/l10n.dart';
 
 /// The detected shape of a payload.
 enum PayloadKind { empty, json, text, binary }
 
 /// How a payload should be rendered in the UI.
 enum PayloadFormat {
-  auto('Auto'),
-  text('Text'),
-  json('JSON'),
-  hex('Hex'),
-  base64('Base64'),
-  protobuf('Protobuf'),
-  cbor('CBOR'),
-  msgpack('MessagePack');
+  auto,
+  text,
+  json,
+  hex,
+  base64,
+  protobuf,
+  cbor,
+  msgpack;
 
-  const PayloadFormat(this.label);
-  final String label;
+  String get label => switch (this) {
+    auto => l10n.auto,
+    text => l10n.text,
+    json => 'JSON',
+    hex => 'Hex',
+    base64 => 'Base64',
+    protobuf => 'Protobuf',
+    cbor => 'CBOR',
+    msgpack => 'MessagePack',
+  };
 }
 
 /// How a payload typed by the user should be encoded before publishing.
 enum PayloadEncoding {
-  text('Text'),
-  json('JSON'),
-  hex('Hex'),
-  base64('Base64'),
-  sparkplug('Sparkplug B');
+  text,
+  json,
+  hex,
+  base64,
+  sparkplug;
 
-  const PayloadEncoding(this.label);
-  final String label;
+  String get label => switch (this) {
+    text => l10n.text,
+    json => 'JSON',
+    hex => 'Hex',
+    base64 => 'Base64',
+    sparkplug => 'Sparkplug B',
+  };
 }
 
 /// Result of decoding a raw payload.
@@ -74,6 +89,12 @@ class DecodedPayload {
   bool get isBinary => kind == PayloadKind.binary;
   bool get isJson => kind == PayloadKind.json;
   bool get isEmpty => kind == PayloadKind.empty;
+
+  static final _jsonStart = RegExp(r'^\s*(\{\s*["}]|\[\s*[\[{"])');
+
+  /// Starts like JSON but can't be read as such, e.g. because it was cut off.
+  bool get isBrokenJson =>
+      kind == PayloadKind.text && _jsonStart.hasMatch(text ?? '');
 }
 
 class PayloadCodec {
@@ -95,7 +116,7 @@ class PayloadCodec {
     final trimmed = text.trimLeft();
     if (trimmed.isNotEmpty && _jsonStartChars.contains(trimmed[0])) {
       try {
-        final value = jsonDecode(text);
+        final value = JsonText.decode(text);
         return DecodedPayload._(PayloadKind.json, text, value);
       } on FormatException {
         // Not JSON, fall through to text.
@@ -149,6 +170,9 @@ class PayloadCodec {
 
   static String prettyJson(Object? value) => _encoder.convert(value);
 
+  /// The JSON of [d] over several lines, with its numbers as received.
+  static String prettyJsonOf(DecodedPayload d) => JsonText.pretty(d.text!);
+
   static String toBase64(Uint8List bytes) => base64Encode(bytes);
 
   static String toHex(Uint8List bytes, {String separator = ' '}) =>
@@ -178,7 +202,7 @@ class PayloadCodec {
       sb.writeln('|');
     }
     if (bytes.length > len) {
-      sb.writeln('… ${bytes.length - len} more bytes');
+      sb.writeln(l10n.moreBytes(bytes.length - len));
     }
     return sb.toString();
   }
@@ -193,13 +217,13 @@ class PayloadCodec {
     final d = decoded ?? decode(bytes);
     switch (format) {
       case PayloadFormat.auto:
-        if (d.isJson) return prettyJson(d.json);
+        if (d.isJson) return prettyJsonOf(d);
         if (d.isBinary) return hexDump(bytes);
         return d.text ?? '';
       case PayloadFormat.text:
         return d.text ?? utf8.decode(bytes, allowMalformed: true);
       case PayloadFormat.json:
-        if (d.isJson) return prettyJson(d.json);
+        if (d.isJson) return prettyJsonOf(d);
         return d.text ?? hexDump(bytes);
       case PayloadFormat.hex:
         return hexDump(bytes);
@@ -207,19 +231,116 @@ class PayloadCodec {
         return toBase64(bytes);
       case PayloadFormat.protobuf:
         final p = RawProtobuf.tryDecode(bytes);
-        return p == null ? '(not a valid protobuf message)' : prettyJson(p);
+        return p == null ? l10n.notAValidProtobufMessage : prettyJson(p);
       case PayloadFormat.cbor:
         final c = Cbor.tryDecode(bytes);
-        return c == null ? '(not valid CBOR)' : prettyJson(c);
+        return c == null ? l10n.notValidCbor : prettyJson(c);
       case PayloadFormat.msgpack:
         final m = MsgPack.tryDecode(bytes);
-        return m == null ? '(not valid MessagePack)' : prettyJson(m);
+        return m == null ? l10n.notValidMessagepack : prettyJson(m);
     }
   }
 
   /// Returns the protobuf field tree for [bytes], or null if it isn't one.
   static Map<String, Object?>? protobufFields(Uint8List bytes) =>
       RawProtobuf.tryDecode(bytes);
+
+  static final _bookkeeping = RegExp(
+    r'^(timestamp|time|ts|t|date|datetime|seq|sequence|bdseq|uuid|id|msg_?id|'
+    r'last_?seen)$',
+    caseSensitive: false,
+  );
+
+  /// The fields of a JSON object with short values, for a list; null for
+  /// everything else. What was measured comes first, timestamps and sequence
+  /// numbers last.
+  static List<(String, String)>? fields(DecodedPayload d, {int limit = 12}) {
+    if (!d.isJson || (d.text?.length ?? 0) >= 16 * 1024) return null;
+    var json = d.json;
+    if (json is! Map || json.isEmpty) return null;
+    if (d.decoder == 'Sparkplug B' && json['metrics'] is Map) {
+      final metrics = json['metrics'] as Map;
+      if (metrics.isNotEmpty) json = metrics;
+    }
+    final all = _leaves(json).toList();
+    return [
+      for (final e in [
+        ...all.where((e) => !_bookkeeping.hasMatch(e.key)),
+        ...all.where((e) => _bookkeeping.hasMatch(e.key)),
+      ].take(limit))
+        (e.key, _short(e.value)),
+    ];
+  }
+
+  /// `{"Time": …, "ENERGY": {"Power": 156}}` is about the power: groups are
+  /// opened one level, and named only where there are several to tell apart.
+  static Iterable<MapEntry<String, Object?>> _leaves(Map json) sync* {
+    final groups = json.values.where((v) => v is Map && v.isNotEmpty).length;
+    for (final e in json.entries) {
+      final v = e.value;
+      if (v is! Map || v.isEmpty) {
+        yield MapEntry('${e.key}', v);
+        continue;
+      }
+      for (final inner in v.entries) {
+        yield MapEntry(
+          groups == 1 && !json.containsKey(inner.key)
+              ? '${inner.key}'
+              : '${e.key}.${inner.key}',
+          inner.value,
+        );
+      }
+    }
+  }
+
+  static String _short(Object? v) {
+    String cut(String s) => s.length > 40 ? '${s.substring(0, 40)}…' : s;
+    return switch (v) {
+      null => 'null',
+      '' => '""',
+      String() => cut(v.replaceAll(RegExp(r'\s+'), ' ')),
+      List() when v.isEmpty => '[]',
+      List() when v.length <= 4 && v.every((e) => e is! Map && e is! List) =>
+        cut('[${v.map(_short).join(' ')}]'),
+      // How many there are; opening the message shows them.
+      List() => '[${v.length}]',
+      Map() when v.isEmpty => '{}',
+      Map()
+          when v.length <= 3 && v.values.every((e) => e is num || e is bool) =>
+        cut('{${v.entries.map((e) => '${e.key} ${e.value}').join(' ')}}'),
+      Map() => '{${v.length}}',
+      _ => '$v',
+    };
+  }
+
+  /// Like [preview], for a single line in a list: what was measured comes
+  /// first, timestamps and sequence numbers last.
+  static String summary(
+    DecodedPayload d,
+    Uint8List bytes, {
+    int maxLength = 120,
+  }) {
+    final json = d.isJson && (d.text?.length ?? 0) < 16 * 1024 ? d.json : null;
+    if (json is Map) {
+      final metrics = json['metrics'];
+      if (d.decoder == 'Sparkplug B' && metrics is Map && metrics.isNotEmpty) {
+        final s = metrics.entries
+            .map((e) => '${e.key}: ${jsonEncode(e.value)}')
+            .join(', ');
+        return s.length > maxLength ? '${s.substring(0, maxLength)}…' : s;
+      }
+      if (json.length > 1 && _bookkeeping.hasMatch('${json.keys.first}')) {
+        final s = jsonEncode({
+          for (final e in json.entries)
+            if (!_bookkeeping.hasMatch('${e.key}')) e.key: e.value,
+          for (final e in json.entries)
+            if (_bookkeeping.hasMatch('${e.key}')) e.key: e.value,
+        });
+        return s.length > maxLength ? '${s.substring(0, maxLength)}…' : s;
+      }
+    }
+    return preview(d, bytes, maxLength: maxLength);
+  }
 
   /// Single line preview for lists.
   static String preview(
@@ -233,7 +354,7 @@ class PayloadCodec {
         return '';
       case PayloadKind.binary:
         if (ImageSniffer.format(bytes) case final f?) {
-          return '[$f image · ${formatBytes(bytes.length)}]';
+          return l10n.image(f, formatBytes(bytes.length));
         }
         final shown = bytes.length > 24 ? bytes.sublist(0, 24) : bytes;
         s =
@@ -259,13 +380,13 @@ class PayloadCodec {
         try {
           jsonDecode(input);
         } on FormatException catch (e) {
-          throw FormatException('Invalid JSON: ${e.message}');
+          throw FormatException(l10n.invalidJson(e.message));
         }
         return Uint8List.fromList(utf8.encode(input));
       case PayloadEncoding.hex:
         final clean = input.replaceAll(RegExp(r'(0x)|[\s,:]'), '');
         if (clean.length.isOdd || !RegExp(r'^[0-9a-fA-F]*$').hasMatch(clean)) {
-          throw const FormatException('Invalid hex string');
+          throw FormatException(l10n.invalidHexString);
         }
         final out = Uint8List(clean.length ~/ 2);
         for (var i = 0; i < out.length; i++) {
@@ -278,7 +399,7 @@ class PayloadCodec {
         try {
           return base64Decode(input.replaceAll(RegExp(r'\s'), ''));
         } on FormatException {
-          throw const FormatException('Invalid Base64 string');
+          throw FormatException(l10n.invalidBase64String);
         }
     }
   }
@@ -292,19 +413,17 @@ class PayloadCodec {
     try {
       v = jsonDecode(input);
     } on FormatException catch (e) {
-      throw FormatException('Invalid JSON: ${e.message}');
+      throw FormatException(l10n.invalidJson(e.message));
     }
     if (v is! Map || v['metrics'] is! Map) {
-      throw const FormatException(
-        'Expected {"metrics": {"name": value, ...}, "seq": 0}',
+      throw FormatException(
+        l10n.expected(r'{"metrics": {"name": value, ...}, "seq": 0}'),
       );
     }
     final metrics = <SparkplugMetric>[];
     (v['metrics'] as Map).forEach((name, value) {
       if (value is Map || value is List) {
-        throw FormatException(
-          'Metric "$name" must be a number, bool or string',
-        );
+        throw FormatException(l10n.metricMustBeANumberBool(name));
       }
       metrics.add(
         SparkplugMetric(name: '$name', value: value, isNull: value == null),
@@ -313,7 +432,7 @@ class PayloadCodec {
     final ts = v['timestamp'];
     final seq = v['seq'];
     if (seq != null && seq is! num) {
-      throw const FormatException('"seq" must be a number');
+      throw FormatException(l10n.seqMustBeANumber);
     }
     return SparkplugCodec.encode(
       timestamp: ts is int ? ts : DateTime.now().millisecondsSinceEpoch,
@@ -348,7 +467,9 @@ class PayloadCodec {
     int depth,
   ) {
     if (depth > 8 || out.length > 64) return;
-    if (v is num) {
+    if (v is JsonNumber) {
+      out[path] = v.toDouble();
+    } else if (v is num) {
       if (v.isFinite) out[path] = v.toDouble();
     } else if (v is bool) {
       out[path] = v ? 1 : 0;

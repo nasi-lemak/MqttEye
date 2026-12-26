@@ -1,11 +1,9 @@
 {
   "@@locale": "en",
-
   "importConnections": "Import connections",
   "scanQrCode": "Scan QR code",
-  "pasteJson": "Paste JSON",
-  "importFile": "Import file",
-  "importFileFormats": "MqttEye, MQTT Explorer or MQTTX",
+  "pasteJson": "Import from clipboard",
+  "importFile": "Import from file",
   "importHint": "Paste exported MqttEye JSON, MQTT Explorer settings.json or an MQTTX export",
   "recordings": "Recordings",
   "settings": "Settings",
@@ -23,27 +21,37 @@
   "disconnect": "Disconnect",
   "deleteConnectionTitle": "Delete \"{name}\"?",
   "@deleteConnectionTitle": {
-    "placeholders": {"name": {"type": "String"}}
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "importedCount": "{count, plural, =1{Imported 1 connection} other{Imported {count} connections}}",
   "@importedCount": {
-    "placeholders": {"count": {"type": "int"}}
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "importedCountFrom": "{count, plural, =1{Imported 1 connection from {source}} other{Imported {count} connections from {source}}}",
   "@importedCountFrom": {
-    "placeholders": {"count": {"type": "int"}, "source": {"type": "String"}}
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "source": {
+        "type": "String"
+      }
+    }
   },
   "welcomeTitle": "Explore your MQTT broker",
-  "welcomeMessage": "Add a connection to browse topics as a live tree, inspect and chart payloads, diff changes and publish test messages.",
-  "tryPublicBroker": "Try a public test broker",
-
+  "welcomeMessage": "See every topic as a live tree, inspect and chart what devices send, and publish messages to test them.",
   "tabTopics": "Topics",
   "tabStream": "Stream",
   "tabPublish": "Publish",
   "tabDashboard": "Dashboard",
-  "tabStats": "Stats",
-  "exportJson": "Export messages (JSON)",
-  "exportCsv": "Export messages (CSV)",
   "clearAllData": "Clear all data",
   "compareTopics": "Compare topics",
   "quietTopics": "Quiet topics",
@@ -54,5 +62,3746 @@
   "tableView": "Table view",
   "setUpDevices": "Set up devices",
   "payloadDecoders": "Payload decoders",
-  "editConnection": "Edit connection"
+  "editConnection": "Edit connection",
+  "tabTools": "Tools",
+  "connect": "Connect",
+  "pauseView": "Pause view",
+  "resumeView": "Resume view",
+  "switchBroker": "Switch broker",
+  "allConnections": "All connections",
+  "subscriptions": "Subscriptions",
+  "startRecording": "Record messages",
+  "stopRecording": "Stop recording",
+  "alerts": "Alerts",
+  "statistics": "Statistics",
+  "sequences": "Sequences",
+  "exportMessages": "Export messages",
+  "toolsConfigure": "Set up",
+  "statisticsHint": "Traffic, busiest topics, broker load, connection log",
+  "quietTopicsHint": "Which devices stopped sending",
+  "compareTopicsHint": "Several values on one chart",
+  "tableViewHint": "One row per device",
+  "snapshotsHint": "What changed since a saved moment",
+  "mapViewHint": "Topics that contain a position",
+  "recordingHint": "Save everything received to a file",
+  "recordingsHint": "Open, share or replay saved traffic",
+  "alertsHint": "Notify me when a value crosses a limit",
+  "payloadChecksHint": "Find malformed or out-of-range payloads",
+  "sequencesHint": "Publish several messages in order",
+  "autoRespondersHint": "Answer messages like a device would",
+  "subscriptionsHint": "Which topics are received",
+  "payloadDecodersHint": "Turn binary payloads into values",
+  "setUpDevicesHint": "Dashboard tiles for Home Assistant, Zigbee2MQTT and Tasmota",
+  "exportMessagesHint": "JSON or CSV of the stream",
+  "checkConnectionHint": "Test each step from DNS to publish",
+  "demoTitle": "Try the demo",
+  "demoHint": "Simulated devices inside the app. No network, nothing to set up.",
+  "publicBrokers": "Public test brokers",
+  "publicBrokersHint": "Shared with everyone. Not for private data.",
+  "more": "More",
+  "nowShort": "now",
+  "unitSeconds": "{n}s",
+  "@unitSeconds": {
+    "placeholders": {
+      "n": {
+        "type": "Object"
+      }
+    }
+  },
+  "unitMinutes": "{n}m",
+  "@unitMinutes": {
+    "placeholders": {
+      "n": {
+        "type": "Object"
+      }
+    }
+  },
+  "unitHours": "{n}h",
+  "@unitHours": {
+    "placeholders": {
+      "n": {
+        "type": "Object"
+      }
+    }
+  },
+  "unitDays": "{n}d",
+  "@unitDays": {
+    "placeholders": {
+      "n": {
+        "type": "Object"
+      }
+    }
+  },
+  "topicCount": "{count, plural, =1{1 topic} other{{shown} topics}}",
+  "@topicCount": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      },
+      "shown": {
+        "type": "Object"
+      }
+    }
+  },
+  "messageCount": "{count, plural, =1{1 message} other{{shown} messages}}",
+  "@messageCount": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      },
+      "shown": {
+        "type": "Object"
+      }
+    }
+  },
+  "sequenceRound": ", round {round}",
+  "@sequenceRound": {
+    "placeholders": {
+      "round": {
+        "type": "Object"
+      }
+    }
+  },
+  "sequenceRoundOf": ", round {round} of {rounds}",
+  "@sequenceRoundOf": {
+    "placeholders": {
+      "round": {
+        "type": "Object"
+      },
+      "rounds": {
+        "type": "Object"
+      }
+    }
+  },
+  "emptyPlaceholder": "(empty)",
+  "language": "Language",
+  "languageSystem": "System language",
+  "activeRules": "{count, plural, =1{1 active rule} other{{count} active rules}}",
+  "@activeRules": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "checkCount": "{count, plural, =1{1 check} other{{count} checks}}",
+  "@checkCount": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "sequenceCount": "{count, plural, =1{1 sequence} other{{count} sequences}}",
+  "@sequenceCount": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "activeCount": "{count} active",
+  "@activeCount": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "decoderCount": "{count, plural, =1{1 decoder} other{{count} decoders}}",
+  "@decoderCount": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "decoderNamed": "Decoder: {name}",
+  "@decoderNamed": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "kindText": "text",
+  "kindBinary": "binary",
+  "wholeValue": "(value)",
+  "statLast": "last",
+  "statMin": "min",
+  "statMax": "max",
+  "offShort": "off",
+  "recordingState": "Recording",
+  "repeatOnce": "once",
+  "pageNameHint": "e.g. Garage",
+  "bytesLabel": "Bytes",
+  "fileLabel": "File",
+  "reconnecting": "Reconnecting",
+  "inTime": "in {time}",
+  "@inTime": {
+    "placeholders": {
+      "time": {
+        "type": "Object"
+      }
+    }
+  },
+  "backgroundEndedTitle": "Background connection ended",
+  "backgroundEndedByAndroid": "Android ended it: from version 15 it allows 6 hours a day. Nothing is received and no alert fires until you open MqttEye.",
+  "backgroundNotStarted": "Android did not allow the background connection. MqttEye only receives while it is open.",
+  "backgroundReconnecting": "Reconnecting to {name}",
+  "@backgroundReconnecting": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "backgroundConnectedOf": "Connected to {n} of {count} brokers",
+  "@backgroundConnectedOf": {
+    "placeholders": {
+      "n": {
+        "type": "Object"
+      },
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "alertsOnlyWhileOpenIos": "Alerts only fire while MqttEye is open: iOS pauses apps in the background.",
+  "alertsOnlyWhileOpen": "Alerts only fire while MqttEye is open.",
+  "stayConnectedAction": "Stay connected",
+  "alertsNotificationsOff": "Notifications are off for MqttEye, so alerts only show inside the app. Allow them in the system settings.",
+  "automationStoppedBySettings": "Automated publishing was stopped because the connection's settings changed.",
+  "brokerDoesNotAnswer": "The broker no longer answers",
+  "checkUsedOwnClientId": "Checked with a client ID of its own, so that your connection and its stored messages are left alone.",
+  "checkUsedOwnClientIdRefused": "The check used a client ID of its own to leave your connection alone, and the broker refused it. Some brokers only accept registered client IDs. This says nothing about your own connection. To check with its client ID, disconnect first.",
+  "checkInconclusive": "Login not checked",
+  "checkInconclusiveDetail": "The broker can be reached. The login was not checked, to leave your open connection alone.",
+  "passwordsAndKeysAreKept": "The backup has no passwords or keys; those on this device stay as they are.",
+  "passphraseTooShort": "Use at least 10 characters, for example several words.",
+  "importedRepliesAreOff": "The connection has auto-responders, which publish by themselves. They are switched off; check them before switching them on.",
+  "connectionsUnreadable": "{count, plural, =1{1 saved connection} other{{count} saved connections}} could not be read. Nothing was deleted: the data is kept in case a newer version can read it. If you have a backup, restore it in Settings.",
+  "@connectionsUnreadable": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "copyOf": "{name} (copy)",
+  "@copyOf": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "qrContents": "Scan with MqttEye (More, then Scan QR code). It contains the address, the user name and saved messages. Passwords and private keys are left out, also where they were found in saved messages.",
+  "exportContents": "Copies JSON to the clipboard: addresses, user names, dashboards and saved messages. Passwords and keys are left out, also those recognised in saved messages. Check notes and texts yourself.",
+  "backupContents": "Passwords and keys are included only encrypted with a passphrase. You need it to restore them; it can't be recovered. Everything else, such as addresses, user names and saved messages, is readable in the file either way.",
+  "discard": "Discard",
+  "discardUnreadable": "Discard the unreadable connections?",
+  "discardUnreadableDetail": "They are deleted from this device for good.",
+  "connectionLostNoAlerts": "Connection lost",
+  "connectionLostNoAlertsDetail": "No alerts from {name} until it is connected again.",
+  "@connectionLostNoAlertsDetail": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "alertHiddenContent": "An alert fired. Open MqttEye to see it.",
+  "checkingPassphrase": "Checking the passphrase…",
+  "pausedAtStillReceiving": "Paused at {time}. Messages are still being received.",
+  "@pausedAtStillReceiving": {
+    "placeholders": {
+      "time": {
+        "type": "Object"
+      }
+    }
+  },
+  "retainedDeleteRequested": "Yes, and empty: the broker was asked to delete the stored message",
+  "yourTextWasReplaced": "What you had typed was replaced.",
+  "connectingWorksPublishingNotTried": "Connecting works. Publishing was not tried. Warnings (if any) are listed below.",
+  "hostNameNotFound": "The host name was not found. Check the spelling and your network.",
+  "nothingAnswersOnThisPort": "Connection refused: nothing answers on this port.",
+  "brokerClosedTheConnection": "The broker closed the connection.",
+  "brokerCannotBeReached": "The broker can't be reached from this network.",
+  "portMayExpectTls": "This port may expect an encrypted connection: try MQTT with TLS.",
+  "receivedAt": "Received",
+  "repliesPausedAfterBreak": "Replies are paused: the connection to this production broker was interrupted. Allow them again in Auto-responders.",
+  "backgroundEndedNote": "Android ended the background connection while the app was closed. Messages and alerts since then may be missing.",
+  "importedPlaceholders": "Some messages contain {mark} where a password or code was left out. Fill it in before sending them.",
+  "@importedPlaceholders": {
+    "placeholders": {
+      "mark": {
+        "type": "Object"
+      }
+    }
+  },
+  "passwordsNotStored": "The password or keys of {count, plural, =1{one connection} other{{count} connections}} could not be stored. They last until the app is closed.",
+  "@passwordsNotStored": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "resetSecureStorage": "Reset secure storage",
+  "resetSecureStorageDetail": "The device can no longer read or write the storage that holds passwords and keys, for example after its screen lock changed. Resetting deletes what is in it. What the app still knows is saved again; enter the rest in each connection.",
+  "reset": "Reset",
+  "secureStorageStillFails": "The secure storage still does not work.",
+  "brokerDoesNotAnswerLogin": "The broker accepted the connection but did not answer the login. It may be overloaded, or not be an MQTT broker.",
+  "sendPlaceholderTitle": "Send without the password?",
+  "sendPlaceholderDetail": "The message contains {mark}, which stands for a password or code left out when it was shared. It would be sent like this.",
+  "@sendPlaceholderDetail": {
+    "placeholders": {
+      "mark": {
+        "type": "Object"
+      }
+    }
+  },
+  "publishAnyway": "Send anyway",
+  "sameValuesOtherFormat": "Same values, written differently.",
+  "deleteRetainedLocalToo": "The history of the topic on this device is deleted as well.",
+  "messageTooLarge": "MQTT can't carry a message this large.",
+  "compactRows": "Compact rows",
+  "compactRowsHint": "One line per topic and message, so more fits on the screen",
+  "formatShort": "Format",
+  "placeholderShort": "Placeholder",
+  "repeatMenu": "Repeat…",
+  "repeatTitle": "Repeat this message",
+  "repeatExplained": "Sends it again and again until you stop it. Changes you make later are not picked up.",
+  "savedMessagesEmpty": "Save a message to send it again later with one tap.",
+  "toolsFindProblem": "Find a problem",
+  "toolsLookAtData": "Look at data",
+  "toolsWatchRecord": "Watch and record",
+  "toolsAutomate": "Send automatically",
+  "payloadEncoding": "Payload format",
+  "terms": "MQTT in eleven words",
+  "termsHint": "New to MQTT? What the words in this app mean.",
+  "termsLink": "What do these words mean?",
+  "termBroker": "The server in the middle. Devices send their messages to it, and it passes them on to everyone who subscribed.",
+  "termTopic": "The address of a message. Levels are separated by /, as in hall/pump/pressure. Nobody creates topics beforehand: publishing is enough.",
+  "termSubscriptionTitle": "Subscription and wildcards",
+  "termSubscription": "Tells the broker which topics you want. + stands for one level, # for everything below: hall/+/pressure, hall/#",
+  "termPayload": "The content of a message, often a number, a word or JSON. MQTT itself doesn't look inside.",
+  "termQos": "How carefully a message is handed over between one client and the broker. 0: sent once, never confirmed. 1: confirmed, may arrive twice. 2: confirmed, arrives once. None of them says that a device received the message or acted on it.",
+  "termRetainedTitle": "Retained message",
+  "termRetained": "The broker keeps the last retained message of a topic and gives it to everyone who subscribes later, so it can be old. An empty retained message deletes it.",
+  "termClientId": "The name of a connection at the broker. When two connections use the same one, the broker closes the older.",
+  "termSessionTitle": "Session and clean start",
+  "termSession": "With clean start (clean session) off, the broker can remember your subscriptions and keep QoS 1 and 2 messages for you while you are away.",
+  "termKeepAlive": "How often a quiet connection shows that it is still there. If the broker hears nothing for one and a half times as long, it ends the connection.",
+  "termWill": "A message left with the broker in advance. It is published when the connection breaks without a goodbye; many devices report \"offline\" this way.",
+  "termSys": "Topics where some brokers publish figures about themselves. Not every broker has them, and many hide them.",
+  "repeatReplaces": "This stops the repeat that is running now, on {name}.",
+  "@repeatReplaces": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "moreContrast": "More contrast",
+  "moreContrastHint": "Draws a line around input fields",
+  "troubleTopics": "{n, plural, =1{1 topic needs attention} other{{n} topics need attention}}",
+  "@troubleTopics": {
+    "placeholders": {
+      "n": {
+        "type": "num"
+      }
+    }
+  },
+  "troubleSilent": "Silent for {time}, usually every {name}",
+  "@troubleSilent": {
+    "placeholders": {
+      "time": {
+        "type": "Object"
+      },
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "troubleBrokenJson": "Broken JSON since {time}",
+  "@troubleBrokenJson": {
+    "placeholders": {
+      "time": {
+        "type": "Object"
+      }
+    }
+  },
+  "troubleCheck": "{name}, since {time}",
+  "@troubleCheck": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      },
+      "time": {
+        "type": "Object"
+      }
+    }
+  },
+  "brokenJson": "Broken JSON",
+  "quietWatching": "{n, plural, =1{1 topic is later than usual, still watching} other{{n} topics are later than usual, still watching}}",
+  "@quietWatching": {
+    "placeholders": {
+      "n": {
+        "type": "num"
+      }
+    }
+  },
+  "historyAll": "All messages",
+  "historyChanges": "Only changes",
+  "historyChangesOf": "Changes of {name}",
+  "@historyChangesOf": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "historyShown": "{shown} of {count}",
+  "@historyShown": {
+    "placeholders": {
+      "shown": {
+        "type": "Object"
+      },
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "historyNoChange": "No change in the messages in memory",
+  "chartOlderGone": "Older values are no longer in memory. Settings says how many are kept.",
+  "compareShorter": "The messages in memory begin at {time}.",
+  "@compareShorter": {
+    "placeholders": {
+      "time": {
+        "type": "Object"
+      }
+    }
+  },
+  "seeWhatComesBack": "See what comes back",
+  "topicsOnly": "topics only",
+  "similarMessages": "{n, plural, =1{1 more like this} other{{n} more like this}}",
+  "@similarMessages": {
+    "placeholders": {
+      "n": {
+        "type": "num"
+      }
+    }
+  },
+  "show": "Show",
+  "theDeviceKeyIsNotValid": "The device key is not valid Base64",
+  "version": "Version",
+  "uptime": "Uptime",
+  "clientsConnected": "Clients connected",
+  "clientsTotal": "Clients total",
+  "retainedMessages": "Retained messages",
+  "messagesIn": "Messages in",
+  "messagesOut": "Messages out",
+  "dataIn": "Data in",
+  "dataOut": "Data out",
+  "messagesReceived": "Messages received",
+  "messagesSent": "Messages sent",
+  "heap": "Heap",
+  "thisIsNotPemTextIt": "This is not PEM text. It should start with -----BEGIN.",
+  "thisIsAPrivateKeyNot": "This is a private key, not a certificate.",
+  "thisIsACertificateNotA": "This is a certificate, not a private key.",
+  "theEndIsMissing": "The end is missing.",
+  "thisKeyDoesNotBelongTo": "This key does not belong to the client certificate.",
+  "theKeyIsEncryptedEnterIts": "The key is encrypted; enter its password below.",
+  "theKeyCouldNotBeRead": "The key could not be read. Is it complete, and does it need a password?",
+  "theCertificateCouldNotBeRead": "The certificate could not be read. Is it complete?",
+  "noCertificateOrPrivateKeyFound": "No certificate or private key found in the file",
+  "unrecognisedCertificateFormat": "Unrecognised certificate format",
+  "zigbeeDevice": "Zigbee device",
+  "ago": "{s} ago",
+  "@ago": {
+    "placeholders": {
+      "s": {
+        "type": "Object"
+      }
+    }
+  },
+  "couldNotReadLoadItAgain": "{name}: could not read {what}, load it again in the editor.",
+  "@couldNotReadLoadItAgain": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      },
+      "what": {
+        "type": "Object"
+      }
+    }
+  },
+  "aCertificate": "a certificate",
+  "mqttIsNotSupportedUsing": "{name}: MQTT 3.1 is not supported, using 3.1.1.",
+  "@mqttIsNotSupportedUsing": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "caCertificate": "CA certificate",
+  "clientCertificate": "client certificate",
+  "clientKey": "client key",
+  "theIsAFileOnAnother": "{name}: the {label} is a file on another computer ({v}); load it again in the editor.",
+  "@theIsAFileOnAnother": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      },
+      "label": {
+        "type": "Object"
+      },
+      "v": {
+        "type": "Object"
+      }
+    }
+  },
+  "sAgo": "{inSeconds}s ago",
+  "@sAgo": {
+    "placeholders": {
+      "inSeconds": {
+        "type": "Object"
+      }
+    }
+  },
+  "mAgo": "{inMinutes}m ago",
+  "@mAgo": {
+    "placeholders": {
+      "inMinutes": {
+        "type": "Object"
+      }
+    }
+  },
+  "hAgo": "{inHours}h ago",
+  "@hAgo": {
+    "placeholders": {
+      "inHours": {
+        "type": "Object"
+      }
+    }
+  },
+  "dAgo": "{inDays}d ago",
+  "@dAgo": {
+    "placeholders": {
+      "inDays": {
+        "type": "Object"
+      }
+    }
+  },
+  "auto": "Auto",
+  "text": "Text",
+  "moreBytes": "… {count} more bytes",
+  "@moreBytes": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "notAValidProtobufMessage": "(not a valid protobuf message)",
+  "notValidCbor": "(not valid CBOR)",
+  "notValidMessagepack": "(not valid MessagePack)",
+  "image": "[{f} image · {count}]",
+  "@image": {
+    "placeholders": {
+      "f": {
+        "type": "Object"
+      },
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "invalidJson": "Invalid JSON: {e}",
+  "@invalidJson": {
+    "placeholders": {
+      "e": {
+        "type": "Object"
+      }
+    }
+  },
+  "invalidHexString": "Invalid hex string",
+  "invalidBase64String": "Invalid Base64 string",
+  "expected": "Expected {r}",
+  "@expected": {
+    "placeholders": {
+      "r": {
+        "type": "Object"
+      }
+    }
+  },
+  "metricMustBeANumberBool": "Metric \"{name}\" must be a number, bool or string",
+  "@metricMustBeANumberBool": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "seqMustBeANumber": "\"seq\" must be a number",
+  "placeholders": "Placeholders: {value}",
+  "@placeholders": {
+    "placeholders": {
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "boolean": "Boolean",
+  "invalidSparkplugPayload": "Invalid Sparkplug payload: {e}",
+  "@invalidSparkplugPayload": {
+    "placeholders": {
+      "e": {
+        "type": "Object"
+      }
+    }
+  },
+  "topicFilterCannotBeEmpty": "Topic filter cannot be empty",
+  "topicFilterCannotContainNul": "Topic filter cannot contain NUL",
+  "mustOccupyAnEntireLevel": "'#' must occupy an entire level",
+  "mustBeTheLastLevel": "'#' must be the last level",
+  "mustOccupyAnEntireLevel2": "'+' must occupy an entire level",
+  "topicCannotBeEmpty": "Topic cannot be empty",
+  "wildcardsAreNotAllowedWhenPublishing": "Wildcards are not allowed when publishing",
+  "topicCannotContainNul": "Topic cannot contain NUL",
+  "name": "Name",
+  "recentlyUpdated": "Recently updated",
+  "mostMessages": "Most messages",
+  "anyMessage": "Any message",
+  "valueChanged": "Value changed",
+  "equals": "Equals",
+  "doesNotEqual": "Does not equal",
+  "contains": "Contains",
+  "greaterThan": "Greater than",
+  "lessThan": "Less than",
+  "noMessageFor": "No message for",
+  "anyMessageOn": "Any message on {subject}",
+  "@anyMessageOn": {
+    "placeholders": {
+      "subject": {
+        "type": "Object"
+      }
+    }
+  },
+  "changed": "{subject} changed",
+  "@changed": {
+    "placeholders": {
+      "subject": {
+        "type": "Object"
+      }
+    }
+  },
+  "contains2": "{subject} contains \"{value}\"",
+  "@contains2": {
+    "placeholders": {
+      "subject": {
+        "type": "Object"
+      },
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "noMessageForMin": "{topicFilter}: no message for {value} min",
+  "@noMessageForMin": {
+    "placeholders": {
+      "topicFilter": {
+        "type": "Object"
+      },
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "genericMqtt": "Generic MQTT",
+  "anyBrokerOverTcpTlsOr": "Any broker over TCP, TLS or WebSockets",
+  "mutualTlsWithADeviceCertificate": "Mutual TLS with a device certificate",
+  "hostYourAccountEndpointEG": "Host: your account endpoint, e.g. abc123-ats.iot.eu-west-1.amazonaws.com (AWS IoT console → Settings).\nLoad the device certificate and private key downloaded when you created the thing. Amazon Root CA 1 is trusted by default.\nPort 8883 is standard; port 443 works through firewalls using ALPN \"x-amzn-mqtt-ca\" (already set).\nThe client ID must be allowed by the thing's IoT policy, usually the thing name. AWS does not accept subscriptions to \"#\".",
+  "deviceIdSasTokenGeneratedFrom": "Device ID + SAS token generated from the device key",
+  "hostYourHubAzureDevicesNet": "Host: <your-hub>.azure-devices.net. Client ID: the device ID.\nPaste the device's primary key (IoT Hub → Devices → your device). A fresh SAS token is generated on every connect.\nPublish device-to-cloud messages to devices/<device-id>/messages/events/. Cloud-to-device messages, twin responses and direct methods arrive on the pre-filled subscriptions. IoT Hub does not allow \"#\".",
+  "tlsWithUsernamePassword": "TLS with username & password",
+  "hostTheClusterUrlFromThe": "Host: the cluster URL from the HiveMQ Cloud console, e.g. abc123.s1.eu.hivemq.cloud. Create credentials under Access Management.",
+  "hostTheDeploymentAddressFromThe": "Host: the deployment address from the EMQX Cloud console. Add authentication credentials under Access Control. Serverless deployments only accept TLS (8883) or secure WebSockets (8084).",
+  "mosquittoAddOnOnYourLocal": "Mosquitto add-on on your local network",
+  "hostYourHomeAssistantAddressE": "Host: your Home Assistant address, e.g. homeassistant.local or its IP. Use a Home Assistant user (or the add-on's logins) as username and password.",
+  "localMosquitto": "Local Mosquitto",
+  "plainTcpOnYourLan": "Plain TCP on your LAN",
+  "mosquittoOnlyAllowsAnonymousClientsWhen": "Mosquitto 2 only allows anonymous clients when configured with \"allow_anonymous true\"; otherwise set a username and password.",
+  "secureWebsocket": "Secure WebSocket",
+  "usernamePassword": "Username & password",
+  "azureIotHubSasToken": "Azure IoT Hub SAS token",
+  "sendRetainedOnSubscribe": "Send retained on subscribe",
+  "sendRetainedOnlyIfNewSubscription": "Send retained only if new subscription",
+  "neverSendRetained": "Never send retained",
+  "simulatedOnThisDevice": "Simulated on this device",
+  "connection": "Connection",
+  "demoWorkspace": "Demo workspace",
+  "livingRoom": "Living room",
+  "lamp": "Lamp",
+  "pumpPressure": "Pump pressure",
+  "hivemqPublicBroker": "HiveMQ public broker",
+  "eclipseMosquittoTest": "Eclipse Mosquitto test",
+  "emqxPublicBroker": "EMQX public broker",
+  "binaryStruct": "Binary struct",
+  "fixedLayoutOfIntegersFloatsSensors": "Fixed layout of integers/floats (sensors, LoRaWAN)",
+  "delimitedText": "Delimited text",
+  "eG2345OkSplit": "e.g. 23.5,45,OK split into named fields",
+  "regularExpression": "Regular expression",
+  "namedGroupsBecomeFields": "Named groups become fields",
+  "keyValue": "Key = value",
+  "eGTemp21Hum40": "e.g. temp=21.5;hum=40",
+  "rawPayloadBytes": "Raw payload bytes",
+  "payloadIsHexText": "Payload is hex text",
+  "payloadIsBase64Text": "Payload is Base64 text",
+  "base64InAJsonField": "Base64 in a JSON field",
+  "hexInAJsonField": "Hex in a JSON field",
+  "onLabel": "{label} on {topicFilter}",
+  "@onLabel": {
+    "placeholders": {
+      "label": {
+        "type": "Object"
+      },
+      "topicFilter": {
+        "type": "Object"
+      }
+    }
+  },
+  "invalidHex": "Invalid hex",
+  "value": "Value",
+  "latestValueWithTrend": "Latest value with trend",
+  "gauge": "Gauge",
+  "dialBetweenMinAndMax": "Dial between min and max",
+  "switchLabel": "Switch",
+  "onOffStateWithASwitch": "On/off state with a switch",
+  "button": "Button",
+  "publishesAFixedPayload": "Publishes a fixed payload",
+  "slider": "Slider",
+  "publishesANumber": "Publishes a number",
+  "textInput": "Text input",
+  "typeAndSendAPayload": "Type and send a payload",
+  "chart": "Chart",
+  "historyOfANumericValue": "History of a numeric value",
+  "image2": "Image",
+  "latestPictureEGACamera": "Latest picture, e.g. a camera snapshot",
+  "any": "Any",
+  "number": "Number",
+  "object": "Object",
+  "list": "List",
+  "sizeIsOver": "Size {size} is over {maxBytes}",
+  "@sizeIsOver": {
+    "placeholders": {
+      "size": {
+        "type": "Object"
+      },
+      "maxBytes": {
+        "type": "Object"
+      }
+    }
+  },
+  "notValidJson": "Not valid JSON",
+  "missing": "{path}: missing",
+  "@missing": {
+    "placeholders": {
+      "path": {
+        "type": "Object"
+      }
+    }
+  },
+  "expectedGot": "{path}: expected {toLowerCase}, got {toLowerCase2}",
+  "@expectedGot": {
+    "placeholders": {
+      "path": {
+        "type": "Object"
+      },
+      "toLowerCase": {
+        "type": "Object"
+      },
+      "toLowerCase2": {
+        "type": "Object"
+      }
+    }
+  },
+  "isBelow": "{path}: {v} is below {min}",
+  "@isBelow": {
+    "placeholders": {
+      "path": {
+        "type": "Object"
+      },
+      "v": {
+        "type": "Object"
+      },
+      "min": {
+        "type": "Object"
+      }
+    }
+  },
+  "isAbove": "{path}: {v} is above {max}",
+  "@isAbove": {
+    "placeholders": {
+      "path": {
+        "type": "Object"
+      },
+      "v": {
+        "type": "Object"
+      },
+      "max": {
+        "type": "Object"
+      }
+    }
+  },
+  "isNotOneOf": "{path}: \"{v}\" is not one of {join}",
+  "@isNotOneOf": {
+    "placeholders": {
+      "path": {
+        "type": "Object"
+      },
+      "v": {
+        "type": "Object"
+      },
+      "join": {
+        "type": "Object"
+      }
+    }
+  },
+  "newSequence": "New sequence",
+  "responseTopic": "response topic",
+  "view": "View",
+  "alertsFromYourMqttRules": "Alerts from your MQTT rules",
+  "unlockMqtteye": "Unlock MqttEye",
+  "setUpAFingerprintFaceUnlock": "Set up a fingerprint, face unlock or screen lock on this phone first.",
+  "turnOnAppLock": "Turn on app lock",
+  "notVerifiedAppLockStaysOff": "Not verified; app lock stays off.",
+  "dashboard": "Dashboard · {host}",
+  "@dashboard": {
+    "placeholders": {
+      "host": {
+        "type": "Object"
+      }
+    }
+  },
+  "notAnMqtteyeBackup": "Not an MqttEye backup",
+  "backupFromANewerVersionOf": "Backup from a newer version of MqttEye",
+  "wrongPassphrase": "Wrong passphrase",
+  "theEncryptedPartOfTheBackup": "The encrypted part of the backup is damaged",
+  "productionConnectionConfirmFirstNothingWas": "Production connection: confirm first. Nothing was sent.",
+  "reconnectingConnectingToAsMqtt": "{isReconnect, select, yes{Reconnecting} other{Connecting}} to {uri} as \"{clientId}\" (MQTT {label})",
+  "@reconnectingConnectingToAsMqtt": {
+    "placeholders": {
+      "uri": {
+        "type": "Object"
+      },
+      "clientId": {
+        "type": "Object"
+      },
+      "label": {
+        "type": "Object"
+      },
+      "isReconnect": {
+        "type": "String"
+      }
+    }
+  },
+  "skippedAPacketThatIsNot": "Skipped a packet that is not valid: {error}",
+  "@skippedAPacketThatIsNot": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "connected": "Connected",
+  "repeatingStoppedAfterMessageMessagesThe": "Repeating {topic} stopped after {sent, plural, =1{1 message} other{{sent} messages}}: the connection was lost. It does not start again by itself.",
+  "@repeatingStoppedAfterMessageMessagesThe": {
+    "placeholders": {
+      "topic": {
+        "type": "Object"
+      },
+      "sent": {
+        "type": "num"
+      }
+    }
+  },
+  "reconnectingInS": "Reconnecting in {delay}s",
+  "@reconnectingInS": {
+    "placeholders": {
+      "delay": {
+        "type": "Object"
+      }
+    }
+  },
+  "disconnected": "Disconnected",
+  "checkFailed": "Check failed: {displayName}",
+  "@checkFailed": {
+    "placeholders": {
+      "displayName": {
+        "type": "Object"
+      }
+    }
+  },
+  "autoResponderPausedMoreThanReplies": "Auto-responder \"{displayName}\" paused: more than {responderBurstLimit} replies a second (a reply loop?)",
+  "@autoResponderPausedMoreThanReplies": {
+    "placeholders": {
+      "displayName": {
+        "type": "Object"
+      },
+      "responderBurstLimit": {
+        "type": "Object"
+      }
+    }
+  },
+  "autoResponderNoValidReplyTopic": "Auto-responder \"{displayName}\": no valid reply topic for {topic}",
+  "@autoResponderNoValidReplyTopic": {
+    "placeholders": {
+      "displayName": {
+        "type": "Object"
+      },
+      "topic": {
+        "type": "Object"
+      }
+    }
+  },
+  "autoResponderReplyFailed": "Auto-responder reply failed: {e}",
+  "@autoResponderReplyFailed": {
+    "placeholders": {
+      "e": {
+        "type": "Object"
+      }
+    }
+  },
+  "aResponseTopicIsRequired": "A response topic is required",
+  "theResponseTopicMustNotContain": "The response topic must not contain wildcards",
+  "theBrokerRefusedASubscriptionTo": "The broker refused a subscription to {responseTopic}",
+  "@theBrokerRefusedASubscriptionTo": {
+    "placeholders": {
+      "responseTopic": {
+        "type": "Object"
+      }
+    }
+  },
+  "recordingStoppedTheDeviceCouldNot": "Recording stopped: the device could not store more ({writeError}). {messages, plural, =1{1 message is} other{{messages} messages are}} saved.",
+  "@recordingStoppedTheDeviceCouldNot": {
+    "placeholders": {
+      "writeError": {
+        "type": "Object"
+      },
+      "messages": {
+        "type": "num"
+      }
+    }
+  },
+  "writeError": "write error",
+  "recordingTo": "Recording to {name}",
+  "@recordingTo": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "recordingStoppedMessageMessagesIn": "Recording stopped: {messages, plural, =1{1 message} other{{messages} messages}} in {name}",
+  "@recordingStoppedMessageMessagesIn": {
+    "placeholders": {
+      "messages": {
+        "type": "num"
+      },
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "recordingStoppedAtItsSizeLimit": "Recording stopped at its size limit. {messages, plural, =1{1 message is} other{{messages} messages are}} saved.",
+  "@recordingStoppedAtItsSizeLimit": {
+    "placeholders": {
+      "messages": {
+        "type": "num"
+      }
+    }
+  },
+  "loadedMessageMessagesFrom": "Loaded {n, plural, =1{1 message} other{{n} messages}} from {last}",
+  "@loadedMessageMessagesFrom": {
+    "placeholders": {
+      "n": {
+        "type": "num"
+      },
+      "last": {
+        "type": "Object"
+      }
+    }
+  },
+  "alert": "Alert: {displayName} ({value})",
+  "@alert": {
+    "placeholders": {
+      "displayName": {
+        "type": "Object"
+      },
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "nothingReceivedSinceConnecting": "nothing received since connecting",
+  "silentSince": "silent since {last}",
+  "@silentSince": {
+    "placeholders": {
+      "last": {
+        "type": "Object"
+      }
+    }
+  },
+  "notConnected": "Not connected",
+  "brokerRefusedTheMessageTo": "Broker refused the message to {topic}: {reason}",
+  "@brokerRefusedTheMessageTo": {
+    "placeholders": {
+      "topic": {
+        "type": "Object"
+      },
+      "reason": {
+        "type": "Object"
+      }
+    }
+  },
+  "repeatingStoppedTheBrokerRefusedThe": "Repeating {topic} stopped: the broker refused the message.",
+  "@repeatingStoppedTheBrokerRefusedThe": {
+    "placeholders": {
+      "topic": {
+        "type": "Object"
+      }
+    }
+  },
+  "publishedMessagePublishedMessagesHadNo": "{count, plural, =1{1 published message} other{{count} published messages}} had no answer from the broker when the connection ended",
+  "@publishedMessagePublishedMessagesHadNo": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "repeatingStopped": "Repeating {topic} stopped: {e}",
+  "@repeatingStopped": {
+    "placeholders": {
+      "topic": {
+        "type": "Object"
+      },
+      "e": {
+        "type": "Object"
+      }
+    }
+  },
+  "repeatingEveryMs": "Repeating {topic} every {every} ms",
+  "@repeatingEveryMs": {
+    "placeholders": {
+      "topic": {
+        "type": "Object"
+      },
+      "every": {
+        "type": "Object"
+      }
+    }
+  },
+  "repeatingStoppedAfterMessageMessages": "Repeating stopped after {sent, plural, =1{1 message} other{{sent} messages}}",
+  "@repeatingStoppedAfterMessageMessages": {
+    "placeholders": {
+      "sent": {
+        "type": "num"
+      }
+    }
+  },
+  "repeatingSent": "Repeating {topic} · {sent} sent",
+  "@repeatingSent": {
+    "placeholders": {
+      "topic": {
+        "type": "Object"
+      },
+      "sent": {
+        "type": "Object"
+      }
+    }
+  },
+  "sequence": "Sequence \"{name}\"",
+  "@sequence": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "autoRespondersOnSent": "Auto-responders on · {b} sent",
+  "@autoRespondersOnSent": {
+    "placeholders": {
+      "b": {
+        "type": "Object"
+      }
+    }
+  },
+  "clearedRetainedMessageOn": "Cleared retained message on {topic}",
+  "@clearedRetainedMessageOn": {
+    "placeholders": {
+      "topic": {
+        "type": "Object"
+      }
+    }
+  },
+  "restoredTopicValueTopicValuesFrom": "Restored {n, plural, =1{1 topic value} other{{n} topic values}} from the last session",
+  "@restoredTopicValueTopicValuesFrom": {
+    "placeholders": {
+      "n": {
+        "type": "num"
+      }
+    }
+  },
+  "subscribingToQos": "Subscribing to {filter} (QoS {qos})",
+  "@subscribingToQos": {
+    "placeholders": {
+      "filter": {
+        "type": "Object"
+      },
+      "qos": {
+        "type": "Object"
+      }
+    }
+  },
+  "subscribeToFailed": "Subscribe to {filter} failed: {e}",
+  "@subscribeToFailed": {
+    "placeholders": {
+      "filter": {
+        "type": "Object"
+      },
+      "e": {
+        "type": "Object"
+      }
+    }
+  },
+  "subscribedTo": "Subscribed to {filter}",
+  "@subscribedTo": {
+    "placeholders": {
+      "filter": {
+        "type": "Object"
+      }
+    }
+  },
+  "brokerRejectedSubscription": "Broker rejected subscription {filter}",
+  "@brokerRejectedSubscription": {
+    "placeholders": {
+      "filter": {
+        "type": "Object"
+      }
+    }
+  },
+  "unsubscribedFrom": "Unsubscribed from {filter}",
+  "@unsubscribedFrom": {
+    "placeholders": {
+      "filter": {
+        "type": "Object"
+      }
+    }
+  },
+  "unsubscribeFromFailed": "Unsubscribe from {filter} failed: {e}",
+  "@unsubscribeFromFailed": {
+    "placeholders": {
+      "filter": {
+        "type": "Object"
+      },
+      "e": {
+        "type": "Object"
+      }
+    }
+  },
+  "sequenceStarted": "Sequence \"{name}\" started",
+  "@sequenceStarted": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "sequenceStopped": "Sequence \"{name}\" stopped",
+  "@sequenceStopped": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "sequenceFinished": "Sequence \"{name}\" finished",
+  "@sequenceFinished": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "sequenceStopped2": "Sequence \"{name}\" stopped: {sequenceError}",
+  "@sequenceStopped2": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      },
+      "sequenceError": {
+        "type": "Object"
+      }
+    }
+  },
+  "dashboard2": "Dashboard",
+  "page": "Page",
+  "thisTileHasNoCommandTopic": "This tile has no command topic",
+  "dnsLookup": "DNS lookup",
+  "tcpConnection": "TCP connection",
+  "tlsHandshake": "TLS handshake",
+  "websocketUpgrade": "WebSocket upgrade",
+  "mqttConnect": "MQTT connect",
+  "publishSubscribeRoundTrip": "Publish / subscribe round trip",
+  "notUsedPlain": "Not used (plain {label})",
+  "@notUsedPlain": {
+    "placeholders": {
+      "label": {
+        "type": "Object"
+      }
+    }
+  },
+  "notUsed": "Not used ({label})",
+  "@notUsed": {
+    "placeholders": {
+      "label": {
+        "type": "Object"
+      }
+    }
+  },
+  "notRunTheConnectionIsMarked": "Not run: the connection is marked {readOnly, select, readOnly{read-only} other{production}}, and this step publishes a test message",
+  "@notRunTheConnectionIsMarked": {
+    "placeholders": {
+      "readOnly": {
+        "type": "String"
+      }
+    }
+  },
+  "skipped": "Skipped",
+  "noHostConfigured": "No host configured",
+  "isAnIpAddressNoLookup": "{host} is an IP address, no lookup needed",
+  "@isAnIpAddressNoLookup": {
+    "placeholders": {
+      "host": {
+        "type": "Object"
+      }
+    }
+  },
+  "connectedTo": "Connected to {address}:{port}",
+  "@connectedTo": {
+    "placeholders": {
+      "address": {
+        "type": "Object"
+      },
+      "port": {
+        "type": "Object"
+      }
+    }
+  },
+  "handshakeFailed": "Handshake failed: {e}",
+  "@handshakeFailed": {
+    "placeholders": {
+      "e": {
+        "type": "Object"
+      }
+    }
+  },
+  "theCertificateIsNotTrustedBut": "The certificate is not trusted, but \"Accept any certificate\" is on. Load the CA certificate instead for a secure connection.",
+  "theServerCertificateExpiresInDay": "The server certificate expires in {days, plural, =1{1 day} other{{days} days}}.",
+  "@theServerCertificateExpiresInDay": {
+    "placeholders": {
+      "days": {
+        "type": "num"
+      }
+    }
+  },
+  "subject": "Subject: {subject}",
+  "@subject": {
+    "placeholders": {
+      "subject": {
+        "type": "Object"
+      }
+    }
+  },
+  "issuer": "Issuer: {issuer}",
+  "@issuer": {
+    "placeholders": {
+      "issuer": {
+        "type": "Object"
+      }
+    }
+  },
+  "certificateValidity": "Valid {startValidity} → {endValidity}{expired, select, yes{ (EXPIRED)} other{{days, plural, =1{ (1 day left)} other{ ({days} days left)}}}}",
+  "@certificateValidity": {
+    "placeholders": {
+      "startValidity": {
+        "type": "Object"
+      },
+      "endValidity": {
+        "type": "Object"
+      },
+      "days": {
+        "type": "num"
+      },
+      "expired": {
+        "type": "String"
+      }
+    }
+  },
+  "upgradedProtocol": "Upgraded {url} (protocol: {protocol})",
+  "@upgradedProtocol": {
+    "placeholders": {
+      "url": {
+        "type": "Object"
+      },
+      "protocol": {
+        "type": "Object"
+      }
+    }
+  },
+  "theServerDidNotAcceptA": "The server did not accept a WebSocket upgrade at {path}. Check the WebSocket path (often /mqtt or /) and that this port serves WebSockets rather than plain MQTT.",
+  "@theServerDidNotAcceptA": {
+    "placeholders": {
+      "path": {
+        "type": "Object"
+      }
+    }
+  },
+  "connackAcceptedMqtt": "CONNACK accepted (MQTT {label})",
+  "@connackAcceptedMqtt": {
+    "placeholders": {
+      "label": {
+        "type": "Object"
+      }
+    }
+  },
+  "subscriptionToWasNotAcknowledged": "Subscription to {topic} was not acknowledged",
+  "@subscriptionToWasNotAcknowledged": {
+    "placeholders": {
+      "topic": {
+        "type": "Object"
+      }
+    }
+  },
+  "theBrokerMayRestrictTopicsWith": "The broker may restrict topics with ACLs (common on AWS IoT, Azure IoT Hub and managed brokers). Connecting works; check which topics your credentials may use.",
+  "echoReceivedInMs": "Echo received in {elapsedMilliseconds} ms",
+  "@echoReceivedInMs": {
+    "placeholders": {
+      "elapsedMilliseconds": {
+        "type": "Object"
+      }
+    }
+  },
+  "publishedButNoEchoWithinS": "Published but no echo within 5 s",
+  "publishingMayBeDeniedByThe": "Publishing may be denied by the broker's ACL for {topic}.",
+  "@publishingMayBeDeniedByThe": {
+    "placeholders": {
+      "topic": {
+        "type": "Object"
+      }
+    }
+  },
+  "mqtteyeConnectionCheck": "MqttEye connection check · {dateTime}",
+  "@mqtteyeConnectionCheck": {
+    "placeholders": {
+      "dateTime": {
+        "type": "Object"
+      }
+    }
+  },
+  "enterTheBrokerHostNameOr": "Enter the broker host name or IP address.",
+  "theHostNameCouldNotBe": "The host name could not be resolved. Check the spelling, your network connection, and whether the broker is only reachable on a local network or VPN.",
+  "theHostIsReachableButNothing": "The host is reachable but nothing accepts connections on port {port}. Check the port (1883 TCP, 8883 TLS, 8080/8083 WS, 8084/443 WSS are common) and that the broker is running.",
+  "@theHostIsReachableButNothing": {
+    "placeholders": {
+      "port": {
+        "type": "Object"
+      }
+    }
+  },
+  "noResponseCheckInTheIos": "No response. Check in the iOS settings that MqttEye may use the local network (Privacy & Security, Local Network), and that the phone is on the same Wi-Fi as the broker.",
+  "noResponseAFirewallVpnOr": "No response. A firewall, VPN or mobile network may block port {port}, or the host is down. Try another network, or port 443 with secure WebSockets.",
+  "@noResponseAFirewallVpnOr": {
+    "placeholders": {
+      "port": {
+        "type": "Object"
+      }
+    }
+  },
+  "theCertificateWasIssuedForA": "The certificate was issued for a different host name. Connect using the name in the certificate (see Subject), not an IP address.",
+  "theServerCertificateHasExpiredRenew": "The server certificate has expired. Renew it on the broker.",
+  "theServerCertificateIsNotTrusted": "The server certificate is not trusted. Load the CA certificate that signed it (Certificates, in the connection settings), or enable \"Accept any certificate\" for testing.",
+  "theServerIsNotSpeakingTls": "The server is not speaking TLS on this port. Use plain TCP (usually port 1883) or the broker's TLS port (usually 8883).",
+  "theTlsHandshakeWasRejectedIf": "The TLS handshake was rejected. If the broker requires a client certificate (mutual TLS), load it with its private key.",
+  "theBrokerRejectedTheCredentialsCheck": "The broker rejected the credentials. Check username/password (or the SAS key / client certificate for cloud brokers).",
+  "theBrokerRejectedTheClientId": "The broker rejected the client ID. Some brokers require a specific ID (e.g. the device/thing name) or limit its length.",
+  "theBrokerDoesNotSupportMqtt": "The broker does not support MQTT {label}. Try the other MQTT version in the connection settings.",
+  "@theBrokerDoesNotSupportMqtt": {
+    "placeholders": {
+      "label": {
+        "type": "Object"
+      }
+    }
+  },
+  "theBrokerClosedTheConnectionCommon": "The broker closed the connection. Common causes: a required client certificate is missing, the client ID is already in use, or the broker rejects the protocol version.",
+  "seeTheErrorDetailsAbove": "See the error details above.",
+  "backgroundConnection": "Background connection",
+  "shownWhileMqtteyeKeepsBrokerConnections": "Shown while MqttEye keeps broker connections open in the background.",
+  "connectedTo2": "Connected to {name}",
+  "@connectedTo2": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "connectedToBrokers": "Connected to {count} brokers",
+  "@connectedToBrokers": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "mqtteyeIsWatching": "MqttEye is watching",
+  "thisConnectionIsReadOnlyNothing": "This connection is read-only. Nothing was sent.",
+  "invalidTlsCertificateOrKey": "Invalid TLS certificate or key: {e}",
+  "@invalidTlsCertificateOrKey": {
+    "placeholders": {
+      "e": {
+        "type": "Object"
+      }
+    }
+  },
+  "connectionLost": "Connection lost",
+  "connectionTimedOut": "Connection timed out",
+  "networkError": "Network error: {e}",
+  "@networkError": {
+    "placeholders": {
+      "e": {
+        "type": "Object"
+      }
+    }
+  },
+  "theCertificateOfTheBrokerIs": "The certificate of the broker is not trusted by this device. Diagnose shows the certificate and what to do.",
+  "thisPortDoesNotUseTls": "This port does not use TLS. Check the port and the transport.",
+  "theSecureConnectionCouldNotBe": "The secure connection could not be set up (TLS handshake failed). Diagnose shows the details.",
+  "tlsError": "TLS error: {e}",
+  "@tlsError": {
+    "placeholders": {
+      "e": {
+        "type": "Object"
+      }
+    }
+  },
+  "websocketError": "WebSocket error: {e}",
+  "@websocketError": {
+    "placeholders": {
+      "e": {
+        "type": "Object"
+      }
+    }
+  },
+  "moreArrivesThanThisDeviceCan": "More arrives than this device can process. Subscribe to fewer topics.",
+  "connectionRefused": "Connection refused",
+  "brokerRefusedConnectionUnacceptableProtocolVersion": "Broker refused connection: unacceptable protocol version",
+  "brokerRefusedConnectionClientIdentifierRejected": "Broker refused connection: client identifier rejected",
+  "brokerRefusedConnectionServerUnavailable": "Broker refused connection: server unavailable",
+  "brokerRefusedConnectionBadUsernameOr": "Broker refused connection: bad username or password",
+  "brokerRefusedConnectionNotAuthorized": "Broker refused connection: not authorized",
+  "brokerRefusedConnection": "Broker refused connection ({name})",
+  "@brokerRefusedConnection": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "anotherClientConnectedWithTheSame": "Another client connected with the same client ID",
+  "brokerDisconnected": "Broker disconnected: {name}",
+  "@brokerDisconnected": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "brokerRefusedConnection2": "Broker refused connection: {reason}",
+  "@brokerRefusedConnection2": {
+    "placeholders": {
+      "reason": {
+        "type": "Object"
+      }
+    }
+  },
+  "savedMessages": "saved messages",
+  "unrecognizedProfileFormat": "Unrecognized profile format",
+  "imported": "Imported",
+  "notAnMqtteyeRecording": "Not an MqttEye recording",
+  "emptyRecording": "Empty recording",
+  "replayingARecording": "Replaying a recording",
+  "targetDisconnected": "Target disconnected",
+  "replayStoppedAfterOfMessages": "Replay stopped after {sent} of {total} messages: {error}",
+  "@replayStoppedAfterOfMessages": {
+    "placeholders": {
+      "sent": {
+        "type": "Object"
+      },
+      "total": {
+        "type": "Object"
+      },
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "rules": "Rules ({count})",
+  "@rules": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "history": "History ({count})",
+  "@history": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "newRule": "New rule",
+  "noAlertRules": "No alert rules",
+  "getNotifiedWhenAValueCrosses": "Get notified when a value crosses a threshold, a sensor stops reporting, or any message arrives on a topic.",
+  "alert2": "Alert {displayName}",
+  "@alert2": {
+    "placeholders": {
+      "displayName": {
+        "type": "Object"
+      }
+    }
+  },
+  "oncePerSilence": "once per silence",
+  "atMostEvery": "at most every {cooldownSeconds}",
+  "@atMostEvery": {
+    "placeholders": {
+      "cooldownSeconds": {
+        "type": "Object"
+      }
+    }
+  },
+  "inAppOnly": " · in-app only",
+  "nothingHasFiredYet": "Nothing has fired yet",
+  "clearHistory": "Clear history",
+  "newAlertRule": "New alert rule",
+  "editAlertRule": "Edit alert rule",
+  "topicOrFilter": "Topic or filter",
+  "jsonFieldOptional": "JSON field (optional)",
+  "eGTemperatureOrStatusOnline": "e.g. temperature or status.online",
+  "whenLabel": "When",
+  "minutes": "Minutes",
+  "requiredLabel": "Required",
+  "above": "Above 0",
+  "nameOptional": "Name (optional)",
+  "freezerTooWarm": "Freezer too warm",
+  "reportsEachSilenceOnceOnlyTime": "Reports each silence once. Only time while this app is connected counts. With wildcards, topics seen since connecting are watched.",
+  "cooldownSeconds": "Cooldown (seconds)",
+  "minimumTimeBetweenAlertsForThe": "Minimum time between alerts for the same topic",
+  "wholeNumber": "Whole number",
+  "systemNotification": "System notification",
+  "whenTheAppIsInThe": "When the app is in the background",
+  "ignoreRetainedMessages": "Ignore retained messages",
+  "skipOldStateReplayedWhenSubscribing": "Skip old state replayed when subscribing",
+  "save": "Save",
+  "passphrase": "Passphrase",
+  "repeatPassphrase": "Repeat passphrase",
+  "withoutPasswords": "Without passwords",
+  "skipPasswords": "Skip passwords",
+  "enterAPassphrase": "Enter a passphrase",
+  "thePassphrasesDiffer": "The passphrases differ",
+  "backUpEverything": "Back up everything",
+  "creatingBackup": "Creating backup…",
+  "mqtteyeBackup": "MqttEye backup",
+  "backupFailed": "Backup failed: {e}",
+  "@backupFailed": {
+    "placeholders": {
+      "e": {
+        "type": "Object"
+      }
+    }
+  },
+  "backupPassphrase": "Backup passphrase",
+  "enterThePassphraseUsedForThis": "Enter the passphrase used for this backup to restore passwords and keys.",
+  "restoreBackup": "Restore backup?",
+  "connectionConnectionsFrom": "{count, plural, =1{1 connection} other{{count} connections}}{toLocal, select, none{} other{ from {toLocal}}}.",
+  "@connectionConnectionsFrom": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      },
+      "toLocal": {
+        "type": "String"
+      }
+    }
+  },
+  "withTheSameIdWillBe": "{replaced} with the same ID will be replaced.",
+  "@withTheSameIdWillBe": {
+    "placeholders": {
+      "replaced": {
+        "type": "Object"
+      }
+    }
+  },
+  "passwordsAndKeysAreNotRestored": "Passwords and keys are not restored.",
+  "appSettingsAreRestoredToo": "App settings are restored too.",
+  "restore": "Restore",
+  "restoredConnectionConnections": "Restored {count, plural, =1{1 connection} other{{count} connections}}",
+  "@restoredConnectionConnections": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "snapshot": "Snapshot {dateTime}",
+  "@snapshot": {
+    "placeholders": {
+      "dateTime": {
+        "type": "Object"
+      }
+    }
+  },
+  "takeSnapshot": "Take snapshot",
+  "aFilterSuchAsOrDevices": "A filter such as # or devices/#",
+  "retainedTopicsOnly": "Retained topics only",
+  "theBrokersStoredState": "The broker's stored state",
+  "snapshot2": "Snapshot",
+  "savedTopicValueTopicValues": "Saved {count, plural, =1{1 topic value} other{{count} topic values}}",
+  "@savedTopicValueTopicValues": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "noSnapshotsYet": "No snapshots yet",
+  "saveTheValueOfEveryTopic": "Save the value of every topic now, then come back after a firmware update, config change or restart to see exactly what changed, appeared or disappeared.",
+  "topicTopics": "{created} · {count, plural, =1{1 topic} other{{count} topics}} · {filter}",
+  "@topicTopics": {
+    "placeholders": {
+      "created": {
+        "type": "Object"
+      },
+      "count": {
+        "type": "num"
+      },
+      "filter": {
+        "type": "Object"
+      }
+    }
+  },
+  "delete2": "Delete \"{name}\"?",
+  "@delete2": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "since": "Since {name}",
+  "@since": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "changed2": "{count} changed",
+  "@changed2": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "newLabel": "{count} new",
+  "@newLabel": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "gone": "{count} gone",
+  "@gone": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "unchanged": "{unchanged} unchanged",
+  "@unchanged": {
+    "placeholders": {
+      "unchanged": {
+        "type": "Object"
+      }
+    }
+  },
+  "comparedWithTheLatestValueOf": "Compared with the latest value of each topic in the app. Topics that haven't been received (or restored) since count as gone.",
+  "nothingChanged": "Nothing changed",
+  "changed3": "Changed",
+  "newLabel2": "New",
+  "gone2": "Gone",
+  "clearResults": "Clear results",
+  "newCheck": "New check",
+  "noPayloadChecks": "No payload checks",
+  "describeWhatPayloadsOnATopic": "Describe what payloads on a topic should look like (valid JSON, required fields, types, ranges, allowed values, maximum size) and every message is checked as it arrives. Catches devices sending broken or out-of-range data. \"Learn from data\" fills the fields in for you.",
+  "fieldFields": "{count, plural, =1{1 field} other{{count} fields}}",
+  "@fieldFields": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "checkedFailed": "{n} checked, {bad} failed",
+  "@checkedFailed": {
+    "placeholders": {
+      "n": {
+        "type": "Object"
+      },
+      "bad": {
+        "type": "Object"
+      }
+    }
+  },
+  "noMessageYet": "no message yet",
+  "recentProblems": "Recent problems",
+  "enterAValidTopicFilterFirst": "Enter a valid topic filter first",
+  "noJsonPayloadsOnMatchingTopics": "No JSON payloads on matching topics yet",
+  "foundFieldFieldsInMessageMessages": "Found {count, plural, =1{1 field} other{{count} fields}} in {count2, plural, =1{1 message} other{{count2} messages}}",
+  "@foundFieldFieldsInMessageMessages": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      },
+      "count2": {
+        "type": "num"
+      }
+    }
+  },
+  "editCheck": "Edit check",
+  "eGThermostatTelemetry": "e.g. Thermostat telemetry",
+  "topicFilter": "Topic filter",
+  "onLabel2": "On",
+  "mustBeValidJson": "Must be valid JSON",
+  "maximumSizeKbOptional": "Maximum size (KB, optional)",
+  "alertMeAboutProblems": "Alert me about problems",
+  "systemNotificationAtMostOnceA": "System notification, at most once a minute per topic",
+  "fields": "Fields",
+  "learnFromData": "Learn from data",
+  "noFieldRulesOnlyJsonValidity": "No field rules: only JSON validity and size are checked.",
+  "addField": "Add field",
+  "jsonField": "JSON field",
+  "remove": "Remove",
+  "type": "Type",
+  "min": "Min",
+  "max": "Max",
+  "allowedValuesOptional": "Allowed values (optional)",
+  "all": "All",
+  "min2": "5 min",
+  "n15Min": "15 min",
+  "comparison": "Comparison",
+  "addedToDashboard": "Added to dashboard",
+  "compare": "Compare",
+  "addToDashboard": "Add to dashboard",
+  "addTopic": "Add topic",
+  "ownScaleEach": "Own scale each",
+  "stretchEveryLineToTheFull": "Stretch every line to the full height, to compare shapes of values with different units",
+  "pickTopicsToCompare": "Pick topics to compare",
+  "addTwoOrMoreNumericTopics": "Add two or more numeric topics or JSON fields.",
+  "waitingForNumericData": "Waiting for numeric data…",
+  "noNumericDataInTheSelected": "No numeric data in the selected window",
+  "pts": "{count} pts",
+  "@pts": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "remove2": "Remove {label}",
+  "@remove2": {
+    "placeholders": {
+      "label": {
+        "type": "Object"
+      }
+    }
+  },
+  "typeOrPickATopicThat": "Type or pick a topic that carries numbers.",
+  "theLatestValueOnThisTopic": "The latest value on this topic is not numeric.",
+  "couldNotRead": "Could not read {name}: {e}",
+  "@couldNotRead": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      },
+      "e": {
+        "type": "Object"
+      }
+    }
+  },
+  "importFailed": "Import failed: {e}",
+  "@importFailed": {
+    "placeholders": {
+      "e": {
+        "type": "Object"
+      }
+    }
+  },
+  "encrypted": "Encrypted",
+  "notEncrypted": "Not encrypted",
+  "lastUsed": "last used {dateTime}",
+  "@lastUsed": {
+    "placeholders": {
+      "dateTime": {
+        "type": "Object"
+      }
+    }
+  },
+  "publishingAutomatically": "publishing automatically",
+  "theSavedPasswordCouldNotBe": "The saved password could not be read. Edit the connection to enter it again.",
+  "connectionCopiedToClipboardWithoutSecrets": "Connection copied. Its passwords were left out; check the saved messages in it.",
+  "itsSettingsPasswordAndKeysDashboard": "Its settings, password and keys, dashboard, rules, saved messages, last values and snapshots are removed from this device. Nothing changes on the broker.",
+  "alsoDeleteRecordingRecordings": "Also delete {count, plural, =1{1 recording} other{{count} recordings}}",
+  "@alsoDeleteRecordingRecordings": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "theseAreRunByOtherCompanies": "These are run by other companies and open to everyone. Anyone can read what you publish there, and you may receive messages from strangers. The connections are not encrypted.\n\nPicking one adds it to your list. MqttEye connects only when you open it.",
+  "added": "Added",
+  "newDashboardPage": "New dashboard page",
+  "add": "Add",
+  "buildYourDashboard": "Build your dashboard",
+  "addTilesToWatchValuesGauges": "Add tiles to watch values, gauges and charts, or to control devices with switches, buttons and sliders. You can also pin topics from the tree.",
+  "addTile": "Add tile",
+  "addPage": "Add page",
+  "fullScreenKiosk": "Full screen (kiosk)",
+  "done": "Done",
+  "noTilesOnThisPage": "No tiles on this page",
+  "noTilesOnThisPageYet": "No tiles on this page yet. Tap + above to add one.",
+  "rename": "Rename \"{name}\"",
+  "@rename": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "deletePage": "Delete page",
+  "itsTilesMoveToTheFirst": "Its tiles move to the first page",
+  "renamePage": "Rename page",
+  "notCoveredByAnyActiveSubscription": "Not covered by any active subscription, so no state will arrive",
+  "moveEarlier": "Move earlier",
+  "moveLater": "Move later",
+  "nothingReceivedYet": "Nothing received yet",
+  "ago2": " ago",
+  "publishFrom": "Publish from \"{displayTitle}\"?",
+  "@publishFrom": {
+    "placeholders": {
+      "displayTitle": {
+        "type": "Object"
+      }
+    }
+  },
+  "anEmptyRetainedMessageRemovesThe": "An empty retained message removes the value the broker has stored for this topic, for everyone.",
+  "sendTo": "Send {anEmptyMessage} to {effectiveCommandTopic}?",
+  "@sendTo": {
+    "placeholders": {
+      "anEmptyMessage": {
+        "type": "Object"
+      },
+      "effectiveCommandTopic": {
+        "type": "Object"
+      }
+    }
+  },
+  "anEmptyMessage": "an empty message",
+  "send": "Send",
+  "publishFailed": "Publish failed: {e}",
+  "@publishFailed": {
+    "placeholders": {
+      "e": {
+        "type": "Object"
+      }
+    }
+  },
+  "sent": "Sent…",
+  "unknown": "Unknown",
+  "off": "Off",
+  "noNewStateReported": "No new state reported",
+  "outsideTheSlider": " (outside the slider)",
+  "waitingForNumericData2": "Waiting for numeric data",
+  "waitingForAnImage": "Waiting for an image",
+  "notAnImage": "Not an image",
+  "decoders": "Decoders",
+  "newDecoder": "New decoder",
+  "noCustomDecoders": "No custom decoders",
+  "turnBinarySensorPayloadsLorawanUplinks": "Turn binary sensor payloads, LoRaWAN uplinks, CSV lines or key=value text into JSON so they can be charted, watched and alerted on.",
+  "editDecoder": "Edit decoder",
+  "preview": "Preview",
+  "noMessageReceivedOnAMatching": "No message received on a matching topic yet.",
+  "theLatestPayloadDoesNotFit": "The latest payload does not fit this decoder.",
+  "bytesComeFrom": "Bytes come from",
+  "littleEndian": "Little endian",
+  "leastSignificantByteFirst": "Least significant byte first",
+  "scale": "× scale",
+  "offset": "+ offset",
+  "delimiter": "Delimiter",
+  "fieldNamesCommaSeparated": "Field names (comma separated)",
+  "pattern": "Pattern",
+  "namedGroupsNameBecomeFields": "Named groups (?<name>...) become fields",
+  "pairSeparator": "Pair separator",
+  "keyValueSeparator": "Key/value separator",
+  "subscribedDevicesAppearAsTheirDescriptions": "Subscribed; devices appear as their descriptions arrive",
+  "addedTileTilesAndNameAnd": "Added {count, plural, =1{1 tile} other{{count} tiles}}{count2, plural, =0{} =1{ and 1 name} other{ and {count2} names}}",
+  "@addedTileTilesAndNameAnd": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      },
+      "count2": {
+        "type": "num"
+      }
+    }
+  },
+  "listenForDeviceDescriptions": "Listen for device descriptions",
+  "subscribesTo": "Subscribes to {join}",
+  "@subscribesTo": {
+    "placeholders": {
+      "join": {
+        "type": "Object"
+      }
+    }
+  },
+  "subscribe": "Subscribe",
+  "noDeviceDescriptionsYet": "No device descriptions yet",
+  "homeAssistantMqttDiscoveryHomeassistantZigbee2mqtt": "Home Assistant MQTT discovery (homeassistant/…), Zigbee2MQTT (zigbee2mqtt/bridge/devices) and Tasmota (tasmota/discovery/…) publish what each device can do. Once they arrive, tiles and names for your devices can be set up here in one go.",
+  "nameTopicsAfterDevices": "Name topics after devices",
+  "eGShowZigbee2mqtt0x00158dAs": "e.g. show zigbee2mqtt/0x00158d… as \"Kitchen sensor\". Names you gave yourself are kept.",
+  "applyNames": "Apply names",
+  "addTileTiles": "Add {selected, plural, =1{1 tile} other{{selected} tiles}}",
+  "@addTileTiles": {
+    "placeholders": {
+      "selected": {
+        "type": "num"
+      }
+    }
+  },
+  "alreadyOnTheDashboard": "Already on the dashboard",
+  "connectionCheck": "Connection check",
+  "copyReport": "Copy report",
+  "reportCopiedWithAddresses": "Report copied, with addresses",
+  "reportCopiedAddressesHidden": "Report copied, addresses hidden",
+  "copyReportAddressesHidden": "Copy report, addresses hidden",
+  "copyReportWithAddresses": "Copy report with addresses",
+  "checking": "Checking…",
+  "runAgain": "Run again",
+  "connectionWorks": "Connection works",
+  "connectionFailed": "Connection failed",
+  "allChecksPassedWarningsIfAny": "All checks passed. Warnings (if any) are listed below.",
+  "seeTheFailedStepBelowFor": "See the failed step below for what went wrong.",
+  "copiedWithSensitiveInformationHidden": "Copied with sensitive information hidden",
+  "copiedAsReceived": "Copied as received",
+  "passwordsTokensAndKeys": "Passwords, tokens and keys",
+  "peopleAndAccounts": "People and accounts",
+  "placesAndCoordinates": "Places and coordinates",
+  "ipMacAndNetworkNames": "IP, MAC and network names",
+  "serialNumbersAndDeviceIds": "Serial numbers and device IDs",
+  "yourOwnWords": "Your own words",
+  "binaryContentThatCannotBeChecked": "Binary content that cannot be checked",
+  "copyBranch": "Copy branch",
+  "shareMessages": "Share messages",
+  "hideSensitiveInformation": "Hide sensitive information",
+  "passwordsPeoplePlacesAndAddressesAre": "Passwords, people, places and addresses are replaced in the copy",
+  "original": "Original",
+  "everythingAsReceivedIncludingAnythingSensitive": "Everything as received, including anything sensitive",
+  "whatToHide": "What to hide",
+  "found": "{n} found",
+  "@found": {
+    "placeholders": {
+      "n": {
+        "type": "Object"
+      }
+    }
+  },
+  "connectionNameAndBrokerAddress": "Connection name and broker address",
+  "alsoHideTheseWords": "Also hide these words",
+  "customerNameSiteRecipe": "Customer name, site, recipe",
+  "separatedByCommasAlsoMatchesTopic": "Separated by commas. Also matches topic and field names.",
+  "format": "Format",
+  "theFileCouldNotBeWritten": "The file could not be written. The device may be full.",
+  "thisCouldNotBePrepared": "This could not be prepared: {error}",
+  "@thisCouldNotBePrepared": {
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "lookingForSensitiveInformation": "Looking for sensitive information",
+  "theSearchCanMissThingsLook": "The search can miss things. Look through the preview, also at the messages without a finding.",
+  "messagesInTheAppAndRecordings": "Messages in the app and recordings on this device stay as they are.",
+  "withFindings": "With findings",
+  "withoutFindings": "Without findings",
+  "thePreviewEndsHereTheFile": "The preview ends here. The file contains {messages} messages.",
+  "@thePreviewEndsHereTheFile": {
+    "placeholders": {
+      "messages": {
+        "type": "Object"
+      }
+    }
+  },
+  "shareRedactedCopy": "Share redacted copy",
+  "shareOriginal": "Share original",
+  "copyRedacted": "Copy redacted",
+  "copyOriginal": "Copy original",
+  "nothingSensitiveWasFoundInMessage": "Nothing sensitive was found in {messages, plural, =1{1 message} other{{messages} messages}}.",
+  "@nothingSensitiveWasFoundInMessage": {
+    "placeholders": {
+      "messages": {
+        "type": "num"
+      }
+    }
+  },
+  "noSensitiveInformationWasRecognisedIn": "No sensitive information was recognised in {messages, plural, =1{1 message} other{{messages} messages}}.",
+  "@noSensitiveInformationWasRecognisedIn": {
+    "placeholders": {
+      "messages": {
+        "type": "num"
+      }
+    }
+  },
+  "hiddenInOfMessages": "Hidden in {changed} of {messages} messages.",
+  "@hiddenInOfMessages": {
+    "placeholders": {
+      "changed": {
+        "type": "Object"
+      },
+      "messages": {
+        "type": "Object"
+      }
+    }
+  },
+  "sensitiveInformationInOfMessagesWill": "Sensitive information in {changed} of {messages} messages will be readable.",
+  "@sensitiveInformationInOfMessagesWill": {
+    "placeholders": {
+      "changed": {
+        "type": "Object"
+      },
+      "messages": {
+        "type": "Object"
+      }
+    }
+  },
+  "before": "Before",
+  "after": "After",
+  "holdTheClockToLeaveKiosk": "Hold the clock to leave kiosk mode",
+  "offline": "Offline",
+  "showAll": "Show all",
+  "withAPositionLooksForLat": "{count} with a position · looks for lat/lon (lng, latitude…) and GeoJSON points",
+  "@withAPositionLooksForLat": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "mapWithPositions": "Map with {count} positions",
+  "@mapWithPositions": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "openstreetmapContributors": "OpenStreetMap contributors",
+  "showStreets": "Show streets?",
+  "theImagesComeFromOpenstreetmapOrg": "The images come from openstreetmap.org, which then sees which area you look at. Topics and values are not sent.",
+  "showLabel": "Show",
+  "noTopicsWithCoordinatesYet": "No topics with coordinates yet",
+  "trackOfPoints": " · track of {count} points",
+  "@trackOfPoints": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "open": "Open",
+  "copyTopic": "Copy topic",
+  "topicCopied": "Topic copied",
+  "openTopic": "Open topic",
+  "reply": "Reply",
+  "showInTopics": "Show in Topics",
+  "editAndPublish": "Edit and publish",
+  "details": "Details",
+  "checkTheMarkedFields": "Check the marked fields",
+  "passwordNotSaved": "Password not saved",
+  "theSecureStorageOfThisDevice": "The secure storage of this device refused the password or keys. The connection works for now, but you will have to enter them again after closing the app.",
+  "discardChanges": "Discard changes?",
+  "whatYouEnteredHereIsNot": "What you entered here is not saved.",
+  "signIn": "Sign-in",
+  "safety": "Safety",
+  "readOnly": "Read-only",
+  "neverPublishOnThisConnectionFrom": "Never publish on this connection, from any screen",
+  "productionBroker": "Production broker",
+  "markedInRedAndPublishingAsks": "Marked in red, and publishing asks for confirmation",
+  "certificates": "Certificates",
+  "noneNothingWillBeReceived": "None: nothing will be received",
+  "protocolAndSession": "Protocol and session",
+  "mqttClientId": "MQTT {label}, client ID {value}",
+  "@mqttClientId": {
+    "placeholders": {
+      "label": {
+        "type": "Object"
+      },
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "lastWill": "Last will",
+  "colour": "Colour",
+  "shownInTheList": "Shown in the list",
+  "mqttNotEncrypted": "MQTT, not encrypted",
+  "mqttWithTls": "MQTT with TLS",
+  "websocketNotEncrypted": "WebSocket, not encrypted",
+  "websocketWithTls": "WebSocket with TLS",
+  "broker": "Broker",
+  "hostOrUrl": "Host or URL",
+  "enterTheNameOrIpAddress": "Enter the name or IP address of the broker",
+  "thisAddressWasNotUnderstood": "This address was not understood",
+  "onlyTheHostNameOrIp": "Only the host name or IP address",
+  "transport": "Transport",
+  "port": "Port",
+  "to65535": "1 to 65535",
+  "websocketPath": "WebSocket path",
+  "sameAsTheHost": "Same as the host",
+  "thePasswordTravelsUnencryptedToThis": "The password travels unencrypted to this host. Use TLS if the broker offers it.",
+  "hideLabel": "Hide",
+  "usernameOptional": "Username (optional)",
+  "passwordOptional": "Password (optional)",
+  "keptInThisDevicesSecureStorage": "Kept in this device's secure storage",
+  "azureIotHubToken": "Azure IoT Hub token",
+  "signInWithADeviceKey": "Sign in with a device key instead",
+  "mqttVersion": "MQTT version",
+  "deviceId": "Device ID",
+  "clientId": "Client ID",
+  "generate": "Generate",
+  "addARandomEnding": "Add a random ending",
+  "aBrokerAllowsEachClientId": "A broker allows each client ID only once. Turn this on if another device may use this ID; leave it off if the broker expects an exact ID.",
+  "cleanStart": "Clean start",
+  "cleanSession": "Clean session",
+  "offTheBrokerKeepsMessagesFor": "Off: the broker keeps messages for this client ID while it is away",
+  "reconnectAutomatically": "Reconnect automatically",
+  "keepAliveInSeconds": "Keep alive in seconds",
+  "giveUpConnectingAfterSeconds": "Give up connecting after seconds",
+  "sessionExpiryInSeconds": "Session expiry in seconds",
+  "registerALastWill": "Register a last will",
+  "notUsedWhileTheConnectionIs": "Not used while the connection is read-only",
+  "theBrokerPublishesThisIfThe": "The broker publishes this if the connection is lost",
+  "willTopic": "Will topic",
+  "willPayload": "Will payload",
+  "retainTheWill": "Retain the will",
+  "addSubscription": "Add subscription",
+  "colour2": "Colour {i}",
+  "@colour2": {
+    "placeholders": {
+      "i": {
+        "type": "Object"
+      }
+    }
+  },
+  "notChecked": "Not checked",
+  "checked": "Checked",
+  "ownCa": "own CA",
+  "loadedPkcs12Bundle": "Loaded PKCS#12 bundle {name}",
+  "@loadedPkcs12Bundle": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "loaded": "Loaded {name}",
+  "@loaded": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "anyMqttBroker": "Any MQTT broker",
+  "pickAServiceToFillIn": "Pick a service to fill in its usual settings",
+  "devicePrimaryKey": "Device primary key",
+  "base64KeyFromIotHubDevices": "Base64 key from IoT Hub, Devices. Kept in this device's secure storage",
+  "requiredForSasAuthentication": "Required for SAS authentication",
+  "notValidBase64": "Not valid Base64",
+  "tokenLifetimeMinutes": "Token lifetime (minutes)",
+  "usernameIsGeneratedAsHostDevice": "Username is generated as <host>/<device ID>/?api-version=… and a new SAS token is created on every connect.",
+  "acceptAnyCertificate": "Accept any certificate",
+  "skipsTheCheckThatThisIs": "Skips the check that this is really your broker. For a self-signed broker, adding its CA certificate below is safer.",
+  "alpnProtocolsOptional": "ALPN protocols (optional)",
+  "commaSeparatedAwsIotCoreOn": "Comma separated. AWS IoT Core on port 443 needs x-amzn-mqtt-ca",
+  "forBrokersWithAPrivateOr": "For brokers with a private or self-signed certificate",
+  "clientCertificate2": "Client certificate",
+  "ifTheBrokerAsksClientsFor": "If the broker asks clients for one. Also reads .p12 and .pfx",
+  "clientPrivateKey": "Client private key",
+  "pkcs12ClientCertificate": "PKCS#12 client certificate",
+  "kbKeptInSecureStorage": "{count} KB · kept in secure storage",
+  "@kbKeptInSecureStorage": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "pkcs12KeyPassword": "PKCS#12 / key password",
+  "privateKeyPassword": "Private key password",
+  "pastePemOrLoadAFile": "Paste PEM or load a file",
+  "loadFromFile": "Load from file",
+  "to": "{min} to {max}",
+  "@to": {
+    "placeholders": {
+      "min": {
+        "type": "Object"
+      },
+      "max": {
+        "type": "Object"
+      }
+    }
+  },
+  "thisIsARecording": "This is a recording",
+  "toPublishItsMessagesOpenRecordings": "To publish its messages, open Recordings from the list of connections and choose \"Replay to a broker\".",
+  "readOnlyConnection": "Read-only connection",
+  "mqtteyePublishesNothingHereFromAny": "MqttEye publishes nothing here, from any screen. You can change this under Edit connection.",
+  "deleteTheRetainedMessage": "Delete the retained message?",
+  "publishToAProductionBroker": "Publish to a production broker?",
+  "nothingWasSent": "Nothing was sent: {e}",
+  "@nothingWasSent": {
+    "placeholders": {
+      "e": {
+        "type": "Object"
+      }
+    }
+  },
+  "noReplyOnWithin10S": "No reply on {responseTopic} within 10 s. Is a responder listening on {topic}?",
+  "@noReplyOnWithin10S": {
+    "placeholders": {
+      "responseTopic": {
+        "type": "Object"
+      },
+      "topic": {
+        "type": "Object"
+      }
+    }
+  },
+  "waitingForReply": "Waiting for reply…",
+  "replyInMs": "Reply in {replyAfter} ms · {size}",
+  "@replyInMs": {
+    "placeholders": {
+      "replyAfter": {
+        "type": "Object"
+      },
+      "size": {
+        "type": "Object"
+      }
+    }
+  },
+  "theIntervalMustBeAtLeast": "The interval must be at least 0.05 s",
+  "saveMessage": "Save message",
+  "replace": "Replace \"{label}\"?",
+  "@replace": {
+    "placeholders": {
+      "label": {
+        "type": "Object"
+      }
+    }
+  },
+  "anotherSavedMessageHasThisName": "Another saved message has this name.",
+  "replace2": "Replace",
+  "saved": "Saved \"{label}\"",
+  "@saved": {
+    "placeholders": {
+      "label": {
+        "type": "Object"
+      }
+    }
+  },
+  "millisecondsSince1970": "Milliseconds since 1970",
+  "secondsSince1970": "Seconds since 1970",
+  "dateAndTime": "Date and time",
+  "countsUpWithEveryMessage": "Counts up with every message",
+  "randomId": "Random ID",
+  "randomNumberBetweenAnd10": "Random number between 0 and 10",
+  "randomWholeNumber": "Random whole number",
+  "oneOfTheseWords": "One of these words",
+  "trueOrFalse": "true or false",
+  "waveBetween18And25Every": "Wave between 18 and 25 every 60 s",
+  "climbsFromTo100Every30": "Climbs from 0 to 100 every 30 s",
+  "wandersFrom50InStepsUp": "Wanders from 50 in steps up to 1",
+  "filledInAnewForEveryMessage": "Filled in anew for every message sent, handy with Repeat.",
+  "publishTo": "Publish to {name}",
+  "@publishTo": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "isNotConnected": "{name} is not connected",
+  "@isNotConnected": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "yourUnsentTextFromBefore": "Your unsent text from before.",
+  "useLatestValue": "Use latest value",
+  "payload": "Payload",
+  "writeAs": "Write as {label}",
+  "@writeAs": {
+    "placeholders": {
+      "label": {
+        "type": "Object"
+      }
+    }
+  },
+  "prettyPrint": "Pretty print",
+  "minify": "Minify",
+  "retain": "Retain",
+  "qosSentOnceNeverConfirmed": "QoS 0: sent once, never confirmed.",
+  "qosTheBrokerConfirmsMayArrive": "QoS 1: the broker confirms; may arrive twice.",
+  "qosTheBrokerConfirmsArrivesOnce": "QoS 2: the broker confirms; arrives once.",
+  "retainTheBrokerKeepsItFor": " Retain: the broker keeps it for new subscribers.",
+  "propertiesResponseTopicAndRequestsNeed": "Properties, response topic and requests need MQTT 5. This connection uses MQTT 3.1.1; the version is in its settings.",
+  "publish": "Publish",
+  "stop": "Stop",
+  "repeatEvery": "Repeat every",
+  "start": "Start",
+  "topic": "Topic",
+  "mqttProperties": "MQTT 5 properties",
+  "contentType": "Content type",
+  "expiryInSeconds": "Expiry in seconds",
+  "never": "Never",
+  "responseTopic2": "Response topic",
+  "correlationData": "Correlation data",
+  "sendAndWaitForReply": "Send and wait for reply",
+  "key": "Key",
+  "removeProperty": "Remove property",
+  "userProperty": "User property",
+  "savedMessages2": "Saved messages",
+  "retained": " · retained",
+  "sendNow": "Send now",
+  "openInTheForm": "Open in the form",
+  "playing": "Playing \"{name}\"",
+  "@playing": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "publishSeveralMessagesWithPausesIn": "Publish several messages with pauses in between",
+  "saved2": "{count} saved",
+  "@saved2": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "publishedThisSession": "Published this session",
+  "deleted": "Deleted \"{name}\"",
+  "@deleted": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "undo": "Undo",
+  "tooMuchDataForAQr": "Too much data for a QR code",
+  "leftOutToFitUseCopy": "Left out to fit: {join}. Use \"Copy as JSON\" to share everything.",
+  "@leftOutToFitUseCopy": {
+    "placeholders": {
+      "join": {
+        "type": "Object"
+      }
+    }
+  },
+  "jsonCopied": "JSON copied",
+  "copyJson": "Copy JSON",
+  "notAnMqtteyeConnectionQrCode": "Not an MqttEye connection QR code",
+  "couldNotImport": "Could not import: {e}",
+  "@couldNotImport": {
+    "placeholders": {
+      "e": {
+        "type": "Object"
+      }
+    }
+  },
+  "scanConnectionQrCode": "Scan connection QR code",
+  "cameraUnavailable": "Camera unavailable",
+  "allowCameraAccessInSystemSettings": "Allow camera access in system settings to scan QR codes.",
+  "overdue": "Overdue",
+  "quietMin": "Quiet > 5 min",
+  "quietH": "Quiet > 1 h",
+  "notSelectSinceNothingCanArrive": "Not connected{offlineSince, select, none{} other{ since {offlineSince}}}. Nothing can arrive, so nothing counts as overdue.",
+  "@notSelectSinceNothingCanArrive": {
+    "placeholders": {
+      "offlineSince": {
+        "type": "String"
+      }
+    }
+  },
+  "topicsSilentForMoreThanTheir": "Topics silent for more than {overdueFactor}× their usual interval, and values only known from the last session.",
+  "@topicsSilentForMoreThanTheir": {
+    "placeholders": {
+      "overdueFactor": {
+        "type": "Object"
+      }
+    }
+  },
+  "longestSilentFirst": "Longest silent first.",
+  "staticRetained": "Static retained",
+  "includeRetainedTopicsThatWereOnly": "Include retained topics that were only sent once, such as configuration",
+  "noTopicsYet": "No topics yet",
+  "nothingOverdue": "Nothing overdue",
+  "noTopicsThisQuiet": "No topics this quiet",
+  "everyTopicWithARegularRhythm": "Every topic with a regular rhythm has reported on time.",
+  "notSeenSinceTheLastSession": "not seen since the last session",
+  "usuallyEvery": "usually every {usual}",
+  "@usuallyEvery": {
+    "placeholders": {
+      "usual": {
+        "type": "Object"
+      }
+    }
+  },
+  "retainedSentOnce": "retained, sent once",
+  "notEnoughMessagesToKnowIts": "not enough messages to know its rhythm",
+  "noRecordingsYet": "No recordings yet",
+  "openAConnectionAndChooseTools": "Open a connection and choose Tools, Record messages. The traffic is saved to a file that you can look through, share or replay to a broker later.",
+  "msgs": "{started} · {value}{messages} msgs · {bytes}",
+  "@msgs": {
+    "placeholders": {
+      "started": {
+        "type": "Object"
+      },
+      "value": {
+        "type": "Object"
+      },
+      "messages": {
+        "type": "Object"
+      },
+      "bytes": {
+        "type": "Object"
+      }
+    }
+  },
+  "replay": "Replay · {connection}",
+  "@replay": {
+    "placeholders": {
+      "connection": {
+        "type": "Object"
+      }
+    }
+  },
+  "replayMessageMessages": "Replay {n, plural, =1{1 message} other{{n} messages}}?",
+  "@replayMessageMessages": {
+    "placeholders": {
+      "n": {
+        "type": "num"
+      }
+    }
+  },
+  "theyArePublishedToOnTheir": "They are published to {uri} on their original topics, including retained ones. Devices listening there may react.",
+  "@theyArePublishedToOnTheir": {
+    "placeholders": {
+      "uri": {
+        "type": "Object"
+      }
+    }
+  },
+  "replay2": "Replay",
+  "sentMessageMessagesTo": "Sent {sent, plural, =1{1 message} other{{sent} messages}} to {name}",
+  "@sentMessageMessagesTo": {
+    "placeholders": {
+      "sent": {
+        "type": "num"
+      },
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "deleteRecording": "Delete recording?",
+  "theFileWithMessageMessagesIs": "The file with {messages, plural, =1{1 message} other{{messages} messages}} is removed for good.",
+  "@theFileWithMessageMessagesIs": {
+    "placeholders": {
+      "messages": {
+        "type": "num"
+      }
+    }
+  },
+  "recording": "Recording",
+  "share": "Share",
+  "started": "Started",
+  "duration": "Duration",
+  "messages": "Messages",
+  "size": "Size",
+  "filter": "Filter",
+  "openInExplorer": "Open in explorer",
+  "replayToABroker": "Replay to a broker",
+  "rePublishesTheReceivedMessagesWith": "Re-publishes the received messages with their original timing to a connected broker (topics, QoS and retain flags are kept). Stops when you leave this screen.",
+  "sent2": "{sent} / {total} sent",
+  "@sent2": {
+    "placeholders": {
+      "sent": {
+        "type": "Object"
+      },
+      "total": {
+        "type": "Object"
+      }
+    }
+  },
+  "resume": "Resume",
+  "pause": "Pause",
+  "connectToABrokerFirstTo": "Connect to a broker first to replay into it.",
+  "replayTo": "Replay to {name}",
+  "@replayTo": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "newResponder": "New responder",
+  "noAutoResponders": "No auto-responders",
+  "letTheAppPlayADevice": "Let the app play a device or service while you test: when a matching message arrives, it publishes a reply. For example, answer \"devices/+/get\" with the device's state, acknowledge commands, or reply to MQTT 5 requests.",
+  "sendReplies": "Send replies",
+  "thisConnectionIsReadOnly": "This connection is read-only.",
+  "onlyWhileThisConnectionIsOpen": "Only while this connection is open.{production, select, yes{ On a production broker this starts out off.} other{}}",
+  "@onlyWhileThisConnectionIsOpen": {
+    "placeholders": {
+      "production": {
+        "type": "String"
+      }
+    }
+  },
+  "sendAutomaticReplies": "Send automatic replies?",
+  "allow": "Allow",
+  "repliesOnSent": "{describe}\nReplies on {replyTopic}{id, plural, =0{} other{ · {id} sent}}",
+  "@repliesOnSent": {
+    "placeholders": {
+      "describe": {
+        "type": "Object"
+      },
+      "replyTopic": {
+        "type": "Object"
+      },
+      "id": {
+        "type": "num"
+      }
+    }
+  },
+  "theMqtt5ResponseTopic": "the MQTT 5 response topic",
+  "editResponder": "Edit responder",
+  "eGFakeThermostat": "e.g. Fake thermostat",
+  "eGCmd": "e.g. cmd",
+  "condition": "Condition",
+  "oldStateReplayedWhenSubscribing": "Old state replayed when subscribing",
+  "replyTopic": "Reply topic",
+  "emptyTheRequestsMqttResponseTopic": "Empty: the request's MQTT 5 response topic. {value} and {value2} (level N, -1 = last) work here.",
+  "@emptyTheRequestsMqttResponseTopic": {
+    "placeholders": {
+      "value": {
+        "type": "Object"
+      },
+      "value2": {
+        "type": "Object"
+      }
+    }
+  },
+  "replyPayload": "Reply payload",
+  "retainReplies": "Retain replies",
+  "delayBeforeReplyingSeconds": "Delay before replying (seconds)",
+  "to3600": "0 to 3600",
+  "repliesToTheAppsOwnReplies": "Replies to the app's own replies are ignored, and a rule that fires more than {responderBurstLimit} times a second is paused to stop loops.",
+  "@repliesToTheAppsOwnReplies": {
+    "placeholders": {
+      "responderBurstLimit": {
+        "type": "Object"
+      }
+    }
+  },
+  "repeatsUntilStopped": "repeats until stopped",
+  "runsOnce": "runs once",
+  "runs": "runs {n}×",
+  "@runs": {
+    "placeholders": {
+      "n": {
+        "type": "Object"
+      }
+    }
+  },
+  "noSequencesYet": "No sequences yet",
+  "aSequencePublishesSeveralMessagesWith": "A sequence publishes several messages with pauses in between, e.g. \"set mode, wait 2 s, trigger, wait 5 s, reset\", for repeatable device tests.",
+  "playing2": "Playing \"{name}\"",
+  "@playing2": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "stepOf": "Step {sequenceStep} of {count}{sequenceRound}",
+  "@stepOf": {
+    "placeholders": {
+      "sequenceStep": {
+        "type": "Object"
+      },
+      "count": {
+        "type": "Object"
+      },
+      "sequenceRound": {
+        "type": "Object"
+      }
+    }
+  },
+  "lastRunStopped": "Last run stopped",
+  "stepSteps": "{count, plural, =1{1 step} other{{count} steps}} · {duration} · {s}",
+  "@stepSteps": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      },
+      "duration": {
+        "type": "Object"
+      },
+      "s": {
+        "type": "Object"
+      }
+    }
+  },
+  "run": "Run",
+  "run2": "Run \"{name}\"?",
+  "@run2": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "editSequence": "Edit sequence",
+  "delete3": "Delete \"{name}\"?",
+  "@delete3": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "sequence2": "Sequence",
+  "untilStopped": "until stopped",
+  "addStep": "Add step",
+  "step": "Step {index}",
+  "@step": {
+    "placeholders": {
+      "index": {
+        "type": "Object"
+      }
+    }
+  },
+  "moveUp": "Move up",
+  "moveDown": "Move down",
+  "thenWaitSeconds": "Then wait (seconds)",
+  "secondsOrMore": "Seconds, 0 or more",
+  "production": "Production",
+  "simulated": "Simulated",
+  "newAlertNewAlerts": "{unseen, plural, =1{1 new alert} other{{unseen} new alerts}}",
+  "@newAlertNewAlerts": {
+    "placeholders": {
+      "unseen": {
+        "type": "num"
+      }
+    }
+  },
+  "clearAllData2": "Clear all data?",
+  "removesTheTopicsMessagesAndStatistics": "Removes the topics, messages and statistics shown here. Nothing is deleted on the broker. Values it stores come back when you reconnect, others with their next message.",
+  "clear": "Clear",
+  "savedMessageMessagesFindThemUnder": "Saved {messages, plural, =1{1 message} other{{messages} messages}}. Find them under Tools, Recordings.",
+  "@savedMessageMessagesFindThemUnder": {
+    "placeholders": {
+      "messages": {
+        "type": "num"
+      }
+    }
+  },
+  "writesEveryMessageToAFile": "Writes every message to a file on this device until you stop (200 MB at most). Payloads are stored as they are, without encryption.",
+  "onlyTopicsMatching": "Only topics matching",
+  "couldNotStartRecording": "Could not start recording: {e}",
+  "@couldNotStartRecording": {
+    "placeholders": {
+      "e": {
+        "type": "Object"
+      }
+    }
+  },
+  "recordingMessageMessages": "Recording {filter}· {messages, plural, =1{1 message} other{{messages} messages}} · {bytes}",
+  "@recordingMessageMessages": {
+    "placeholders": {
+      "filter": {
+        "type": "Object"
+      },
+      "messages": {
+        "type": "num"
+      },
+      "bytes": {
+        "type": "Object"
+      }
+    }
+  },
+  "recordingWithMessageMessagesNotConnected": "Recording with {streamLength, plural, =1{1 message} other{{streamLength} messages}}. Not connected.",
+  "@recordingWithMessageMessagesNotConnected": {
+    "placeholders": {
+      "streamLength": {
+        "type": "num"
+      }
+    }
+  },
+  "theChangedConnectionSettingsApplyAfter": "The changed connection settings apply after reconnecting.",
+  "reconnect": "Reconnect",
+  "moreMessagesArriveThanThisDevice": "More messages arrive than this device can process. Values are shown late; fewer subscriptions would help.",
+  "anotherClientConnectedWithTheClient": "Another client connected with the client ID \"{connectedClientId}\", so the broker closed this connection.",
+  "@anotherClientConnectedWithTheClient": {
+    "placeholders": {
+      "connectedClientId": {
+        "type": "Object"
+      }
+    }
+  },
+  "theBrokerKeepsClosingThisConnection": "The broker keeps closing this connection right after accepting it. Often another client is using the same client ID, \"{connectedClientId}\".",
+  "@theBrokerKeepsClosingThisConnection": {
+    "placeholders": {
+      "connectedClientId": {
+        "type": "Object"
+      }
+    }
+  },
+  "useANewId": "Use a new ID",
+  "connectionLostCouldNotConnectTrying": "{value, select, yes{Connection lost} other{Could not connect}}. Trying again in {secs} s.",
+  "@connectionLostCouldNotConnectTrying": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      },
+      "secs": {
+        "type": "Object"
+      }
+    }
+  },
+  "now": "Now",
+  "diagnose": "Diagnose",
+  "retry": "Retry",
+  "notConnected2": "Not connected.",
+  "notConnectedShowingTheLastValues": "Not connected. Showing the last values received.",
+  "checkTheUsernameAndPasswordSome": ". Check the username and password; some brokers also limit which client IDs may connect.",
+  "tryAnotherClientId": ". Try another client ID.",
+  "tryTheOtherMqttVersion": ". Try the other MQTT version.",
+  "appearance": "Appearance",
+  "system": "System",
+  "light": "Light",
+  "dark": "Dark",
+  "highlightUpdates": "Highlight updates",
+  "flashTopicsInTheTreeWhen": "Flash topics in the tree when they change",
+  "readableTimestamps": "Readable timestamps",
+  "showTheDateNextToNumbers": "Show the date next to numbers that look like Unix timestamps",
+  "showSysTopics": "Show $SYS topics",
+  "brokerStatisticsTopicsInTheTree": "Broker statistics topics in the tree",
+  "defaultPayloadView": "Default payload view",
+  "keepScreenOn": "Keep screen on",
+  "whileABrokerSessionIsOpen": "While a broker session is open",
+  "stayConnectedInBackground": "Stay connected in background",
+  "keepsReceivingWhileTheAppIs": "Keeps receiving while the app is in the background, with an ongoing notification. Uses more battery. From Android 15 on, at most 6 hours a day. Ends when you swipe the app away.",
+  "iosPausesAppsInTheBackground": "iOS pauses apps in the background, so connections close and reconnect automatically when you return.",
+  "privacy": "Privacy",
+  "appLock": "App lock",
+  "askForFingerprintFaceOrScreen": "Ask for fingerprint, face or screen lock to open MqttEye. Off by default.",
+  "lockAgainAfter": "Lock again after",
+  "timeInTheBackgroundBeforeIt": "Time in the background before it locks",
+  "immediately": "Immediately",
+  "min3": "1 min",
+  "hideContentInTheAppSwitcher": "Hide content in the app switcher",
+  "showsABlankPageThereScreenshots": "Shows a blank page there. Screenshots stay possible.",
+  "alsoBlocksScreenshotsAndScreenSharing": "Also blocks screenshots and screen sharing.",
+  "streetImagesInTheMap": "Street images in the map",
+  "fromOpenstreetmapOrgWhichSeesThe": "From openstreetmap.org, which sees the area you look at",
+  "rememberLastValues": "Remember last values",
+  "keepsTheLatestValueOfEvery": "Keeps the latest value of every topic on this device, to show it right after opening the app. Turning this off deletes them.",
+  "memory": "Memory",
+  "historyPerTopic": "History per topic",
+  "messagesKeptForHistoryChartsDiffs": "Messages kept for history, charts & diffs",
+  "dashboardHistory": "Dashboard history",
+  "howFarBackValueGaugeAnd": "How far back value, gauge and chart tiles remember (up to 10,000 points per topic), kept across restarts",
+  "days": "3 days",
+  "streamBuffer": "Stream buffer",
+  "messagesKeptInTheLiveStream": "Messages kept in the live stream",
+  "confirmDestructiveActions": "Confirm destructive actions",
+  "askBeforeDeletingRetainedMessagesOr": "Ask before deleting retained messages or clearing data",
+  "backupAndExport": "Backup and export",
+  "connectionsDashboardsRulesAndSettingsIn": "Connections, dashboards, rules and settings in one file; passwords only encrypted with a passphrase",
+  "restoreFromBackup": "Restore from backup",
+  "forExampleOnANewPhone": "For example on a new phone",
+  "exportAllConnections": "Export all connections",
+  "connectionConnectionsCopied": "{count, plural, =1{1 connection} other{{count} connections}} copied",
+  "@connectionConnectionsCopied": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "about": "About",
+  "mqttAndOverTcpTlsAnd": "MQTT 3.1.1 and 5.0 over TCP, TLS and WebSockets. No account, no analytics: the app talks only to the brokers you add, and to openstreetmap.org if you allow map images.",
+  "nothingStored": "Nothing stored",
+  "onThisDevice": "{bytes} on this device",
+  "@onThisDevice": {
+    "placeholders": {
+      "bytes": {
+        "type": "Object"
+      }
+    }
+  },
+  "delete4": "Delete {toLowerCase}?",
+  "@delete4": {
+    "placeholders": {
+      "toLowerCase": {
+        "type": "Object"
+      }
+    }
+  },
+  "forAllConnectionsThisCannotBe": "For all connections. This cannot be undone.",
+  "lastValues": "Last values",
+  "protocol": "Protocol",
+  "pingLatency": "Ping latency",
+  "reconnects": "Reconnects",
+  "received": "Received",
+  "published": "Published",
+  "retained2": "Retained",
+  "historyInMemoryOfAtMost": "History in memory: {historyCost} of at most {maxHistoryCost}.{memoryTrims, select, yes{ The limit was reached, so older messages were dropped. Every topic keeps its latest value.} other{}}",
+  "@historyInMemoryOfAtMost": {
+    "placeholders": {
+      "historyCost": {
+        "type": "Object"
+      },
+      "maxHistoryCost": {
+        "type": "Object"
+      },
+      "memoryTrims": {
+        "type": "String"
+      }
+    }
+  },
+  "messagesPerSecond": "Messages per second",
+  "sPeakMsgSInLast": "{round}/s · peak {round2} msg/s in last 60 s",
+  "@sPeakMsgSInLast": {
+    "placeholders": {
+      "round": {
+        "type": "Object"
+      },
+      "round2": {
+        "type": "Object"
+      }
+    }
+  },
+  "busiestTopics": "Busiest topics",
+  "connectionLog": "Connection log",
+  "noEvents": "No events",
+  "seeTheBrokersOwnStatistics": "See the broker's own statistics",
+  "manyBrokersMosquittoEmqxPublishVersion": "Many brokers (Mosquitto, EMQX…) publish version, uptime, clients and load under $SYS, which \"#\" does not include.",
+  "noMessagesYet": "No messages yet",
+  "noMessagesMatchTheFilter": "No messages match the filter",
+  "messagesAppearHereAsTheyArrive": "Messages appear here as they arrive, newest first.",
+  "newest": "Newest",
+  "newLabel3": "{newWhileHeld} new",
+  "@newLabel3": {
+    "placeholders": {
+      "newWhileHeld": {
+        "type": "Object"
+      }
+    }
+  },
+  "selectAMessageToInspectIt": "Select a message to inspect it",
+  "olderMessageOlderMessagesLeftThe": "{dropped2, plural, =1{1 older message} other{{dropped} older messages}} left the stream, which holds {streamLimit} messages or {maxStreamCost}. To keep everything, record to a file.",
+  "@olderMessageOlderMessagesLeftThe": {
+    "placeholders": {
+      "dropped": {
+        "type": "Object"
+      },
+      "streamLimit": {
+        "type": "Object"
+      },
+      "maxStreamCost": {
+        "type": "Object"
+      },
+      "dropped2": {
+        "type": "num"
+      }
+    }
+  },
+  "publishedOnly": "published only",
+  "receivedOnly": "received only",
+  "retainedOnly": "retained only",
+  "textOrWildcardEGHome": "Text or wildcard, e.g. home/#",
+  "publishedHere": "Published here",
+  "retainedOnly2": "Retained only",
+  "searchInPayloads": "Search in payloads",
+  "clearStream": "Clear stream",
+  "messageMessages": "{total2, plural, =1{1 message} other{{total} messages}}",
+  "@messageMessages": {
+    "placeholders": {
+      "total": {
+        "type": "Object"
+      },
+      "total2": {
+        "type": "num"
+      }
+    }
+  },
+  "ofMessages": "{shown} of {total} messages",
+  "@ofMessages": {
+    "placeholders": {
+      "shown": {
+        "type": "Object"
+      },
+      "total": {
+        "type": "Object"
+      }
+    }
+  },
+  "emptyDeletesTheRetainedMessage": "(empty: deletes the retained message)",
+  "editSubscription": "Edit subscription",
+  "matchesOneLevelMatchesAllRemaining": "+ matches one level, # matches all remaining levels",
+  "maxQos": "Max QoS",
+  "noLocal": "No local",
+  "dontReceiveMessagesYouPublish": "Don't receive messages you publish",
+  "retainAsPublished": "Retain as published",
+  "keepTheOriginalRetainFlag": "Keep the original retain flag",
+  "retainHandling": "Retain handling",
+  "noSubscriptions": "No subscriptions",
+  "subscribeToATopicFilterSuch": "Subscribe to a topic filter such as # to start receiving messages.",
+  "receive": "Receive {filter}",
+  "@receive": {
+    "placeholders": {
+      "filter": {
+        "type": "Object"
+      }
+    }
+  },
+  "topicTopics2": "{matched, plural, =1{1 topic} other{{matched} topics}}",
+  "@topicTopics2": {
+    "placeholders": {
+      "matched": {
+        "type": "num"
+      }
+    }
+  },
+  "unsubscribe": "Unsubscribe",
+  "unsubscribedFrom2": "Unsubscribed from {filter}",
+  "@unsubscribedFrom2": {
+    "placeholders": {
+      "filter": {
+        "type": "Object"
+      }
+    }
+  },
+  "receiving": "Receiving",
+  "waitingForBroker": "Waiting for broker",
+  "refusedByBroker": "Refused by broker",
+  "updated": "Updated",
+  "matchesOneLevelEverythingBelow": "+ matches one level, # everything below",
+  "jsonFieldsColumns": "JSON fields (columns)",
+  "emptyShowsTheWholePayload": "Empty shows the whole payload",
+  "enterAFilterToCompareTopics": "Enter a filter to compare topics side by side.",
+  "matchingTopicMatchingTopics": "{count, plural, =1{1 matching topic} other{{count} matching topics}}",
+  "@matchingTopicMatchingTopics": {
+    "placeholders": {
+      "count": {
+        "type": "num"
+      }
+    }
+  },
+  "noMatchingTopicsYet": "No matching topics yet",
+  "editTile": "Edit tile",
+  "close": "Close",
+  "title": "Title",
+  "stateTopic": "State topic",
+  "whereTheCurrentValueIsRead": "Where the current value is read from",
+  "whereCommandsArePublished": "Where commands are published",
+  "eGStateOrSensorTemperature": "e.g. state or sensor.temperature",
+  "unit": "Unit",
+  "step2": "Step",
+  "onPayload": "On payload",
+  "offPayload": "Off payload",
+  "stateWhenOn": "State when on",
+  "sameAsOnPayload": "Same as on payload",
+  "stateWhenOff": "State when off",
+  "sameAsOffPayload": "Same as off payload",
+  "command": "Command",
+  "commandTopic": "Command topic",
+  "leaveEmptyToPublishToThe": "Leave empty to publish to the state topic",
+  "payloadTemplate": "Payload template",
+  "isReplacedEmptySendsTheValue": "{value} is replaced; empty sends the value as is",
+  "@isReplacedEmptySendsTheValue": {
+    "placeholders": {
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "askBeforeSending": "Ask before sending",
+  "forThingsLikeDoorsLocksOr": "For things like doors, locks or pumps, where a mistaken tap matters",
+  "look": "Look",
+  "fullWidth": "Full width",
+  "conversion": "Conversion",
+  "shownValueReportedMultiplyAddFor": "Shown value = reported × multiply + add. For raw readings, other units or percentages.",
+  "multiply": "Multiply",
+  "decimals": "Decimals",
+  "cToF": "°C to °F",
+  "fToC": "°F to °C",
+  "to2": "0–1 to %",
+  "noConversion": "No conversion",
+  "newLabel4": "{unseenAlerts} new",
+  "@newLabel4": {
+    "placeholders": {
+      "unseenAlerts": {
+        "type": "Object"
+      }
+    }
+  },
+  "topicTopicsFailing": "{failing, plural, =1{1 topic} other{{failing} topics}} failing",
+  "@topicTopicsFailing": {
+    "placeholders": {
+      "failing": {
+        "type": "num"
+      }
+    }
+  },
+  "messageMessages2": "{messages, plural, =1{1 message} other{{messages} messages}}, {bytes}",
+  "@messageMessages2": {
+    "placeholders": {
+      "messages": {
+        "type": "num"
+      },
+      "bytes": {
+        "type": "Object"
+      }
+    }
+  },
+  "running": "Running \"{name}\"",
+  "@running": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "pausedReady": "Paused, {responders} ready",
+  "@pausedReady": {
+    "placeholders": {
+      "responders": {
+        "type": "Object"
+      }
+    }
+  },
+  "refusedByTheBroker": "{refused} refused by the broker",
+  "@refusedByTheBroker": {
+    "placeholders": {
+      "refused": {
+        "type": "Object"
+      }
+    }
+  },
+  "noMessagesToExport": "No messages to export",
+  "olderMessagesAreNoLongerIn": "{streamDropped} older messages are no longer in memory and are not included.",
+  "@olderMessagesAreNoLongerIn": {
+    "placeholders": {
+      "streamDropped": {
+        "type": "Object"
+      }
+    }
+  },
+  "publishToThisTopic": "Publish to this topic",
+  "history2": "History",
+  "diff": "Diff",
+  "notSelectSinceNoNewMessages": "Not connected{offlineSince, select, none{} other{ since {offlineSince}}}. No new messages can arrive.",
+  "@notSelectSinceNoNewMessages": {
+    "placeholders": {
+      "offlineSince": {
+        "type": "String"
+      }
+    }
+  },
+  "pausedAtNewer": "Paused at {timestamp}{node, plural, =0{} other{, {node} newer}}",
+  "@pausedAtNewer": {
+    "placeholders": {
+      "timestamp": {
+        "type": "Object"
+      },
+      "node": {
+        "type": "num"
+      }
+    }
+  },
+  "fails": "Fails \"{displayName}\": {join}",
+  "@fails": {
+    "placeholders": {
+      "displayName": {
+        "type": "Object"
+      },
+      "join": {
+        "type": "Object"
+      }
+    }
+  },
+  "noValue": "No value",
+  "theRetainedMessageWasDeletedFrom": "The retained message was deleted from the broker.",
+  "theDataWasClearedInThis": "The data was cleared in this app. The topic shows again when a message arrives.",
+  "nothingWasReceivedOnThisTopic": "Nothing was received on this topic itself, only below it.",
+  "showInStream": "Show in Stream",
+  "removeFromDashboard": "Remove from dashboard",
+  "designADashboardTile": "Design a dashboard tile…",
+  "createAlert": "Create alert…",
+  "createDecoder": "Create decoder…",
+  "friendlyName": "Friendly name…",
+  "exportHistory": "Export history…",
+  "requestSparkplugRebirth": "Request Sparkplug rebirth",
+  "deleteRetainedMessage": "Delete retained message",
+  "holdTwoMessagesToCompareThem": "Hold two messages to compare them.",
+  "nowPickTheSecondOne": "Now pick the second one.",
+  "twoPickedTheDiffTabCompares": "Two picked. The Diff tab compares them.",
+  "olderMessagesAreNoLongerIn2": "{gone} older messages are no longer in memory. Settings has the limit per topic.",
+  "@olderMessagesAreNoLongerIn2": {
+    "placeholders": {
+      "gone": {
+        "type": "Object"
+      }
+    }
+  },
+  "thatIsEverythingReceivedSinceConnecting": "That is everything received since connecting.",
+  "fromAnEarlierSession": "From an earlier session",
+  "nothingToCompareYet": "Nothing to compare yet",
+  "theDiffAppearsOnceThisTopic": "The diff appears once this topic has received at least two messages.",
+  "toApart": "{timestamp} to {timestamp2}, {timestamp3} apart",
+  "@toApart": {
+    "placeholders": {
+      "timestamp": {
+        "type": "Object"
+      },
+      "timestamp2": {
+        "type": "Object"
+      },
+      "timestamp3": {
+        "type": "Object"
+      }
+    }
+  },
+  "latestTwo": "Latest two",
+  "sameAsBefore": "Same as before",
+  "removed": "{path} removed",
+  "@removed": {
+    "placeholders": {
+      "path": {
+        "type": "Object"
+      }
+    }
+  },
+  "wasNow": "{path} was {before}, now {after}",
+  "@wasNow": {
+    "placeholders": {
+      "path": {
+        "type": "Object"
+      },
+      "before": {
+        "type": "Object"
+      },
+      "after": {
+        "type": "Object"
+      }
+    }
+  },
+  "more2": ", {more} more",
+  "@more2": {
+    "placeholders": {
+      "more": {
+        "type": "Object"
+      }
+    }
+  },
+  "chartThisField": "Chart this field",
+  "sameAsTheMessageBefore": "Same as the message before.",
+  "before2": "Before: {maxLength}{changed}",
+  "@before2": {
+    "placeholders": {
+      "maxLength": {
+        "type": "Object"
+      },
+      "changed": {
+        "type": "Object"
+      }
+    }
+  },
+  "message": "Message",
+  "timing": "Timing",
+  "justNow": "just now",
+  "ago3": "{age} ago",
+  "@ago3": {
+    "placeholders": {
+      "age": {
+        "type": "Object"
+      }
+    }
+  },
+  "savedFromAnEarlierSessionNothing": "Saved from an earlier session, {ago}. Nothing received since.",
+  "@savedFromAnEarlierSessionNothing": {
+    "placeholders": {
+      "ago": {
+        "type": "Object"
+      }
+    }
+  },
+  "publishedFromThisApp": "Published from this app {ago}",
+  "@publishedFromThisApp": {
+    "placeholders": {
+      "ago": {
+        "type": "Object"
+      }
+    }
+  },
+  "storedByTheBrokerDeliveredWhen": "Stored by the broker, delivered {ago}. When it was published is not known.",
+  "@storedByTheBrokerDeliveredWhen": {
+    "placeholders": {
+      "ago": {
+        "type": "Object"
+      }
+    }
+  },
+  "receivedMessagesUsuallyComeEverySo": "Received {ago}, longer ago than usual (every {usual}).",
+  "@receivedMessagesUsuallyComeEverySo": {
+    "placeholders": {
+      "ago": {
+        "type": "Object"
+      },
+      "usual": {
+        "type": "Object"
+      }
+    }
+  },
+  "receivedUsuallyEvery": "Received {ago}{usual, select, none{} other{, usually every {usual}}}",
+  "@receivedUsuallyEvery": {
+    "placeholders": {
+      "ago": {
+        "type": "Object"
+      },
+      "usual": {
+        "type": "String"
+      }
+    }
+  },
+  "usualInterval": "Usual interval",
+  "shortest": "Shortest",
+  "longest": "Longest",
+  "basedOn": "Based on",
+  "theLastLiveMessages": "the last {count} live messages",
+  "@theLastLiveMessages": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "nothingToChart": "Nothing to chart",
+  "numbersOnOffValuesAndNumeric": "Numbers, on/off values and numeric fields inside JSON can be charted. This topic has none.",
+  "field": "Field",
+  "latest": "Latest",
+  "lowest": "Lowest",
+  "highest": "Highest",
+  "average": "Average",
+  "oneValueSoFar": "One value so far.",
+  "selectTheLineBreaksWhereNothing": "{count} values{gaps, select, yes{. The line breaks where nothing arrived for a while.} other{}}",
+  "@selectTheLineBreaksWhereNothing": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      },
+      "gaps": {
+        "type": "String"
+      }
+    }
+  },
+  "holdEachValueUntilTheNext": "Hold each value until the next",
+  "forTopicsThatOnlySendChanges": "For topics that only send changes",
+  "compareWithOtherTopics": "Compare with other topics",
+  "selectATopicToSeeIts": "Select a topic to see its value, history and chart",
+  "theBrokerRefusedTheSubscriptionTo": "The broker refused the subscription to {single}. Topics may be missing.",
+  "@theBrokerRefusedTheSubscriptionTo": {
+    "placeholders": {
+      "single": {
+        "type": "Object"
+      }
+    }
+  },
+  "theBrokerRefusedSubscriptionsTopicsMay": "The broker refused {count} subscriptions. Topics may be missing.",
+  "@theBrokerRefusedSubscriptionsTopicsMay": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "review": "Review",
+  "findATopic": "Find a topic",
+  "sortAndExpand": "Sort and expand",
+  "expandAll": "Expand all",
+  "collapseAll": "Collapse all",
+  "topicLimitReachedMessagesOnOther": "Topic limit reached ({maxTopics}). {messagesOnIgnoredTopics} messages on other topics are only in the stream. Subscribe to fewer topics to see them here.",
+  "@topicLimitReachedMessagesOnOther": {
+    "placeholders": {
+      "maxTopics": {
+        "type": "Object"
+      },
+      "messagesOnIgnoredTopics": {
+        "type": "Object"
+      }
+    }
+  },
+  "noTopicsMatch": "No topics match \"{query}\"",
+  "@noTopicsMatch": {
+    "placeholders": {
+      "query": {
+        "type": "Object"
+      }
+    }
+  },
+  "onlyTopicsAndFriendlyNamesAre": "Only topics and friendly names are searched here.",
+  "searchPayloadsInStream": "Search payloads in Stream",
+  "addASubscriptionToChooseWhich": "Add a subscription to choose which topics to receive.",
+  "subscribedToTopicsAppearAsSoon": "Subscribed to {filters}. Topics appear as soon as something is published to them.",
+  "@subscribedToTopicsAppearAsSoon": {
+    "placeholders": {
+      "filters": {
+        "type": "Object"
+      }
+    }
+  },
+  "connectToTheBrokerToBuild": "Connect to the broker to build the topic tree.",
+  "copyValue": "Copy value",
+  "valueCopied": "Value copied",
+  "giveItAFriendlyName": "Give it a friendly name",
+  "rename2": "Rename \"{path}\"",
+  "@rename2": {
+    "placeholders": {
+      "path": {
+        "type": "Object"
+      }
+    }
+  },
+  "showAsTable": "Show as table",
+  "copyBranchAsJson": "Copy branch as JSON…",
+  "expandEverythingBelow": "Expand everything below",
+  "requestRebirthFrom": "Request rebirth from {e}",
+  "@requestRebirthFrom": {
+    "placeholders": {
+      "e": {
+        "type": "Object"
+      }
+    }
+  },
+  "sparkplugNcmdToGroup": "Sparkplug NCMD to group {g}",
+  "@sparkplugNcmdToGroup": {
+    "placeholders": {
+      "g": {
+        "type": "Object"
+      }
+    }
+  },
+  "deleteRetainedBelow": "Delete {retainedBelow} retained below",
+  "@deleteRetainedBelow": {
+    "placeholders": {
+      "retainedBelow": {
+        "type": "Object"
+      }
+    }
+  },
+  "noLongerInMemory": "(no longer in memory)",
+  "collapse": "Collapse",
+  "expand": "Expand",
+  "onDashboard": "On dashboard",
+  "ago4": "{value} ago",
+  "@ago4": {
+    "placeholders": {
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "savedBeforeThisSessionNothingNewer": "Saved {ago}, before this session. Nothing newer received.",
+  "@savedBeforeThisSessionNothingNewer": {
+    "placeholders": {
+      "ago": {
+        "type": "Object"
+      }
+    }
+  },
+  "retainedStoredByTheBrokerAnd": "Retained: stored by the broker and delivered {ago}. The broker does not say when it was published.",
+  "@retainedStoredByTheBrokerAnd": {
+    "placeholders": {
+      "ago": {
+        "type": "Object"
+      }
+    }
+  },
+  "lastMessageTheyUsuallyComeEvery": "Last message {ago}; they usually come every {usual}.",
+  "@lastMessageTheyUsuallyComeEvery": {
+    "placeholders": {
+      "ago": {
+        "type": "Object"
+      },
+      "usual": {
+        "type": "Object"
+      }
+    }
+  },
+  "received2": "Received {ago}",
+  "@received2": {
+    "placeholders": {
+      "ago": {
+        "type": "Object"
+      }
+    }
+  },
+  "topic2": "1 topic",
+  "topics": "{n} topics",
+  "@topics": {
+    "placeholders": {
+      "n": {
+        "type": "Object"
+      }
+    }
+  },
+  "mqtteyeIsLocked": "MqttEye is locked",
+  "unlock": "Unlock",
+  "connecting": "Connecting…",
+  "publishingAsksForConfirmation": "Publishing asks for confirmation",
+  "thisAppNeverPublishesOnThis": "This app never publishes on this connection",
+  "demo": "Demo",
+  "simulatedOnThisDeviceNoNetwork": "Simulated on this device, no network",
+  "certificateNotChecked": "Certificate not checked",
+  "anyoneOnTheNetworkCouldImpersonate": "Anyone on the network could impersonate this broker",
+  "qualityOfService": "Quality of service {qos}",
+  "@qualityOfService": {
+    "placeholders": {
+      "qos": {
+        "type": "Object"
+      }
+    }
+  },
+  "deliveredAsARetainedMessageThe": "Delivered as a retained message: the broker had stored it, so it may be old",
+  "removedFromDashboard": "Removed from dashboard",
+  "copied": "Copied",
+  "whatYouEnteredHereHasNot": "What you entered here has not been saved.",
+  "requestRebirthFrom2": "Request rebirth from {edge}?",
+  "@requestRebirthFrom2": {
+    "placeholders": {
+      "edge": {
+        "type": "Object"
+      }
+    }
+  },
+  "thisIsACommandToThe": "This is a command to the device: \"Node Control/Rebirth = true\". It is expected to resend its birth certificates with all metric names and values.",
+  "sendCommand": "Send command",
+  "rebirthRequestSentToWatchFor": "Rebirth request sent to {t}. Watch for a new NBIRTH message.",
+  "@rebirthRequestSentToWatchFor": {
+    "placeholders": {
+      "t": {
+        "type": "Object"
+      }
+    }
+  },
+  "deleteRetainedMessages": "Delete {n} retained messages?",
+  "@deleteRetainedMessages": {
+    "placeholders": {
+      "n": {
+        "type": "Object"
+      }
+    }
+  },
+  "ifTheBrokerHasStoredA": "{n, plural, =1{If the broker has stored a message for this topic, it} other{If the broker has stored messages for these topics, they}} will be gone for everyone, and new subscribers get nothing until something is published again.{subtree, select, yes{\n\nThese are the topics known to have one. There may be more: brokers do not mark live messages as stored.} other{}}",
+  "@ifTheBrokerHasStoredA": {
+    "placeholders": {
+      "n": {
+        "type": "num"
+      },
+      "subtree": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteRequestSentTheTopicDisappears": "{n, plural, =1{Delete request sent. The topic disappears} other{{n} delete requests sent. Topics disappear}} once the broker acknowledges.",
+  "@deleteRequestSentTheTopicDisappears": {
+    "placeholders": {
+      "n": {
+        "type": "num"
+      }
+    }
+  },
+  "friendlyName2": "Friendly name",
+  "eGKitchenSensor": "e.g. Kitchen sensor",
+  "shownInsteadOfInTheTree": "Shown instead of \"{topic}\" in the tree, stream, charts and alerts. Leave empty to remove.",
+  "@shownInsteadOfInTheTree": {
+    "placeholders": {
+      "topic": {
+        "type": "Object"
+      }
+    }
+  },
+  "payloadsAreIdentical": "Payloads are identical",
+  "lines": "+{added}  −{removed} lines",
+  "@lines": {
+    "placeholders": {
+      "added": {
+        "type": "Object"
+      },
+      "removed": {
+        "type": "Object"
+      }
+    }
+  },
+  "showMore": "Show more",
+  "fold": "Fold",
+  "unfold": "Unfold",
+  "newLabel5": "  new",
+  "was": "  was {before}",
+  "@was": {
+    "placeholders": {
+      "before": {
+        "type": "Object"
+      }
+    }
+  },
+  "changed4": "  changed",
+  "wholePayload": "Whole payload",
+  "copyPath": "Copy path",
+  "pathCopied": "Path copied",
+  "emptyPayload": "(empty payload)",
+  "text2": "Decoded{d}",
+  "@text2": {
+    "placeholders": {
+      "d": {
+        "type": "Object"
+      }
+    }
+  },
+  "asLabel": "As {label}",
+  "@asLabel": {
+    "placeholders": {
+      "label": {
+        "type": "Object"
+      }
+    }
+  },
+  "doNotWrapLines": "Do not wrap lines",
+  "wrapLines": "Wrap lines",
+  "copyPayload": "Copy payload",
+  "copiedThePartShown": "Copied the part shown",
+  "payloadCopied": "Payload copied",
+  "asATimestamp": "As a timestamp: {plainDate} ({dateTime})",
+  "@asATimestamp": {
+    "placeholders": {
+      "plainDate": {
+        "type": "Object"
+      },
+      "dateTime": {
+        "type": "Object"
+      }
+    }
+  },
+  "showingTheFirstExportTheMessage": "Showing the first {renderLimit}. Export the message to get all of it.",
+  "@showingTheFirstExportTheMessage": {
+    "placeholders": {
+      "renderLimit": {
+        "type": "Object"
+      }
+    }
+  },
+  "direction": "Direction",
+  "publishedFromThisApp2": "Published from this app",
+  "delivery": "Delivery",
+  "yesTheBrokerWasAskedTo": "Yes, the broker was asked to keep it",
+  "no": "No",
+  "yesItMayHaveBeenPublished": "Yes, it may have been published long before it arrived",
+  "notMarkedBrokersLeaveTheMark": "Not marked. Brokers leave the mark out for live messages.",
+  "yes": "Yes",
+  "messageExpiry": "Message expiry",
+  "payloadFormat": "Payload format",
+  "couldNotDecodeThisImage": "Could not decode this {format} image",
+  "@couldNotDecodeThisImage": {
+    "placeholders": {
+      "format": {
+        "type": "Object"
+      }
+    }
+  },
+  "imageSentAsBase64TapTo": "{format} image · {count}{base64, select, yes{ · sent as base64} other{}} · tap to zoom",
+  "@imageSentAsBase64TapTo": {
+    "placeholders": {
+      "format": {
+        "type": "Object"
+      },
+      "count": {
+        "type": "Object"
+      },
+      "base64": {
+        "type": "String"
+      }
+    }
+  },
+  "thisIsARecordingNotA": "This is a recording, not a broker",
+  "notConnectedNothingWasSent": "Not connected. Nothing was sent.",
+  "sentWith": "Sent with",
+  "qosRetainedTheBrokerKeepsIt": "QoS {qos}, {retain, select, yes{retained: the broker keeps it for new subscribers} other{not retained}}",
+  "@qosRetainedTheBrokerKeepsIt": {
+    "placeholders": {
+      "qos": {
+        "type": "Object"
+      },
+      "retain": {
+        "type": "String"
+      }
+    }
+  },
+  "keepsPublishingUntilYouStopIt": "Keeps publishing until you stop it.",
+  "dontAskForSingleMessagesFor": "Don't ask for single messages for 5 minutes",
+  "noDeliveryInformationWasRecordedFor": "No delivery information was recorded for this message.",
+  "sent3": "Sent",
+  "handedToTheConnectionMqttNever": "Handed to the connection. MQTT never confirms QoS 0, so whether the broker got it is not known. Use QoS 1 to find out.",
+  "sentWithQosTheBrokerHas": "Sent with QoS {qos}. The broker has not answered yet.",
+  "@sentWithQosTheBrokerHas": {
+    "placeholders": {
+      "qos": {
+        "type": "Object"
+      }
+    }
+  },
+  "acknowledgedByBroker": "Acknowledged by broker",
+  "theBrokerTookTheSelectAfter": "The broker took the message{value, select, none{} other{ after {value} ms}}. {noSubscribers, select, yes{It reported that nobody is subscribed to this topic. } other{}}This does not tell whether a device received or acted on it, and brokers may acknowledge messages they then drop.",
+  "@theBrokerTookTheSelectAfter": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      },
+      "noSubscribers": {
+        "type": "String"
+      }
+    }
+  },
+  "reasonGiven": "Reason given: {reason}.",
+  "@reasonGiven": {
+    "placeholders": {
+      "reason": {
+        "type": "Object"
+      }
+    }
+  },
+  "noAnswerFromBroker": "No answer from broker",
+  "noAcknowledgementWithinSTheMessage": "No acknowledgement within {inSeconds} s. The message may still have arrived.",
+  "@noAcknowledgementWithinSTheMessage": {
+    "placeholders": {
+      "inSeconds": {
+        "type": "Object"
+      }
+    }
+  },
+  "outcomeUnknown": "Outcome unknown",
+  "theConnectionEndedBeforeTheBroker": "The connection ended before the broker answered. The message may or may not have arrived. Check the topic before sending it again.",
+  "publishingToProductionWithoutAskingLeft": "Publishing to production without asking, {value} left",
+  "@publishingToProductionWithoutAskingLeft": {
+    "placeholders": {
+      "value": {
+        "type": "Object"
+      }
+    }
+  },
+  "askAgain": "Ask again",
+  "automationsArePublishing": "{count} automations are publishing",
+  "@automationsArePublishing": {
+    "placeholders": {
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "stopAll": "Stop all",
+  "disconnectFrom": "Disconnect from {name}?",
+  "@disconnectFrom": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "automatedPublishingStops": "Automated publishing stops.",
+  "messageIsStillWaitingForThe": "{waiting, plural, =1{1 message is still waiting for the broker; its} other{{waiting} messages are still waiting for the broker; their}} outcome will be unknown.",
+  "@messageIsStillWaitingForThe": {
+    "placeholders": {
+      "waiting": {
+        "type": "num"
+      }
+    }
+  },
+  "theRecordingStaysOpenButReceives": "The recording stays open but receives nothing until you reconnect.",
+  "chartFromToLatestLowestHighest": "Chart from {time} to {time2}, latest {value}, lowest {first}, highest {first2}",
+  "@chartFromToLatestLowestHighest": {
+    "placeholders": {
+      "time": {
+        "type": "Object"
+      },
+      "time2": {
+        "type": "Object"
+      },
+      "value": {
+        "type": "Object"
+      },
+      "first": {
+        "type": "Object"
+      },
+      "first2": {
+        "type": "Object"
+      }
+    }
+  }
 }

@@ -3,296 +3,272 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../../core/formatters.dart';
 import '../../core/payload_codec.dart';
+import '../../core/topic_matcher.dart';
+import '../../core/formatters.dart';
+import '../../l10n/l10n.dart';
+import '../../models/connection_profile.dart';
 import '../../services/app_settings.dart';
 import '../../services/broker_session.dart';
-import '../../services/exporter.dart';
 import '../../services/keep_alive.dart';
+import '../../services/mqtt_transport.dart';
+import '../../services/profile_store.dart';
 import '../../services/session_manager.dart';
-import '../../core/topic_matcher.dart';
 import '../theme.dart';
-import '../../l10n/l10n.dart';
 import '../widgets/common.dart';
+import '../widgets/publish_safety.dart';
+import 'alerts_screen.dart';
+import 'dashboard_tab.dart';
+import 'diagnostics_screen.dart';
 import 'profile_editor_screen.dart';
-import 'map_screen.dart';
 import 'publish_tab.dart';
-import 'quiet_topics_screen.dart';
-import 'responders_screen.dart';
-import 'stats_tab.dart';
-import 'table_screen.dart';
 import 'stream_tab.dart';
 import 'subscriptions_screen.dart';
+import 'tools_tab.dart';
 import 'topic_tree_tab.dart';
-import 'alerts_screen.dart';
-import 'baselines_screen.dart';
-import 'checks_screen.dart';
-import 'compare_screen.dart';
-import 'dashboard_tab.dart';
-import 'decoders_screen.dart';
-import 'devices_screen.dart';
-import 'diagnostics_screen.dart';
+
+/// Positions of the workspace destinations.
+abstract final class WorkspaceTab {
+  static const topics = 0;
+  static const stream = 1;
+  static const publish = 2;
+  static const dashboard = 3;
+  static const tools = 4;
+}
+
+/// Opens the workspace of [session], on [tab] or where it was left.
+Future<void> openWorkspace(
+  BuildContext context,
+  BrokerSession session, {
+  int? tab,
+  bool replace = false,
+}) {
+  final route = MaterialPageRoute<void>(
+    settings: RouteSettings(name: _routeName(session)),
+    builder: (_) => SessionScreen(session: session, initialTab: tab),
+  );
+  final nav = Navigator.of(context);
+  return replace ? nav.pushReplacement(route) : nav.push(route);
+}
+
+String _routeName(BrokerSession s) => 'workspace/${s.profile.id}';
+
+/// Returns to the workspace of [session] from a screen above it, or opens it
+/// when there is none. Call after changing `session.view`.
+void returnToWorkspace(BuildContext context, BrokerSession session) {
+  final nav = Navigator.of(context);
+  var found = false;
+  nav.popUntil((r) {
+    if (r.settings.name == _routeName(session)) found = true;
+    return found || r.isFirst;
+  });
+  if (!found) {
+    nav.push(
+      MaterialPageRoute<void>(
+        settings: RouteSettings(name: _routeName(session)),
+        builder: (_) => SessionScreen(session: session),
+      ),
+    );
+  }
+}
 
 /// The main workspace for one broker connection.
 class SessionScreen extends StatefulWidget {
-  const SessionScreen({super.key, required this.session, this.initialTab = 0});
+  const SessionScreen({super.key, required this.session, this.initialTab});
   final BrokerSession session;
 
-  /// 0 topics, 1 stream, 2 publish, 3 dashboard, 4 stats.
-  final int initialTab;
+  /// A [WorkspaceTab]; null continues where the workspace was left.
+  final int? initialTab;
 
-  static const dashboardTab = 3;
+  static const dashboardTab = WorkspaceTab.dashboard;
 
   @override
   State<SessionScreen> createState() => _SessionScreenState();
 }
 
 class _SessionScreenState extends State<SessionScreen> {
-  late int _tab = widget.initialTab;
   final _contentKey = GlobalKey();
 
   BrokerSession get session => widget.session;
 
   @override
+  void initState() {
+    super.initState();
+    if (widget.initialTab case final t?) session.view.tab = t;
+    session.view.addListener(_viewChanged);
+  }
+
+  @override
+  void dispose() {
+    session.view.removeListener(_viewChanged);
+    super.dispose();
+  }
+
+  void _viewChanged() => setState(() {});
+
+  @override
   Widget build(BuildContext context) {
+    final view = session.view;
+    final size = MediaQuery.sizeOf(context);
+    // Phones on their side have no height to spare for a bar at the bottom.
+    final wide = isWide(context) || size.height < 480 && size.width > 560;
+    final canPause =
+        !session.isReplay &&
+        (view.tab == WorkspaceTab.topics || view.tab == WorkspaceTab.stream);
+
+    final onPublish =
+        view.tab == WorkspaceTab.publish &&
+        !session.isReplay &&
+        !session.readOnly;
+    final strips = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // What comes and goes by itself is on top, so that the
+        // buttons below it stay where they are.
+        ListenableBuilder(
+          listenable: session,
+          builder: (context, _) => _ConnectionStrip(session: session),
+        ),
+        if (canPause && view.pausedAt != null)
+          StatusStrip(
+            icon: Icons.pause,
+            color: Theme.of(context).colorScheme.primary,
+            text: l10n.pausedAtStillReceiving(
+              Fmt.time(view.pausedAt!, millis: false),
+            ),
+            action: TextButton(
+              onPressed: view.resume,
+              child: Text(l10n.resume),
+            ),
+          ),
+        if (!session.isReplay) ...[
+          UnlockedBar(session: session),
+          AutomationBar(session: session),
+          _RecordingStrip(session: session),
+        ],
+      ],
+    );
     final tabs = [
       TopicTreeTab(session: session),
       StreamTab(session: session),
-      PublishTab(session: session),
+      PublishTab(session: session, strips: onPublish ? strips : null),
       DashboardTab(session: session),
-      StatsTab(session: session),
+      ToolsTab(session: session),
     ];
-
-    final wide = isWide(context);
-    final Widget content = Column(
+    final Widget content = IndexedStack(
+      index: view.tab,
       children: [
-        ListenableBuilder(
-          listenable: session,
-          builder: (context, _) => _ConnectionBanner(session: session),
-        ),
-        ListenableBuilder(
-          listenable: session,
-          builder: (context, _) {
-            final r = session.recording;
-            if (r == null) return const SizedBox.shrink();
-            return Container(
-              width: double.infinity,
-              color: AppTheme.danger.withValues(alpha: 0.14),
-              padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.fiber_manual_record,
-                    size: 12,
-                    color: AppTheme.danger,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Recording ${r.filter == '#' ? '' : '${r.filter} '}· '
-                      '${r.messages} messages · '
-                      '${PayloadCodec.formatBytes(r.bytes)}',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
-        ),
-        Expanded(
-          child: IndexedStack(
-            index: _tab,
-            children: [
-              // Hidden tabs stop rebuilding on every incoming message.
-              for (var i = 0; i < tabs.length; i++)
-                TickerMode(enabled: i == _tab, child: tabs[i]),
-            ],
-          ),
-        ),
+        // Hidden tabs stop rebuilding on every incoming message.
+        for (var i = 0; i < tabs.length; i++)
+          TickerMode(enabled: i == view.tab, child: tabs[i]),
       ],
     );
+
     return KeepScreenOn(
       enabled: context.select<AppSettings, bool>((s) => s.keepScreenOn),
       child: Scaffold(
         appBar: AppBar(
           titleSpacing: 0,
-          title: ListenableBuilder(
-            listenable: session,
-            builder: (context, _) => _Title(session: session),
-          ),
+          toolbarHeight: size.height < 480 ? 48 : null,
+          title: BrokerTitle(session: session),
           actions: [
-            ListenableBuilder(
-              listenable: session,
-              builder: (context, _) {
-                final unseen = session.unseenAlerts;
-                return IconButton(
-                  tooltip: 'Alerts',
-                  icon: Badge(
-                    isLabelVisible: unseen > 0,
-                    label: Text('$unseen'),
-                    child: Icon(
-                      session.alertRules.any((r) => r.enabled)
-                          ? Icons.notifications_active_outlined
-                          : Icons.notifications_none,
-                    ),
-                  ),
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => AlertsScreen(
-                        session: session,
-                        initialTab: unseen > 0 ? 1 : 0,
-                      ),
-                    ),
-                  ),
-                );
-              },
-            ),
-            if (!session.isReplay)
-              ListenableBuilder(
-                listenable: session,
-                builder: (context, _) => IconButton(
-                  tooltip: session.isRecording
-                      ? 'Stop recording'
-                      : 'Record to file',
-                  icon: Icon(
-                    session.isRecording
-                        ? Icons.stop_circle_outlined
-                        : Icons.fiber_manual_record_outlined,
-                    color: session.isRecording ? AppTheme.danger : null,
-                  ),
-                  onPressed: _toggleRecording,
-                ),
-              ),
-            if (!session.isReplay)
+            _AlertsButton(session: session),
+            if (canPause)
               IconButton(
-                tooltip: 'Subscriptions',
-                icon: const Icon(Icons.filter_alt_outlined),
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => SubscriptionsScreen(session: session),
-                  ),
+                tooltip: view.pausedAt == null
+                    ? context.l10n.pauseView
+                    : context.l10n.resumeView,
+                icon: Icon(
+                  view.pausedAt == null ? Icons.pause : Icons.play_arrow,
                 ),
+                onPressed: () => view.pausedAt == null
+                    ? view.pause(session.stream)
+                    : view.resume(),
               ),
-            if (!session.isReplay)
-              ListenableBuilder(
-                listenable: session,
-                builder: (context, _) =>
-                    session.state == SessionState.disconnected
-                    ? IconButton(
-                        tooltip: 'Connect',
-                        icon: const Icon(
-                          Icons.power_settings_new,
-                          color: AppTheme.success,
-                        ),
-                        onPressed: session.connect,
-                      )
-                    : IconButton(
-                        tooltip: 'Disconnect',
-                        icon: const Icon(
-                          Icons.power_settings_new,
-                          color: AppTheme.danger,
-                        ),
-                        onPressed: session.disconnect,
-                      ),
-              ),
-            PopupMenuButton<String>(
-              onSelected: _onMenu,
-              itemBuilder: (_) => [
-                PopupMenuItem(
-                  value: 'export_json',
-                  child: Text(context.l10n.exportJson),
-                ),
-                PopupMenuItem(
-                  value: 'export_csv',
-                  child: Text(context.l10n.exportCsv),
-                ),
-                PopupMenuItem(
-                  value: 'clear',
-                  child: Text(context.l10n.clearAllData),
-                ),
-                PopupMenuItem(
-                  value: 'devices',
-                  child: Text(context.l10n.setUpDevices),
-                ),
-                PopupMenuItem(
-                  value: 'table',
-                  child: Text(context.l10n.tableView),
-                ),
-                PopupMenuItem(
-                  value: 'snapshots',
-                  child: Text(context.l10n.snapshots),
-                ),
-                PopupMenuItem(value: 'map', child: Text(context.l10n.mapView)),
-                PopupMenuItem(
-                  value: 'checks',
-                  child: Text(context.l10n.payloadChecks),
-                ),
-                PopupMenuItem(
-                  value: 'responders',
-                  child: Text(context.l10n.autoResponders),
-                ),
-                PopupMenuItem(
-                  value: 'quiet',
-                  child: Text(context.l10n.quietTopics),
-                ),
-                PopupMenuItem(
-                  value: 'compare',
-                  child: Text(context.l10n.compareTopics),
-                ),
-                PopupMenuItem(
-                  value: 'decoders',
-                  child: Text(context.l10n.payloadDecoders),
-                ),
-                PopupMenuItem(
-                  value: 'edit',
-                  child: Text(context.l10n.editConnection),
-                ),
-              ],
-            ),
+            if (!session.isReplay) _WorkspaceMenu(session: session),
           ],
         ),
         // Always a Row (rail only when wide) so the tabs' state survives
         // rotating or resizing across the tablet breakpoint.
-        body: Row(
-          children: [
-            if (wide) ...[
-              NavigationRail(
-                selectedIndex: _tab,
-                onDestinationSelected: (i) => setState(() => _tab = i),
-                labelType: NavigationRailLabelType.all,
-                destinations: [
-                  for (final (icon, selected, label) in _destinations(context))
-                    NavigationRailDestination(
-                      icon: Icon(icon),
-                      selectedIcon: Icon(selected),
-                      label: Text(label),
+        body: SafeArea(
+          top: false,
+          bottom: false,
+          child: Row(
+            children: [
+              if (wide) ...[
+                LayoutBuilder(
+                  builder: (context, box) => SingleChildScrollView(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(minHeight: box.maxHeight),
+                      child: IntrinsicHeight(
+                        child: NavigationRail(
+                          selectedIndex: view.tab,
+                          onDestinationSelected: (i) => view.tab = i,
+                          labelType: NavigationRailLabelType.all,
+                          destinations: [
+                            for (final (icon, selected, label) in _destinations(
+                              context,
+                            ))
+                              NavigationRailDestination(
+                                icon: Icon(icon),
+                                selectedIcon: Icon(selected),
+                                label: Text(label),
+                              ),
+                          ],
+                        ),
+                      ),
                     ),
-                ],
+                  ),
+                ),
+                const VerticalDivider(width: 1),
+              ],
+              Expanded(
+                child: KeyedSubtree(key: _contentKey, child: content),
               ),
-              const VerticalDivider(width: 1),
             ],
-            Expanded(
-              child: KeyedSubtree(key: _contentKey, child: content),
-            ),
+          ),
+        ),
+        // Everything about the state of the connection stands at the bottom:
+        // within reach, and without pushing the page down when it appears.
+        bottomNavigationBar: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (!onPublish) SafeArea(top: false, bottom: wide, child: strips),
+            if (!wide)
+              MediaQuery.withClampedTextScaling(
+                // Five labels share the width; larger text would wrap inside
+                // the words. The icons carry tooltips and semantics.
+                maxScaleFactor: 1.2,
+                child: NavigationBarTheme(
+                  data: NavigationBarTheme.of(context).copyWith(
+                    labelTextStyle: WidgetStateProperty.resolveWith((states) {
+                      final style = NavigationBarTheme.of(context)
+                          .labelTextStyle
+                          ?.resolve(states);
+                      final scale = MediaQuery.textScalerOf(context).scale(1);
+                      return size.width >= 360 * scale.clamp(1, 1.2)
+                          ? style
+                          : style?.copyWith(fontSize: 10);
+                    }),
+                  ),
+                  child: NavigationBar(
+                    selectedIndex: view.tab,
+                    onDestinationSelected: (i) => view.tab = i,
+                    destinations: [
+                      for (final (icon, selected, label) in _destinations(
+                        context,
+                      ))
+                        NavigationDestination(
+                          icon: Icon(icon),
+                          selectedIcon: Icon(selected),
+                          label: label,
+                        ),
+                    ],
+                  ),
+                ),
+              ),
           ],
         ),
-        bottomNavigationBar: wide
-            ? null
-            : NavigationBar(
-                selectedIndex: _tab,
-                onDestinationSelected: (i) => setState(() => _tab = i),
-                destinations: [
-                  for (final (icon, selected, label) in _destinations(context))
-                    NavigationDestination(
-                      icon: Icon(icon),
-                      selectedIcon: Icon(selected),
-                      label: label,
-                    ),
-                ],
-              ),
       ),
     );
   }
@@ -301,209 +277,428 @@ class _SessionScreenState extends State<SessionScreen> {
     BuildContext context,
   ) => [
     (Icons.account_tree_outlined, Icons.account_tree, context.l10n.tabTopics),
-    (Icons.stream_outlined, Icons.stream, context.l10n.tabStream),
+    (
+      Icons.format_list_bulleted,
+      Icons.format_list_bulleted,
+      context.l10n.tabStream,
+    ),
     (Icons.send_outlined, Icons.send, context.l10n.tabPublish),
     (Icons.dashboard_outlined, Icons.dashboard, context.l10n.tabDashboard),
-    (Icons.insights_outlined, Icons.insights, context.l10n.tabStats),
+    (Icons.handyman_outlined, Icons.handyman, context.l10n.tabTools),
   ];
-
-  Future<void> _toggleRecording() async {
-    if (session.isRecording) {
-      final info = await session.stopRecording();
-      if (mounted && info != null) {
-        showSnack(context, 'Saved ${info.messages} messages to ${info.name}');
-      }
-      return;
-    }
-    final dir = context.read<SessionManager>().recordingsDir;
-    if (dir == null) return;
-    final filter = TextEditingController(text: '#');
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => DisposeWith(
-        controllers: [filter],
-        child: AlertDialog(
-          title: const Text('Record to file'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Every message received or published is written to a file on '
-                'this device until you stop (max 200 MB). Open recordings from '
-                'the connections screen.',
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: filter,
-                decoration: const InputDecoration(
-                  labelText: 'Only topics matching',
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Start'),
-            ),
-          ],
-        ),
-      ),
-    );
-    final f = filter.text.trim().isEmpty ? '#' : filter.text.trim();
-    if (ok != true || !mounted) return;
-    final err = TopicMatcher.validateFilter(f);
-    if (err != null) {
-      showSnack(context, err, error: true);
-      return;
-    }
-    await session.startRecording(dir, filter: f);
-  }
-
-  Future<void> _onMenu(String v) async {
-    switch (v) {
-      case 'export_json':
-      case 'export_csv':
-        if (session.streamLength == 0) {
-          showSnack(context, 'No messages to export');
-          return;
-        }
-        await Exporter.share(
-          session.stream.toList(),
-          format: v == 'export_json' ? ExportFormat.json : ExportFormat.csv,
-          name: session.profile.name,
-        );
-      case 'clear':
-        final settings = context.read<AppSettings>();
-        if (settings.confirmDestructive &&
-            !await confirm(
-              context,
-              title: 'Clear all data?',
-              message:
-                  'Removes all topics, messages and statistics for this session. '
-                  'Nothing is deleted on the broker.',
-              confirmLabel: 'Clear',
-              destructive: true,
-            )) {
-          return;
-        }
-        session.clearData();
-      case 'devices':
-        await Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => DevicesScreen(session: session)),
-        );
-      case 'table':
-        await Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => TableScreen(session: session)),
-        );
-      case 'snapshots':
-        await Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => BaselinesScreen(session: session)),
-        );
-      case 'map':
-        await Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => MapScreen(session: session)),
-        );
-      case 'checks':
-        await Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => ChecksScreen(session: session)),
-        );
-      case 'responders':
-        await Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => RespondersScreen(session: session)),
-        );
-      case 'quiet':
-        await Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => QuietTopicsScreen(session: session),
-          ),
-        );
-      case 'compare':
-        await Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => CompareScreen(session: session)),
-        );
-      case 'decoders':
-        await Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => DecodersScreen(session: session)),
-        );
-      case 'edit':
-        await Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => ProfileEditorScreen(profile: session.profile),
-          ),
-        );
-        if (mounted && session.isConnected) {
-          showSnack(context, 'Reconnect to apply connection changes');
-        }
-    }
-  }
 }
 
-class _Title extends StatelessWidget {
-  const _Title({required this.session});
+/// Broker name and state. Tapping it lists the other brokers.
+class BrokerTitle extends StatelessWidget {
+  const BrokerTitle({super.key, required this.session});
   final BrokerSession session;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(
-          session.profile.name,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.titleMedium?.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        Row(
+    return ListenableBuilder(
+      listenable: session,
+      builder: (context, _) {
+        final p = session.profile;
+        final state = [
+          if (session.isReplay) l10n.recording else stateLabel(session.state),
+          if (p.isDemo) l10n.simulated,
+        ].join(' · ');
+        final small = MediaQuery.sizeOf(context).width < 420;
+        final color = session.production
+            ? context.colors.danger
+            : theme.colorScheme.onSurfaceVariant;
+        final style = theme.textTheme.bodySmall?.copyWith(
+          color: color,
+          fontWeight: session.production ? FontWeight.w600 : null,
+        );
+        final column = Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            StatusDot(state: session.state, size: 7),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                session.isConnected
-                    ? session.profile.uri
-                    : stateLabel(session.state),
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    p.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleMedium,
+                  ),
                 ),
+                if (!session.isReplay)
+                  Icon(
+                    Icons.arrow_drop_down,
+                    size: 20,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+              ],
+            ),
+            // Protection and state must both be readable, also on a small
+            // screen: smaller rather than cut off.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Row(
+                children: [
+                  StatusDot(state: session.state, size: 8),
+                  const SizedBox(width: 6),
+                  if (session.production)
+                    Text('${l10n.production} · ', style: style),
+                  if (session.readOnly)
+                    small
+                        ? Padding(
+                            padding: const EdgeInsetsDirectional.only(end: 4),
+                            child: Icon(
+                              Icons.lock_outline,
+                              size: 13,
+                              color: color,
+                              semanticLabel: l10n.readOnly,
+                            ),
+                          )
+                        : Text('${l10n.readOnly} · ', style: style),
+                  Text(state, style: style),
+                ],
               ),
             ),
           ],
-        ),
-      ],
+        );
+        // The app bar has a fixed height; keep both lines inside it.
+        final title = MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.35,
+          child: column,
+        );
+        if (session.isReplay) return title;
+        return Semantics(
+          button: true,
+          hint: context.l10n.switchBroker,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(Corner.control),
+            onTap: () => showBrokerSwitcher(context, session),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+              child: title,
+            ),
+          ),
+        );
+      },
     );
   }
 }
 
-/// Shows errors and reconnect countdowns under the app bar.
-class _ConnectionBanner extends StatefulWidget {
-  const _ConnectionBanner({required this.session});
+/// Bottom sheet with every connection; the current one stays connected when
+/// switching.
+Future<void> showBrokerSwitcher(
+  BuildContext context,
+  BrokerSession current,
+) async {
+  final manager = context.read<SessionManager>();
+  final profiles = context.read<ProfileStore>().profiles;
+  final picked = await showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (ctx) => ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(ctx).height * 0.7,
+      ),
+      child: ListView(
+        shrinkWrap: true,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  current.profile.name,
+                  style: Theme.of(ctx).textTheme.titleMedium,
+                ),
+                const SizedBox(height: 2),
+                SelectableText(
+                  current.profile.uri,
+                  style: AppTheme.mono(
+                    ctx,
+                    size: 13,
+                    color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                ConnectionFlags(session: current),
+              ],
+            ),
+          ),
+          const Divider(),
+          for (final p in profiles)
+            if (p.id != current.profile.id)
+              ListTile(
+                leading: SizedBox(
+                  width: 24,
+                  child: Center(
+                    child: StatusDot(
+                      state:
+                          manager.existing(p.id)?.state ??
+                          SessionState.disconnected,
+                    ),
+                  ),
+                ),
+                title: Text(p.name, maxLines: 2),
+                subtitle: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(p.uri, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    ProfileFlags(profile: p),
+                  ],
+                ),
+                onTap: () => Navigator.pop(ctx, p.id),
+              ),
+          ListTile(
+            leading: const Icon(Icons.list),
+            title: Text(ctx.l10n.allConnections),
+            onTap: () => Navigator.pop(ctx, ''),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (picked == null || !context.mounted) return;
+  if (picked.isEmpty) {
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    return;
+  }
+  final profile = context.read<ProfileStore>().byId(picked);
+  if (profile == null) return;
+  final next = manager.sessionFor(profile);
+  if (next.state == SessionState.disconnected) next.connect();
+  await openWorkspace(context, next, replace: true);
+}
+
+class _AlertsButton extends StatelessWidget {
+  const _AlertsButton({required this.session});
   final BrokerSession session;
 
   @override
-  State<_ConnectionBanner> createState() => _ConnectionBannerState();
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: session,
+    builder: (context, _) {
+      // Alerts live under Tools; the app bar only speaks up when one fired.
+      final unseen = session.unseenAlerts;
+      if (unseen == 0) return const SizedBox.shrink();
+      return IconButton(
+        tooltip: l10n.newAlertNewAlerts(unseen),
+        icon: Badge(
+          label: Text(unseen > 99 ? '99+' : '$unseen'),
+          child: const Icon(Icons.notifications_active_outlined),
+        ),
+        onPressed: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => AlertsScreen(session: session, initialTab: 1),
+          ),
+        ),
+      );
+    },
+  );
 }
 
-class _ConnectionBannerState extends State<_ConnectionBanner> {
+class _WorkspaceMenu extends StatelessWidget {
+  const _WorkspaceMenu({required this.session});
+  final BrokerSession session;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<String>(
+      onSelected: (v) => _run(context, v),
+      itemBuilder: (_) => [
+        session.state == SessionState.disconnected
+            ? PopupMenuItem(value: 'connect', child: Text(context.l10n.connect))
+            : PopupMenuItem(
+                value: 'disconnect',
+                child: Text(context.l10n.disconnect),
+              ),
+        PopupMenuItem(
+          value: 'subscriptions',
+          child: Text(context.l10n.subscriptions),
+        ),
+        PopupMenuItem(
+          value: 'record',
+          child: Text(
+            session.isRecording
+                ? context.l10n.stopRecording
+                : context.l10n.startRecording,
+          ),
+        ),
+        if (!session.profile.isDemo)
+          PopupMenuItem(
+            value: 'edit',
+            child: Text(context.l10n.editConnection),
+          ),
+        const PopupMenuDivider(),
+        PopupMenuItem(value: 'clear', child: Text(context.l10n.clearAllData)),
+      ],
+    );
+  }
+
+  Future<void> _run(BuildContext context, String v) async {
+    switch (v) {
+      case 'connect':
+        await session.connect();
+      case 'disconnect':
+        await disconnectSafely(context, session);
+      case 'subscriptions':
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => SubscriptionsScreen(session: session),
+          ),
+        );
+      case 'record':
+        await toggleRecording(context, session);
+      case 'edit':
+        final saved = await Navigator.push<ConnectionProfile>(
+          context,
+          MaterialPageRoute(
+            builder: (_) => ProfileEditorScreen(profile: session.profile),
+          ),
+        );
+        // It failed with the old settings; the new ones deserve a try.
+        if (saved != null &&
+            session.state == SessionState.disconnected &&
+            session.error != null) {
+          await session.connect();
+        }
+      case 'clear':
+        final settings = context.read<AppSettings>();
+        if (settings.confirmDestructive &&
+            !await confirm(
+              context,
+              title: l10n.clearAllData2,
+              message: l10n.removesTheTopicsMessagesAndStatistics,
+              confirmLabel: l10n.clear,
+              destructive: true,
+            )) {
+          return;
+        }
+        session.clearData();
+    }
+  }
+}
+
+/// Starts (after asking which topics) or stops recording.
+Future<void> toggleRecording(
+  BuildContext context,
+  BrokerSession session,
+) async {
+  if (session.isRecording) {
+    final info = await session.stopRecording();
+    if (context.mounted && info != null) {
+      showSnack(context, l10n.savedMessageMessagesFindThemUnder(info.messages));
+    }
+    return;
+  }
+  final dir = context.read<SessionManager>().recordingsDir;
+  if (dir == null) return;
+  final filter = TextEditingController(text: '#');
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => DisposeWith(
+      controllers: [filter],
+      child: AlertDialog(
+        title: Text(l10n.startRecording),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(l10n.writesEveryMessageToAFile),
+              const SizedBox(height: 16),
+              TextField(
+                controller: filter,
+                autocorrect: false,
+                decoration: InputDecoration(labelText: l10n.onlyTopicsMatching),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(l10n.start),
+          ),
+        ],
+      ),
+    ),
+  );
+  final f = filter.text.trim().isEmpty ? '#' : filter.text.trim();
+  if (ok != true || !context.mounted) return;
+  final err = TopicMatcher.validateFilter(f);
+  if (err != null) {
+    showSnack(context, err, error: true);
+    return;
+  }
+  try {
+    await session.startRecording(dir, filter: f);
+  } catch (e) {
+    if (context.mounted) {
+      showSnack(context, l10n.couldNotStartRecording(e), error: true);
+    }
+  }
+}
+
+class _RecordingStrip extends StatelessWidget {
+  const _RecordingStrip({required this.session});
+  final BrokerSession session;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: session,
+    builder: (context, _) {
+      final r = session.recording;
+      if (r == null) {
+        final ended = session.notice;
+        if (ended == null) return const SizedBox.shrink();
+        return StatusStrip(
+          icon: Icons.error_outline,
+          color: context.colors.warning,
+          text: ended,
+          action: TextButton(
+            onPressed: session.dismissNotice,
+            child: const Text('OK'),
+          ),
+        );
+      }
+      return StatusStrip(
+        icon: Icons.fiber_manual_record,
+        color: context.colors.danger,
+        text: l10n.recordingMessageMessages(
+          r.filter == '#' ? '' : '${r.filter} ',
+          r.messages,
+          PayloadCodec.formatBytes(r.bytes),
+        ),
+        action: TextButton(
+          onPressed: () => toggleRecording(context, session),
+          child: Text(l10n.stop),
+        ),
+      );
+    },
+  );
+}
+
+/// Connection problems and what to do about them.
+class _ConnectionStrip extends StatefulWidget {
+  const _ConnectionStrip({required this.session});
+  final BrokerSession session;
+
+  @override
+  State<_ConnectionStrip> createState() => _ConnectionStripState();
+}
+
+class _ConnectionStripState extends State<_ConnectionStrip> {
   Timer? _ticker;
 
   @override
@@ -526,79 +721,109 @@ class _ConnectionBannerState extends State<_ConnectionBanner> {
   Widget build(BuildContext context) {
     final s = widget.session;
     final theme = Theme.of(context);
-    String? text;
-    Color color = AppTheme.warning;
-    Widget? action;
+    Widget button(String label, VoidCallback onPressed) =>
+        TextButton(onPressed: onPressed, child: Text(label));
+    void edit() => Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ProfileEditorScreen(profile: s.profile),
+      ),
+    );
 
-    if (s.state == SessionState.reconnecting) {
-      final at = s.nextReconnectAt;
-      final secs = at == null
-          ? null
-          : (at.difference(DateTime.now()).inMilliseconds / 1000).ceil();
-      text = secs == null || secs <= 0
-          ? 'Reconnecting…'
-          : 'Connection lost. Retrying in ${secs}s';
-      if (s.error != null) text = '$text · ${s.error}';
-      action = TextButton(
-        onPressed: s.reconnectNow,
-        child: const Text('Retry now'),
+    if (s.isReplay) {
+      return StatusStrip(
+        icon: Icons.history,
+        color: theme.colorScheme.outline,
+        text: l10n.recordingWithMessageMessagesNotConnected(s.streamLength),
       );
-    } else if (s.state == SessionState.disconnected && s.error != null) {
-      text = s.error;
-      color = AppTheme.danger;
-      action = Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TextButton(
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => DiagnosticsScreen(profile: s.profile),
-              ),
-            ),
-            child: const Text('Diagnose'),
-          ),
-          TextButton(onPressed: s.connect, child: const Text('Retry')),
-        ],
-      );
-    } else if (s.isReplay) {
-      text = 'Recording · ${s.streamLength} messages (offline)';
-      color = AppTheme.outgoing;
-    } else if (s.state == SessionState.disconnected) {
-      text = 'Offline — showing data from the last session';
-      color = theme.colorScheme.outline;
-      action = TextButton(onPressed: s.connect, child: const Text('Connect'));
     }
-
-    return AnimatedSize(
-      duration: const Duration(milliseconds: 200),
-      child: text == null
-          ? const SizedBox(width: double.infinity)
-          : Container(
-              width: double.infinity,
-              color: color.withValues(alpha: 0.14),
-              padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
-              child: Row(
-                children: [
-                  Icon(Icons.info_outline, size: 16, color: color),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      text,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodySmall,
+    if (s.connectionOutdated) {
+      return StatusStrip(
+        icon: Icons.settings_ethernet,
+        color: theme.colorScheme.primary,
+        text: l10n.theChangedConnectionSettingsApplyAfter,
+        action: button(l10n.reconnect, s.reconnectWithNewSettings),
+      );
+    }
+    if (s.isBehind) {
+      return StatusStrip(
+        icon: Icons.speed,
+        color: context.colors.warning,
+        text: l10n.moreMessagesArriveThanThisDevice,
+      );
+    }
+    if (s.state != SessionState.connected && s.keepsDropping) {
+      return StatusStrip(
+        icon: Icons.people_outline,
+        color: context.colors.warning,
+        text: s.clientIdTaken
+            ? l10n.anotherClientConnectedWithTheClient(
+                s.connectedClientId ?? '',
+              )
+            : l10n.theBrokerKeepsClosingThisConnection(
+                s.connectedClientId ?? '',
+              ),
+        action: button(l10n.useANewId, s.useNewClientId),
+      );
+    }
+    switch (s.state) {
+      case SessionState.connected:
+      case SessionState.connecting:
+        return const SizedBox(width: double.infinity);
+      case SessionState.reconnecting:
+        final at = s.nextReconnectAt;
+        final secs = at == null
+            ? 0
+            : (at.difference(DateTime.now()).inMilliseconds / 1000).ceil();
+        return StatusStrip(
+          icon: Icons.sync_problem,
+          color: context.colors.warning,
+          text:
+              '${secs <= 0 ? l10n.reconnecting : l10n.connectionLostCouldNotConnectTrying(s.offlineSince == null ? 'no' : 'yes', secs)}'
+              '${s.error == null ? '' : ' ${s.error}'}',
+          action: button(l10n.now, s.reconnectNow),
+        );
+      case SessionState.disconnected:
+        if (s.error case final error?) {
+          return StatusStrip(
+            icon: Icons.error_outline,
+            color: context.colors.danger,
+            text: '$error${_advice(s.failure)}',
+            action: Wrap(
+              children: [
+                if (s.failure == ConnectFailure.authentication ||
+                    s.failure == ConnectFailure.clientId)
+                  button(l10n.edit, edit)
+                else if (!s.profile.isDemo)
+                  button(
+                    l10n.diagnose,
+                    () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => DiagnosticsScreen(profile: s.profile),
+                      ),
                     ),
                   ),
-                  ?action,
-                ],
-              ),
+                button(l10n.retry, s.connect),
+              ],
             ),
-    );
+          );
+        }
+        return StatusStrip(
+          icon: Icons.cloud_off_outlined,
+          color: theme.colorScheme.outline,
+          text: s.tree.topicCount == 0
+              ? l10n.notConnected2
+              : l10n.notConnectedShowingTheLastValues,
+          action: button(l10n.connect, s.connect),
+        );
+    }
   }
-}
 
-/// Human friendly session summary used in several tabs.
-String sessionSummary(BrokerSession s) =>
-    '${Fmt.compact(s.tree.topicCount)} topics · '
-    '${Fmt.compact(s.stats.messagesIn)} received';
+  static String _advice(ConnectFailure? f) => switch (f) {
+    ConnectFailure.authentication => l10n.checkTheUsernameAndPasswordSome,
+    ConnectFailure.clientId => l10n.tryAnotherClientId,
+    ConnectFailure.protocol => l10n.tryTheOtherMqttVersion,
+    _ => '',
+  };
+}

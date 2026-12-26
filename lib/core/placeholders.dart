@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import '../l10n/l10n.dart';
+
 /// Remembers generator state between sends (random walks), so values
 /// evolve smoothly. Keep one per repeating publisher or sequence run.
 class PlaceholderState {
@@ -22,10 +24,9 @@ class Placeholders {
   static final _rand = Random();
 
   /// Help text listing what is supported.
-  static const help =
-      'Placeholders: {{counter}} {{timestamp}} {{iso}} {{uuid}} '
-      '{{random:0:10}} {{randomInt:1:6}} {{sine:60:18:25}} '
-      '{{ramp:30:0:100}} {{walk:50:1:0:100}} {{choice:on|off}} {{bool}}';
+  static String get help => l10n.placeholders(
+    '{{counter}} {{timestamp}} {{iso}} {{uuid}} {{random:0:10}} {{randomInt:1:6}} {{sine:60:18:25}} {{ramp:30:0:100}} {{walk:50:1:0:100}} {{choice:on|off}} {{bool}}',
+  );
 
   static String expand(
     String input, {
@@ -49,7 +50,7 @@ class Placeholders {
         case 'unix':
           return '${t.millisecondsSinceEpoch ~/ 1000}';
         case 'iso':
-          return t.toIso8601String();
+          return t.toUtc().toIso8601String();
         case 'counter':
           return '$counter';
         case 'random':

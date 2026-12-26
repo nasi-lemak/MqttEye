@@ -1,13 +1,25 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../models/connection_profile.dart';
 import '../../services/diagnostics.dart';
+import '../../services/session_manager.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'profile_editor_screen.dart';
+import '../../l10n/l10n.dart';
 
 /// Step-by-step connection check with explanations.
 class DiagnosticsScreen extends StatefulWidget {
-  const DiagnosticsScreen({super.key, required this.profile, this.diagnostics});
+  const DiagnosticsScreen({
+    super.key,
+    required this.profile,
+    this.diagnostics,
+    this.fromEditor = false,
+  });
+
+  /// Opened from the editor, which is still there underneath.
+  final bool fromEditor;
 
   final ConnectionProfile profile;
 
@@ -20,7 +32,13 @@ class DiagnosticsScreen extends StatefulWidget {
 
 class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
   late final ConnectionDiagnostics _diag =
-      widget.diagnostics ?? ConnectionDiagnostics(widget.profile);
+      widget.diagnostics ??
+      ConnectionDiagnostics(
+        widget.profile,
+        clientIdInUse: () => context.read<SessionManager>().usesClientId(
+          widget.profile.clientId,
+        ),
+      );
 
   @override
   void initState() {
@@ -39,20 +57,31 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Connection check'),
+        title: Text(l10n.connectionCheck),
         actions: [
           ListenableBuilder(
             listenable: _diag,
-            builder: (context, _) => IconButton(
-              tooltip: 'Copy report',
+            builder: (context, _) => PopupMenuButton<bool>(
+              tooltip: l10n.copyReport,
               icon: const Icon(Icons.copy_all_outlined),
-              onPressed: _diag.finished
-                  ? () => copyToClipboard(
-                      context,
-                      _diag.report(),
-                      what: 'Report copied',
-                    )
-                  : null,
+              enabled: _diag.finished,
+              onSelected: (full) => copyToClipboard(
+                context,
+                _diag.report(includeAddress: full),
+                what: full
+                    ? l10n.reportCopiedWithAddresses
+                    : l10n.reportCopiedAddressesHidden,
+              ),
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: false,
+                  child: Text(l10n.copyReportAddressesHidden),
+                ),
+                PopupMenuItem(
+                  value: true,
+                  child: Text(l10n.copyReportWithAddresses),
+                ),
+              ],
             ),
           ),
         ],
@@ -74,14 +103,45 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
+            ProfileFlags(
+              profile: widget.profile,
+              production: widget.profile.production,
+              readOnly: widget.profile.readOnly,
+            ),
             const SizedBox(height: 12),
-            if (_diag.finished) _Summary(passed: _diag.passed),
+            if (_diag.finished)
+              _Summary(
+                passed: _diag.passed,
+                inconclusive: _diag.inconclusive,
+                notPublished:
+                    widget.profile.readOnly || widget.profile.production,
+              ),
             for (final s in _diag.steps) _StepTile(step: s),
             const SizedBox(height: 16),
-            FilledButton.icon(
-              onPressed: _diag.running ? null : _diag.run,
-              icon: const Icon(Icons.refresh),
-              label: Text(_diag.running ? 'Checking…' : 'Run again'),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (_diag.finished && !_diag.passed && !_diag.inconclusive)
+                  FilledButton.icon(
+                    onPressed: () => widget.fromEditor
+                        ? Navigator.pop(context)
+                        : Navigator.pushReplacement(
+                            context,
+                            MaterialPageRoute<void>(
+                              builder: (_) =>
+                                  ProfileEditorScreen(profile: widget.profile),
+                            ),
+                          ),
+                    icon: const Icon(Icons.edit_outlined),
+                    label: Text(l10n.editConnection),
+                  ),
+                FilledButton.tonalIcon(
+                  onPressed: _diag.running ? null : _diag.run,
+                  icon: const Icon(Icons.refresh),
+                  label: Text(_diag.running ? l10n.checking : l10n.runAgain),
+                ),
+              ],
             ),
           ],
         ),
@@ -91,25 +151,51 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
 }
 
 class _Summary extends StatelessWidget {
-  const _Summary({required this.passed});
+  const _Summary({
+    required this.passed,
+    required this.inconclusive,
+    required this.notPublished,
+  });
+
+  /// The last step was left out.
+  final bool notPublished;
   final bool passed;
+  final bool inconclusive;
 
   @override
   Widget build(BuildContext context) {
-    final color = passed ? AppTheme.success : AppTheme.danger;
+    final color = inconclusive
+        ? context.colors.warning
+        : passed
+        ? context.colors.success
+        : context.colors.danger;
     return Card(
       color: color.withValues(alpha: 0.12),
       margin: const EdgeInsets.only(bottom: 12),
       child: ListTile(
         leading: Icon(
-          passed ? Icons.check_circle : Icons.error_outline,
+          inconclusive
+              ? Icons.warning_amber_rounded
+              : passed
+              ? Icons.check_circle
+              : Icons.error_outline,
           color: color,
         ),
-        title: Text(passed ? 'Connection works' : 'Connection failed'),
+        title: Text(
+          inconclusive
+              ? l10n.checkInconclusive
+              : passed
+              ? l10n.connectionWorks
+              : l10n.connectionFailed,
+        ),
         subtitle: Text(
-          passed
-              ? 'All checks passed. Warnings (if any) are listed below.'
-              : 'See the failed step below for what went wrong.',
+          inconclusive
+              ? l10n.checkInconclusiveDetail
+              : passed
+              ? (notPublished
+                    ? l10n.connectingWorksPublishingNotTried
+                    : l10n.allChecksPassedWarningsIfAny)
+              : l10n.seeTheFailedStepBelowFor,
         ),
       ),
     );
@@ -127,9 +213,12 @@ class _StepTile extends StatelessWidget {
     final (icon, color) = switch (step.status) {
       StepStatus.pending => (Icons.radio_button_unchecked, muted),
       StepStatus.running => (Icons.more_horiz, theme.colorScheme.primary),
-      StepStatus.ok => (Icons.check_circle, AppTheme.success),
-      StepStatus.warning => (Icons.warning_amber_rounded, AppTheme.warning),
-      StepStatus.failed => (Icons.cancel, AppTheme.danger),
+      StepStatus.ok => (Icons.check_circle, context.colors.success),
+      StepStatus.warning => (
+        Icons.warning_amber_rounded,
+        context.colors.warning,
+      ),
+      StepStatus.failed => (Icons.cancel, context.colors.danger),
       StepStatus.skipped => (Icons.remove_circle_outline, muted),
     };
     return Padding(

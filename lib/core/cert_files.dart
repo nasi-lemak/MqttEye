@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import '../l10n/l10n.dart';
+
 /// What a picked certificate/key file contains.
 class CertFileContents {
   CertFileContents({
@@ -57,9 +59,7 @@ class CertFiles {
         }
       }
       if (certs.isEmpty && keys.isEmpty) {
-        throw const FormatException(
-          'No certificate or private key found in the file',
-        );
+        throw FormatException(l10n.noCertificateOrPrivateKeyFound);
       }
       return CertFileContents(
         certificatesPem: certs.join('\n'),
@@ -81,7 +81,7 @@ class CertFiles {
       }
       return CertFileContents(pkcs12: bytes);
     }
-    throw const FormatException('Unrecognised certificate format');
+    throw FormatException(l10n.unrecognisedCertificateFormat);
   }
 
   /// Wraps DER [bytes] in a PEM block.

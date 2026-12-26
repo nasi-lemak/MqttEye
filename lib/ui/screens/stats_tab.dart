@@ -12,6 +12,7 @@ import '../../services/broker_session.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'topic_detail_screen.dart';
+import '../../l10n/l10n.dart';
 
 /// Live traffic statistics, broker info and the connection log.
 class StatsTab extends StatefulWidget {
@@ -67,11 +68,12 @@ class _StatsTabState extends State<StatsTab> {
                   children: [
                     StatusDot(state: session.state),
                     const SizedBox(width: 8),
-                    Text(
-                      stateLabel(session.state),
-                      style: theme.textTheme.titleMedium,
+                    Expanded(
+                      child: Text(
+                        stateLabel(session.state),
+                        style: theme.textTheme.titleMedium,
+                      ),
                     ),
-                    const Spacer(),
                     if (uptime != null)
                       Text(
                         Fmt.duration(uptime),
@@ -82,73 +84,76 @@ class _StatsTabState extends State<StatsTab> {
                   ],
                 ),
                 const SizedBox(height: 12),
-                _kv(context, 'Broker', session.profile.uri),
-                _kv(
-                  context,
-                  'Protocol',
-                  'MQTT ${session.profile.version.label}',
-                ),
+                _kv(context, l10n.broker, session.profile.uri),
+                _kv(context, l10n.protocol, 'MQTT ${session.version.label}'),
                 if (session.connectedClientId != null)
-                  _kv(context, 'Client ID', session.connectedClientId!),
+                  _kv(context, l10n.clientId, session.connectedClientId!),
                 if (s.latencyMs != null)
-                  _kv(context, 'Ping latency', '${s.latencyMs} ms'),
-                _kv(context, 'Reconnects', '${s.reconnects}'),
+                  _kv(context, l10n.pingLatency, '${s.latencyMs} ms'),
+                _kv(context, l10n.reconnects, '${s.reconnects}'),
               ],
             ),
           ),
         ),
         const SizedBox(height: 12),
-        GridView.count(
-          crossAxisCount: 3,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 10,
-          crossAxisSpacing: 10,
-          childAspectRatio: 1.35,
+        _TileGrid(
           children: [
             _tile(
               context,
-              'Received',
+              l10n.received,
               Fmt.compact(s.messagesIn),
               Icons.south_west,
-              AppTheme.success,
+              context.colors.success,
             ),
             _tile(
               context,
-              'Published',
+              l10n.published,
               Fmt.compact(s.messagesOut),
               Icons.north_east,
-              AppTheme.outgoing,
+              context.colors.outgoing,
             ),
             _tile(
               context,
-              'Topics',
+              l10n.tabTopics,
               Fmt.compact(session.tree.topicCount),
               Icons.account_tree_outlined,
               theme.colorScheme.primary,
             ),
             _tile(
               context,
-              'Data in',
+              l10n.dataIn,
               PayloadCodec.formatBytes(s.bytesIn),
               Icons.download,
-              AppTheme.success,
+              context.colors.success,
             ),
             _tile(
               context,
-              'Data out',
+              l10n.dataOut,
               PayloadCodec.formatBytes(s.bytesOut),
               Icons.upload,
-              AppTheme.outgoing,
+              context.colors.outgoing,
             ),
             _tile(
               context,
-              'Retained',
+              l10n.retained2,
               Fmt.compact(session.tree.retainedCount),
               Icons.inventory_2_outlined,
-              AppTheme.warning,
+              context.colors.warning,
             ),
           ],
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 8, 4, 0),
+          child: Text(
+            l10n.historyInMemoryOfAtMost(
+              PayloadCodec.formatBytes(session.tree.historyCost),
+              PayloadCodec.formatBytes(session.tree.maxHistoryCost),
+              session.tree.memoryTrims > 0 ? 'yes' : 'no',
+            ),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
         ),
         const SizedBox(height: 12),
         Card(
@@ -159,22 +164,25 @@ class _StatsTabState extends State<StatsTab> {
               children: [
                 Row(
                   children: [
-                    Text(
-                      'Messages / second',
-                      style: theme.textTheme.titleSmall,
+                    Expanded(
+                      child: Text(
+                        l10n.messagesPerSecond,
+                        style: theme.textTheme.titleSmall,
+                      ),
                     ),
-                    const Spacer(),
                     Text(
                       s.incomingRate(now).toStringAsFixed(1),
                       style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
                 ),
                 Text(
-                  '${PayloadCodec.formatBytes(s.bytesRate(now).round())}/s · '
-                  'peak ${Fmt.compact(history.fold<double>(0, max).round())} msg/s in last 60 s',
+                  l10n.sPeakMsgSInLast(
+                    PayloadCodec.formatBytes(s.bytesRate(now).round()),
+                    Fmt.compact(history.fold<double>(0, max).round()),
+                  ),
                   style: theme.textTheme.bodySmall,
                 ),
                 const SizedBox(height: 12),
@@ -184,9 +192,9 @@ class _StatsTabState extends State<StatsTab> {
           ),
         ),
         if (busiest.isNotEmpty) ...[
-          const SectionHeader(
-            'Busiest topics',
-            padding: EdgeInsets.fromLTRB(4, 20, 4, 8),
+          SectionHeader(
+            l10n.busiestTopics,
+            padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
           ),
           Card(
             child: Column(
@@ -203,7 +211,7 @@ class _StatsTabState extends State<StatsTab> {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 16,
-                        vertical: 8,
+                        vertical: 12,
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -243,20 +251,20 @@ class _StatsTabState extends State<StatsTab> {
         ],
         ..._brokerInfo(context),
         SectionHeader(
-          'Connection log',
+          l10n.connectionLog,
           padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
           trailing: TextButton(
             onPressed: session.clearEvents,
-            child: const Text('Clear'),
+            child: Text(l10n.clear),
           ),
         ),
         Card(
           child: Column(
             children: [
               if (session.events.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Text('No events'),
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(l10n.noEvents),
                 ),
               for (final e in session.events.toList().reversed.take(100))
                 Padding(
@@ -315,15 +323,12 @@ class _StatsTabState extends State<StatsTab> {
         Card(
           child: ListTile(
             leading: const Icon(Icons.dns_outlined),
-            title: const Text('See the broker\'s own statistics'),
-            subtitle: const Text(
-              r'Many brokers (Mosquitto, EMQX…) publish version, uptime, '
-              r'clients and load under $SYS, which "#" does not include.',
-            ),
+            title: Text(l10n.seeTheBrokersOwnStatistics),
+            subtitle: Text(l10n.manyBrokersMosquittoEmqxPublishVersion),
             trailing: FilledButton.tonal(
               onPressed: () =>
                   session.addSubscription(SubscriptionSpec(filter: r'$SYS/#')),
-              child: const Text('Subscribe'),
+              child: Text(l10n.subscribe),
             ),
           ),
         ),
@@ -373,40 +378,13 @@ class _StatsTabState extends State<StatsTab> {
   };
 
   Color _eventColor(EventLevel l, ThemeData theme) => switch (l) {
-    EventLevel.success => AppTheme.success,
-    EventLevel.warning => AppTheme.warning,
-    EventLevel.error => AppTheme.danger,
+    EventLevel.success => context.colors.success,
+    EventLevel.warning => context.colors.warning,
+    EventLevel.error => context.colors.danger,
     EventLevel.info => theme.colorScheme.outline,
   };
 
-  Widget _kv(BuildContext context, String k, String v) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 120,
-            child: Text(
-              k,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          Expanded(
-            child: SelectableText(
-              v,
-              style: theme.textTheme.bodySmall?.copyWith(
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _kv(BuildContext context, String k, String v) => FactRow(k, v);
 
   Widget _tile(
     BuildContext context,
@@ -418,31 +396,74 @@ class _StatsTabState extends State<StatsTab> {
     final theme = Theme.of(context);
     return Card(
       child: Padding(
-        padding: const EdgeInsets.all(10),
+        padding: const EdgeInsets.all(12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Icon(icon, size: 18, color: color),
+            const SizedBox(height: 6),
             FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
               child: Text(
                 value,
                 style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),
             Text(
               label,
-              style: theme.textTheme.labelSmall?.copyWith(
+              style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Equal columns whose rows are as tall as their tallest tile.
+class _TileGrid extends StatelessWidget {
+  const _TileGrid({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final scale = MediaQuery.textScalerOf(context).scale(10) / 10;
+    return LayoutBuilder(
+      builder: (context, box) {
+        final columns = box.maxWidth / scale < 280
+            ? 2
+            : box.maxWidth / scale > 700
+            ? 6
+            : 3;
+        return Column(
+          children: [
+            for (var i = 0; i < children.length; i += columns)
+              Padding(
+                padding: EdgeInsets.only(top: i == 0 ? 0 : 10),
+                child: IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var c = i; c < i + columns; c++) ...[
+                        if (c > i) const SizedBox(width: 10),
+                        Expanded(
+                          child: c < children.length
+                              ? children[c]
+                              : const SizedBox.shrink(),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }

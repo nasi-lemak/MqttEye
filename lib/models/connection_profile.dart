@@ -7,17 +7,23 @@ import 'dashboard.dart';
 import 'payload_check.dart';
 import 'publish_sequence.dart';
 import 'responder_rule.dart';
+import '../l10n/l10n.dart';
 
 /// Transport used to reach the broker.
 enum MqttProtocol {
-  tcp('mqtt://', 'TCP', 1883),
-  tls('mqtts://', 'TLS', 8883),
-  ws('ws://', 'WebSocket', 80),
-  wss('wss://', 'Secure WebSocket', 443);
+  tcp('mqtt://', 1883),
+  tls('mqtts://', 8883),
+  ws('ws://', 80),
+  wss('wss://', 443);
 
-  const MqttProtocol(this.scheme, this.label, this.defaultPort);
+  const MqttProtocol(this.scheme, this.defaultPort);
   final String scheme;
-  final String label;
+  String get label => switch (this) {
+    tcp => 'TCP',
+    tls => 'TLS',
+    ws => 'WebSocket',
+    wss => l10n.secureWebsocket,
+  };
   final int defaultPort;
 
   bool get isWebSocket => this == ws || this == wss;
@@ -26,11 +32,13 @@ enum MqttProtocol {
 
 /// How the client authenticates.
 enum AuthMode {
-  password('Username & password'),
-  azureSas('Azure IoT Hub SAS token');
+  password,
+  azureSas;
 
-  const AuthMode(this.label);
-  final String label;
+  String get label => switch (this) {
+    password => l10n.usernamePassword,
+    azureSas => l10n.azureIotHubSasToken,
+  };
 }
 
 enum MqttVersion {
@@ -43,12 +51,15 @@ enum MqttVersion {
 
 /// MQTT 5 "retain handling" subscription option.
 enum RetainHandling {
-  sendOnSubscribe('Send retained on subscribe'),
-  sendIfNew('Send retained only if new subscription'),
-  doNotSend('Never send retained');
+  sendOnSubscribe,
+  sendIfNew,
+  doNotSend;
 
-  const RetainHandling(this.label);
-  final String label;
+  String get label => switch (this) {
+    sendOnSubscribe => l10n.sendRetainedOnSubscribe,
+    sendIfNew => l10n.sendRetainedOnlyIfNewSubscription,
+    doNotSend => l10n.neverSendRetained,
+  };
 }
 
 /// A topic filter the client subscribes to.
@@ -185,9 +196,12 @@ class PublishTemplate {
 /// Everything needed to connect to a broker. Secrets (password, private key)
 /// are kept in secure storage and merged in by the profile store.
 class ConnectionProfile {
+  /// The name until a better one is known.
+  static String get newName => l10n.newConnection;
+
   ConnectionProfile({
     String? id,
-    this.name = 'New connection',
+    String? name,
     this.host = '',
     this.port = 1883,
     this.protocol = MqttProtocol.tcp,
@@ -228,7 +242,10 @@ class ConnectionProfile {
     List<PublishSequence>? sequences,
     this.color = 0xFF3F7CF4,
     this.lastConnected,
-  }) : id = id ?? _newId(),
+    this.readOnly = false,
+    this.production = false,
+  }) : name = name ?? newName,
+       id = id ?? _newId(),
        clientId = clientId ?? generateClientId(),
        will = will ?? LastWill(),
        subscriptions = subscriptions ?? [SubscriptionSpec(filter: '#')],
@@ -312,6 +329,20 @@ class ConnectionProfile {
   int color;
   DateTime? lastConnected;
 
+  /// Never publish anything on this connection. Enforced by the transport.
+  bool readOnly;
+
+  /// Marks a live system: shown everywhere, and publishing asks first.
+  bool production;
+
+  /// The simulated broker that runs inside the app (see `DemoTransport`).
+  bool get isDemo => host == demoHost;
+  static const demoHost = 'demo.mqtteye.invalid';
+
+  /// The last will to register. A broker publishes it for us, so a read-only
+  /// connection doesn't leave one.
+  LastWill get effectiveWill => readOnly ? LastWill() : will;
+
   static final _rand = Random.secure();
 
   static String _newId() =>
@@ -331,6 +362,7 @@ class ConnectionProfile {
 
   /// Human readable broker address, e.g. `mqtts://broker.example:8883`.
   String get uri {
+    if (isDemo) return l10n.simulatedOnThisDevice;
     final path = protocol.isWebSocket
         ? (wsPath.startsWith('/') ? wsPath : '/$wsPath')
         : '';
@@ -384,7 +416,7 @@ class ConnectionProfile {
     return ConnectionProfile.fromJson({
       ...p.toJson(includeSecrets: true),
       'id': _newId(),
-      'name': '${p.name} (copy)',
+      'name': l10n.copyOf(p.name),
       'lastConnected': null,
       // Two connections with one client ID kick each other off the broker
       // forever; give copies of auto-generated IDs their own.
@@ -430,6 +462,8 @@ class ConnectionProfile {
     if (sequences.isNotEmpty)
       'sequences': sequences.map((s) => s.toJson()).toList(),
     'color': color,
+    if (readOnly) 'readOnly': true,
+    if (production) 'production': true,
     'lastConnected': lastConnected?.toIso8601String(),
     if (includeSecrets) ...secretsJson(),
   };
@@ -456,7 +490,7 @@ class ConnectionProfile {
 
     final p = ConnectionProfile(
       id: j['id'] as String?,
-      name: j['name'] as String? ?? 'Connection',
+      name: j['name'] as String? ?? l10n.connection,
       host: j['host'] as String? ?? '',
       port: (j['port'] as num?)?.toInt() ?? 1883,
       protocol: enumByName(
@@ -513,6 +547,8 @@ class ConnectionProfile {
         (k, v) => MapEntry('$k', '$v'),
       ),
       color: (j['color'] as num?)?.toInt() ?? 0xFF3F7CF4,
+      readOnly: j['readOnly'] as bool? ?? false,
+      production: j['production'] as bool? ?? false,
       lastConnected: j['lastConnected'] == null
           ? null
           : DateTime.tryParse(j['lastConnected'] as String),
@@ -521,17 +557,48 @@ class ConnectionProfile {
     return p;
   }
 
+  /// A workspace with simulated traffic that needs no network.
+  static ConnectionProfile demo() => ConnectionProfile(
+    name: l10n.demoWorkspace,
+    host: demoHost,
+    port: 0,
+    color: 0xFF7B61FF,
+    dashboard: [
+      DashboardTile(
+        type: TileType.value,
+        title: l10n.livingRoom,
+        topic: 'home/livingroom/climate',
+        field: 'temperature',
+        unit: '°C',
+      ),
+      DashboardTile(
+        type: TileType.toggle,
+        title: l10n.lamp,
+        topic: 'home/livingroom/lamp/state',
+        field: 'state',
+        commandTopic: 'home/livingroom/lamp/set',
+      ),
+      DashboardTile(
+        type: TileType.chart,
+        title: l10n.pumpPressure,
+        topic: 'plant/hall-2/pump-07/pressure',
+        unit: 'bar',
+        wide: true,
+      ),
+    ],
+  );
+
   /// Well known public brokers for quick testing.
   static List<ConnectionProfile> publicBrokers() => [
     ConnectionProfile(
-      name: 'HiveMQ public broker',
+      name: l10n.hivemqPublicBroker,
       host: 'broker.hivemq.com',
       port: 1883,
       color: 0xFFF5A623,
       subscriptions: [SubscriptionSpec(filter: 'mqtteye/#')],
     ),
     ConnectionProfile(
-      name: 'Eclipse Mosquitto test',
+      name: l10n.eclipseMosquittoTest,
       host: 'test.mosquitto.org',
       port: 1883,
       color: 0xFF2BB673,
@@ -541,7 +608,7 @@ class ConnectionProfile {
       ],
     ),
     ConnectionProfile(
-      name: 'EMQX public broker',
+      name: l10n.emqxPublicBroker,
       host: 'broker.emqx.io',
       port: 1883,
       version: MqttVersion.v5,

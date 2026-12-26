@@ -1,23 +1,31 @@
 import 'dart:math';
 
+import '../core/json_text.dart';
 import '../core/json_path.dart';
 import '../core/payload_codec.dart';
 import '../core/topic_matcher.dart';
 import 'mqtt_message.dart';
+import '../l10n/l10n.dart';
 
 enum FieldType {
-  any('Any'),
-  number('Number'),
-  string('Text'),
-  boolean('Boolean'),
-  object('Object'),
-  array('List');
+  any,
+  number,
+  string,
+  boolean,
+  object,
+  array;
 
-  const FieldType(this.label);
-  final String label;
+  String get label => switch (this) {
+    any => l10n.any,
+    number => l10n.number,
+    string => l10n.text,
+    boolean => l10n.boolean,
+    object => l10n.object,
+    array => l10n.list,
+  };
 
   static FieldType of(Object? v) => switch (v) {
-    num() => number,
+    num() || JsonNumber() => number,
     String() => string,
     bool() => boolean,
     Map() => object,
@@ -121,40 +129,45 @@ class PayloadCheck {
     final out = <String>[];
     if (maxBytes > 0 && m.size > maxBytes) {
       out.add(
-        'Size ${PayloadCodec.formatBytes(m.size)} is over '
-        '${PayloadCodec.formatBytes(maxBytes)}',
+        l10n.sizeIsOver(
+          PayloadCodec.formatBytes(m.size),
+          PayloadCodec.formatBytes(maxBytes),
+        ),
       );
     }
     final d = m.decoded;
     if (!d.isJson) {
-      if (mustBeJson || fields.isNotEmpty) out.add('Not valid JSON');
+      if (mustBeJson || fields.isNotEmpty) out.add(l10n.notValidJson);
       return out;
     }
     for (final f in fields) {
       if (f.path.trim().isEmpty) continue;
       final v = JsonPath.get(d.json, f.path);
       if (v == null) {
-        if (f.required) out.add('${f.path}: missing');
+        if (f.required) out.add(l10n.missing(f.path));
         continue;
       }
       if (!f.type.accepts(v)) {
         out.add(
-          '${f.path}: expected ${f.type.label.toLowerCase()}, '
-          'got ${FieldType.of(v).label.toLowerCase()}',
+          l10n.expectedGot(
+            f.path,
+            f.type.label.toLowerCase(),
+            FieldType.of(v).label.toLowerCase(),
+          ),
         );
         continue;
       }
       if (v is num) {
         if (f.min != null && v < f.min!) {
-          out.add('${f.path}: $v is below ${_n(f.min!)}');
+          out.add(l10n.isBelow(f.path, v, _n(f.min!)));
         }
         if (f.max != null && v > f.max!) {
-          out.add('${f.path}: $v is above ${_n(f.max!)}');
+          out.add(l10n.isAbove(f.path, v, _n(f.max!)));
         }
       }
       final allowed = f.allowedValues;
       if (allowed.isNotEmpty && !allowed.contains('$v')) {
-        out.add('${f.path}: "$v" is not one of ${allowed.join(', ')}');
+        out.add(l10n.isNotOneOf(f.path, v, allowed.join(', ')));
       }
     }
     return out;

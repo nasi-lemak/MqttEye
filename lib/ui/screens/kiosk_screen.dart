@@ -7,7 +7,9 @@ import '../../core/formatters.dart';
 import '../../services/broker_session.dart';
 import '../../services/keep_alive.dart';
 import '../theme.dart';
+import '../widgets/publish_safety.dart';
 import 'dashboard_tab.dart';
+import '../../l10n/l10n.dart';
 
 /// Full-screen dashboard for a wall-mounted tablet or a workbench: no
 /// system bars, screen kept on, controls still work. Hold the clock to
@@ -43,9 +45,9 @@ class _KioskScreenState extends State<KioskScreen> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        const SnackBar(
-          content: Text('Hold the clock to leave kiosk mode'),
-          duration: Duration(seconds: 2),
+        SnackBar(
+          content: Text(l10n.holdTheClockToLeaveKiosk),
+          duration: const Duration(seconds: 2),
         ),
       );
   }
@@ -69,10 +71,16 @@ class _KioskScreenState extends State<KioskScreen> {
                   child: Row(
                     children: [
                       Expanded(
-                        child: Text(
-                          widget.session.profile.name,
-                          style: theme.textTheme.titleMedium,
-                          overflow: TextOverflow.ellipsis,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              widget.session.profile.name,
+                              style: theme.textTheme.titleMedium,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            ConnectionFlags(session: widget.session),
+                          ],
                         ),
                       ),
                       ListenableBuilder(
@@ -85,14 +93,24 @@ class _KioskScreenState extends State<KioskScreen> {
                         key: const ValueKey('kiosk-exit'),
                         onTap: _hint,
                         onLongPress: () => Navigator.of(context).pop(),
-                        child: Text(
-                          Fmt.time(
-                            DateTime.now(),
-                            millis: false,
-                          ).substring(0, 5),
-                          style: theme.textTheme.titleLarge?.copyWith(
-                            fontWeight: FontWeight.w600,
-                            fontFeatures: const [FontFeature.tabularFigures()],
+                        behavior: HitTestBehavior.opaque,
+                        child: Container(
+                          constraints: const BoxConstraints(
+                            minWidth: 56,
+                            minHeight: 48,
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            Fmt.time(
+                              DateTime.now(),
+                              millis: false,
+                            ).substring(0, 5),
+                            style: theme.textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w600,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
                           ),
                         ),
                       ),
@@ -118,10 +136,10 @@ class _StatusDot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (color, label) = switch (state) {
-      SessionState.connected => (AppTheme.success, 'Connected'),
+      SessionState.connected => (context.colors.success, l10n.connected),
       SessionState.connecting ||
-      SessionState.reconnecting => (AppTheme.warning, 'Reconnecting'),
-      _ => (AppTheme.danger, 'Offline'),
+      SessionState.reconnecting => (context.colors.warning, l10n.reconnecting),
+      _ => (context.colors.danger, l10n.offline),
     };
     return Tooltip(
       message: label,

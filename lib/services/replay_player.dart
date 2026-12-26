@@ -7,6 +7,7 @@ import '../models/mqtt_message.dart';
 import 'broker_session.dart';
 import 'mqtt_transport.dart';
 import 'recorder.dart';
+import '../l10n/l10n.dart';
 
 /// Re-publishes a recording to a connected broker, preserving the original
 /// timing (scaled by [speed]).
@@ -43,13 +44,23 @@ class ReplayPlayer extends ChangeNotifier {
     super.dispose();
   }
 
-  Future<void> start() async {
+  /// [confirmed]: the user agreed to publish to a production broker.
+  Future<void> start({bool confirmed = false}) async {
     if (running) return;
     running = true;
+    late final automation = Automation(
+      kind: AutomationKind.replay,
+      label: l10n.replayingARecording,
+      stop: stop,
+    );
     _stop = false;
     error = null;
     sent = 0;
     notifyListeners();
+    target.addReplay(automation);
+    // Agreed to for this connection, not for the next one.
+    final connection = target.connection;
+    bool gone() => !target.isConnected || target.connection != connection;
     try {
       final messages = await RecordingReader.messages(file)
           .where((m) => !m.outgoing)
@@ -58,11 +69,9 @@ class ReplayPlayer extends ChangeNotifier {
       notifyListeners();
       DateTime? prev;
       for (final m in messages) {
-        if (_stop) break;
         if (paused) {
           _resume = Completer<void>();
           await _resume!.future;
-          if (_stop) break;
         }
         if (prev != null && speed > 0) {
           var gap = m.timestamp.difference(prev);
@@ -71,11 +80,12 @@ class ReplayPlayer extends ChangeNotifier {
           if (wait > Duration.zero) await Future<void>.delayed(wait);
         }
         prev = m.timestamp;
-        if (!target.isConnected) {
-          error = 'Target disconnected';
+        if (gone()) {
+          error = l10n.targetDisconnected;
           break;
         }
-        target.publish(_request(m));
+        if (_stop) break;
+        target.publish(_request(m), confirmed: confirmed);
         sent++;
         if (sent % 20 == 0 || sent == total) notifyListeners();
         if (speed == 0 && sent % 200 == 0) {
@@ -85,6 +95,12 @@ class ReplayPlayer extends ChangeNotifier {
     } catch (e) {
       error = '$e';
     } finally {
+      if (error != null) {
+        target.showNotice(
+          l10n.replayStoppedAfterOfMessages(sent, total, error!),
+        );
+      }
+      target.removeReplay(automation);
       running = false;
       paused = false;
       notifyListeners();
