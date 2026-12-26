@@ -93,8 +93,26 @@ class _StreamTabState extends State<StreamTab> {
       return false;
     }
     if (_view.streamRetainedOnly && !m.retain) return false;
-    final q = _view.streamQuery.trim();
-    if (q.isEmpty) return true;
+    return _words.every((w) => _matchesWord(m, w));
+  }
+
+  /// What was typed, word by word: `pump open` finds "open" on pump topics.
+  List<String> get _words {
+    final q = _view.streamQuery;
+    if (q != _wordsOf) {
+      _wordsOf = q;
+      _split = [
+        for (final w in q.trim().split(RegExp(r'\s+')))
+          if (w.isNotEmpty) w,
+      ];
+    }
+    return _split;
+  }
+
+  String? _wordsOf;
+  List<String> _split = const [];
+
+  bool _matchesWord(MqttMessageRecord m, String q) {
     if (TopicMatcher.isWildcard(q) && TopicMatcher.validateFilter(q) == null) {
       return TopicMatcher.matches(q, m.topic);
     }
@@ -289,7 +307,7 @@ class _StreamTabState extends State<StreamTab> {
       if (!v.streamIncoming) l10n.publishedOnly,
       if (!v.streamOutgoing) l10n.receivedOnly,
       if (v.streamRetainedOnly) l10n.retainedOnly,
-      if (v.streamPayloads) l10n.searchingPayloads,
+      if (!v.streamPayloads) l10n.topicsOnly,
     ];
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 8, 4, 4),
@@ -446,7 +464,12 @@ class _StreamItem extends StatelessWidget {
                   // rather than cutting it off.
                   child: compact
                       ? NameAndValue(
-                          name: TopicText(name ?? m.topic, style: title),
+                          nameShare: 0.5,
+                          name: TopicText(
+                            name ?? m.topic,
+                            style: title,
+                            endOnly: true,
+                          ),
                           value: PayloadLine(m, size: 12.5),
                         )
                       : Text(

@@ -16,6 +16,7 @@ import '../../services/broker_session.dart';
 import '../../services/mqtt_transport.dart';
 import '../theme.dart';
 import '../../services/session_view.dart';
+import 'session_screen.dart';
 import '../widgets/common.dart';
 import '../widgets/publish_safety.dart';
 import 'message_sheet.dart';
@@ -55,7 +56,11 @@ Future<void> showPublishSheet(
 }
 
 class PublishTab extends StatefulWidget {
-  const PublishTab({super.key, required this.session});
+  const PublishTab({super.key, required this.session, this.strips});
+
+  /// State of the connection, shown above the send bar so that the button
+  /// keeps its place.
+  final Widget? strips;
   final BrokerSession session;
 
   @override
@@ -152,6 +157,16 @@ class _PublishTabState extends State<PublishTab> {
           session: session,
           scroll: _formScroll,
           below: wide ? null : library,
+          strips: widget.strips,
+          onWatch: () {
+            final sent = _form.currentState?._sent;
+            if (sent == null) return;
+            final up = sent.topic.lastIndexOf('/');
+            session.view.showInStream(
+              up > 0 ? sent.topic.substring(0, up) : sent.topic,
+              WorkspaceTab.stream,
+            );
+          },
         );
         if (!wide) return form;
         return Row(
@@ -230,10 +245,16 @@ class PublishForm extends StatefulWidget {
     this.compact = false,
     this.draftKey,
     this.scroll,
+    this.strips,
+    this.onWatch,
     this.below,
   });
 
   final ScrollController? scroll;
+  final Widget? strips;
+
+  /// Shows what arrives around the topic that was published to.
+  final VoidCallback? onWatch;
 
   /// Shown under the fields, scrolling with them.
   final Widget? below;
@@ -955,6 +976,16 @@ class PublishFormState extends State<PublishForm> {
                 ),
               ),
             ),
+            if (widget.strips case final strips?)
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: max(
+                    48,
+                    (box.maxHeight - 110 * scale * scale) * 0.6,
+                  ),
+                ),
+                child: SingleChildScrollView(child: strips),
+              ),
             if (fixed)
               Material(
                 color: Theme.of(context).colorScheme.surfaceContainer,
@@ -1134,8 +1165,17 @@ class PublishFormState extends State<PublishForm> {
     final Widget says = _sent != null && !_explain
         ? ListenableBuilder(
             listenable: session,
-            builder: (context, _) =>
+            builder: (context, _) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 DeliveryStatus(message: _sent!, detailed: true),
+                if (widget.onWatch case final watch?)
+                  TextButton(
+                    onPressed: watch,
+                    child: Text(l10n.seeWhatComesBack),
+                  ),
+              ],
+            ),
           )
         : Text(
             '${[l10n.qosSentOnceNeverConfirmed, l10n.qosTheBrokerConfirmsMayArrive, l10n.qosTheBrokerConfirmsArrivesOnce][_qos]}'
@@ -1189,6 +1229,8 @@ class PublishFormState extends State<PublishForm> {
         ),
         const SizedBox(height: 2),
         Row(
+          // The text grows upwards: the button stays under the finger.
+          crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Expanded(child: says),
             const SizedBox(width: 12),

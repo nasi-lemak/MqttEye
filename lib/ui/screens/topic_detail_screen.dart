@@ -6,9 +6,11 @@ import 'package:flutter/material.dart';
 import '../../core/chart_fields.dart';
 import '../../core/formatters.dart';
 import '../../core/json_changes.dart';
+import '../../core/json_path.dart';
 import '../../core/payload_codec.dart';
 import '../../core/quiet_topics.dart';
 import '../../core/topic_tree.dart';
+import '../../core/trouble.dart';
 import '../../l10n/l10n.dart';
 import '../../core/sparkplug.dart';
 import '../../models/dashboard.dart';
@@ -20,6 +22,7 @@ import '../widgets/common.dart';
 import '../widgets/payload_line.dart';
 import '../widgets/publish_safety.dart';
 import '../widgets/diff_view.dart';
+import '../widgets/trouble_view.dart';
 import '../widgets/payload_view.dart';
 import '../widgets/value_chart.dart';
 import 'message_sheet.dart';
@@ -90,9 +93,17 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
       listenable: session,
       builder: (context, _) {
         final node = session.tree.find(widget.topic);
-        final history = _frozen ?? node?.history.toList() ?? const [];
+        final pausedAt = widget.embedded ? session.view.pausedAt : null;
+        final history =
+            _frozen ??
+            [
+              if (node != null)
+                for (final m in node.history)
+                  // Beside a paused tree, the same moment.
+                  if (pausedAt == null || !m.timestamp.isAfter(pausedAt)) m,
+            ];
         final name =
-            session.displayName(widget.topic) ?? widget.topic.split('/').last;
+            session.displayName(widget.topic) ?? _lastLevels(widget.topic);
         final theme = Theme.of(context);
         final canPublish = !session.isReplay && !session.readOnly;
         return DefaultTabController(
@@ -112,7 +123,8 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
                       session: session,
                     ),
               actions: [
-                if (!session.isReplay && history.isNotEmpty)
+                // In a pane, the workspace has the button for both.
+                if (!session.isReplay && history.isNotEmpty && !widget.embedded)
                   IconButton(
                     tooltip: _frozen == null
                         ? context.l10n.pauseView
@@ -154,6 +166,30 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
             ),
             body: Column(
               children: [
+                // Which one it is, also on a screenshot of the chart.
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: InkWell(
+                      onLongPress: () => copyToClipboard(
+                        context,
+                        widget.topic,
+                        what: l10n.topicCopied,
+                      ),
+                      child: Text(
+                        widget.topic,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTheme.mono(
+                          context,
+                          size: 13,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
                 if (!session.isConnected &&
                     !session.isReplay &&
                     !widget.embedded)
@@ -179,6 +215,13 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
                       onPressed: _resume,
                       child: Text(l10n.resume),
                     ),
+                  ),
+                if (node?.trouble case final t?
+                    when t.kind == TroubleKind.brokenJson)
+                  StatusStrip(
+                    icon: Icons.error_outline,
+                    color: context.colors.danger,
+                    text: describeTrouble(t),
                   ),
                 if (session.checkFailures[widget.topic] case final f?)
                   StatusStrip(
@@ -344,7 +387,99 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
     );
   }
 
+  /// Many topics end in "state" or "value": the level before says of what.
+  static String _lastLevels(String topic) {
+    final levels = topic.split('/');
+    // The whole topic stands below: no need to say the same twice.
+    return levels.length < 3
+        ? levels.last
+        : levels.sublist(levels.length - 2).join('/');
+  }
+
+  /// Which messages the history shows: null all, '' every change, otherwise
+  /// changes of this field.
+  String? _changesOf;
+
+  /// For messages by id: whether they differ from the one before.
+  final _differs = <int, bool>{};
+
+  /// Each message to show, with the one it is compared to.
+  List<(MqttMessageRecord, MqttMessageRecord?)> _shown(
+    List<MqttMessageRecord> history,
+  ) {
+    final field = _changesOf;
+    final out = <(MqttMessageRecord, MqttMessageRecord?)>[];
+    MqttMessageRecord? prev;
+    if (_differs.length > history.length * 2 + 100) _differs.clear();
+    for (final m in history) {
+      if (field == null || prev == null) {
+        out.add((m, prev));
+        prev = m;
+      } else if (field.isEmpty) {
+        final before = prev;
+        if (_differs[m.id] ??= describeChange(before, m) != noChange) {
+          out.add((m, before));
+        }
+        prev = m;
+      } else {
+        // A message without the field says nothing about it.
+        final v = DashboardTile.extractField(m, field);
+        if (v == null) continue;
+        final was = DashboardTile.extractField(prev, field);
+        if (was == null || '$was' != '$v') out.add((m, prev));
+        prev = m;
+      }
+    }
+    return out;
+  }
+
+  Widget _changesMenu(List<MqttMessageRecord> history) {
+    final json = history.last.decoded.json;
+    final fields = json is Map || json is List
+        ? JsonPath.scalarPaths(json!, limit: 40).toList()
+        : const <String>[];
+    final theme = Theme.of(context);
+    return PopupMenuButton<String>(
+      initialValue: _changesOf ?? ' ',
+      onSelected: (v) => setState(() {
+        _changesOf = v == ' ' ? null : v;
+        _differs.clear();
+        if (_historyScroll.hasClients) _historyScroll.jumpTo(0);
+      }),
+      itemBuilder: (_) => [
+        PopupMenuItem(value: ' ', child: Text(l10n.historyAll)),
+        PopupMenuItem(value: '', child: Text(l10n.historyChanges)),
+        for (final f in fields)
+          PopupMenuItem(value: f, child: Text(l10n.historyChangesOf(f))),
+      ],
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(
+                switch (_changesOf) {
+                  null => l10n.historyAll,
+                  '' => l10n.historyChanges,
+                  final f => l10n.historyChangesOf(f),
+                },
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: theme.colorScheme.primary,
+                ),
+              ),
+            ),
+            Icon(Icons.arrow_drop_down, color: theme.colorScheme.primary),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _historyTab(TopicNode node, List<MqttMessageRecord> history) {
+    final shown = _shown(history);
     final theme = Theme.of(context);
     final gone = node.messageCount - node.history.length;
     final muted = theme.textTheme.bodySmall?.copyWith(
@@ -353,15 +488,23 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
           child: Row(
             children: [
+              Flexible(child: _changesMenu(history)),
+              const SizedBox(width: 12),
               Expanded(
-                child: Text(switch (_compare.length) {
-                  0 => l10n.holdTwoMessagesToCompareThem,
-                  1 => l10n.nowPickTheSecondOne,
-                  _ => l10n.twoPickedTheDiffTabCompares,
-                }, style: muted),
+                child: Text(
+                  _changesOf != null && _compare.isEmpty
+                      ? l10n.historyShown(shown.length, history.length)
+                      : switch (_compare.length) {
+                          0 => l10n.holdTwoMessagesToCompareThem,
+                          1 => l10n.nowPickTheSecondOne,
+                          _ => l10n.twoPickedTheDiffTabCompares,
+                        },
+                  textAlign: TextAlign.end,
+                  style: muted,
+                ),
               ),
               if (_compare.isNotEmpty)
                 TextButton(
@@ -378,30 +521,28 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
             child: ListView.builder(
               controller: _historyScroll,
               findChildIndexCallback: (key) {
-                final i = history.indexWhere(
-                  (m) => m.id == (key as ValueKey<int>).value,
+                final i = shown.indexWhere(
+                  (m) => m.$1.id == (key as ValueKey<int>).value,
                 );
-                return i < 0 ? null : history.length - 1 - i;
+                return i < 0 ? null : shown.length - 1 - i;
               },
-              itemCount: history.length + 1,
+              itemCount: shown.length + 1,
               itemBuilder: (context, i) {
-                if (i == history.length) {
+                if (i == shown.length) {
                   return Padding(
                     padding: const EdgeInsets.all(16),
                     child: Text(
-                      gone > 0
+                      _changesOf != null && shown.length < 2
+                          ? l10n.historyNoChange
+                          : gone > 0
                           ? l10n.olderMessagesAreNoLongerIn2(Fmt.compact(gone))
                           : l10n.thatIsEverythingReceivedSinceConnecting,
                       style: muted,
                     ),
                   );
                 }
-                final n = history.length - 1 - i;
-                return _historyRow(
-                  context,
-                  history[n],
-                  n > 0 ? history[n - 1] : null,
-                );
+                final (m, prev) = shown[shown.length - 1 - i];
+                return _historyRow(context, m, prev);
               },
             ),
           ),
@@ -420,7 +561,21 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
       color: theme.colorScheme.onSurfaceVariant,
     );
     final selected = _compare.contains(m.id);
-    final change = prev == null ? null : describeChange(prev, m);
+    final field = _changesOf ?? '';
+    final change = prev == null
+        ? null
+        : field.isEmpty
+        ? describeChange(prev, m)
+        : l10n.wasNow(
+            field,
+            '${DashboardTile.extractField(prev, field)}',
+            '${DashboardTile.extractField(m, field)}',
+          );
+    final wrong = [
+      if (m.isBrokenJson) l10n.brokenJson,
+      for (final c in session.checks)
+        if (c.appliesTo(m)) ...c.problems(m),
+    ];
     return InkWell(
       // Follows its message, so a press that began on it stays on it.
       key: ValueKey(m.id),
@@ -470,6 +625,16 @@ class _TopicDetailScreenState extends State<TopicDetailScreen> {
             ),
             const SizedBox(height: 2),
             PayloadLine(m, maxLines: 2),
+            if (wrong.isNotEmpty)
+              Text(
+                wrong.join(' · '),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: context.colors.danger,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             if (change != null)
               Text(
                 change,
@@ -617,10 +782,8 @@ class _ValueTab extends StatelessWidget {
     );
     final structured = m.decoded.json is Map || m.decoded.json is List;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
       children: [
-        SelectableText(node.path, style: AppTheme.mono(context, size: 13)),
-        const SizedBox(height: 10),
         _Freshness(session: session, node: node, message: m),
         const SizedBox(height: 8),
         PayloadView(
@@ -853,11 +1016,16 @@ class _ChartTabState extends State<_ChartTab> {
   String? _field;
   bool _stepped = false;
 
+  /// Numbers of each message by id: they don't change.
+  final _numbers = <int, Map<String, double>>{};
+
   @override
   Widget build(BuildContext context) {
     final history = widget.history;
+    if (_numbers.length > history.length * 2 + 100) _numbers.clear();
     final fieldsPer = [
-      for (final m in history) PayloadCodec.numericFields(m.decoded),
+      for (final m in history)
+        _numbers[m.id] ??= PayloadCodec.numericFields(m.decoded),
     ];
     final keys = <String>{for (final f in fieldsPer) ...f.keys}.toList();
     if (keys.isEmpty) {
@@ -939,6 +1107,9 @@ class _ChartTabState extends State<_ChartTab> {
           ),
           style: muted,
         ),
+        if ((widget.session.tree.find(widget.topic)?.messageCount ?? 0) >
+            history.length)
+          Text(l10n.chartOlderGone, style: muted),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
           title: Text(l10n.holdEachValueUntilTheNext),

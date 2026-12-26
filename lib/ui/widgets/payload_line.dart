@@ -78,7 +78,15 @@ class PayloadLine extends StatelessWidget {
 /// A name and its value on one line. The name takes what it needs, but always
 /// leaves room for the value.
 class NameAndValue extends StatelessWidget {
-  const NameAndValue({super.key, required this.name, required this.value});
+  const NameAndValue({
+    super.key,
+    required this.name,
+    required this.value,
+    this.nameShare = 0.6,
+  });
+
+  /// The most the name may take of the width.
+  final double nameShare;
   final Widget name;
   final Widget value;
 
@@ -87,7 +95,7 @@ class NameAndValue extends StatelessWidget {
     builder: (context, box) => Row(
       children: [
         ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: box.maxWidth * 0.6),
+          constraints: BoxConstraints(maxWidth: box.maxWidth * nameShare),
           child: name,
         ),
         const SizedBox(width: 10),

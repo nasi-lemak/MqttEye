@@ -345,6 +345,17 @@ class _FilledBorder extends OutlineInputBorder {
   @override
   bool get isOutline => false;
 
+  /// The label stands inside the field: no gap in the line for it.
+  @override
+  void paint(
+    Canvas canvas,
+    Rect rect, {
+    double? gapStart,
+    double gapExtent = 0,
+    double gapPercentage = 0,
+    TextDirection? textDirection,
+  }) => super.paint(canvas, rect, textDirection: textDirection);
+
   @override
   _FilledBorder copyWith({
     BorderSide? borderSide,

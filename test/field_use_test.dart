@@ -81,6 +81,43 @@ void main() {
     await leave(tester, sessions.dispose);
   });
 
+  testWidgets('after publishing: the button stays, the answer is a tap away', (
+    tester,
+  ) async {
+    final (_, sessions, _) = await pumpApp(
+      tester,
+      profiles: [ConnectionProfile(name: 'Plant', host: 'plant')],
+    );
+    await tester.tap(find.text('Plant'));
+    await settle(tester);
+    await tester.tap(tab('Publish'));
+    await settle(tester);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Topic').hitTestable(),
+      'hall/pump/set',
+    );
+    await settle(tester);
+    final button = find.widgetWithText(FilledButton, 'Publish').hitTestable();
+    final before = tester.getRect(button);
+    await tester.tap(button);
+    await settle(tester);
+    expect(tester.getRect(button), before);
+    final t = FakeTransport.created.last;
+    t.deliver('hall/pump/state', 'on');
+    t.deliver('hall/fan/state', 'on');
+    await tester.pump();
+    // The connection breaking doesn't move it either.
+    t.drop();
+    await tester.pump(const Duration(seconds: 2));
+    expect(tester.getRect(button), before);
+    await tester.tap(find.text('See what comes back'));
+    await settle(tester);
+    expect(find.textContaining('hall/pump/state'), findsWidgets);
+    expect(find.textContaining('hall/fan/state').hitTestable(), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    sessions.dispose();
+  });
+
   testWidgets('repeating is asked for in a dialog and stopped in one place', (
     tester,
   ) async {

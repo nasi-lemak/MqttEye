@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/formatters.dart';
 import '../../core/payload_codec.dart';
+import '../../core/trouble.dart';
 import '../../l10n/l10n.dart';
 import '../../services/app_settings.dart';
 import '../../services/broker_session.dart';
@@ -64,6 +65,13 @@ class ToolsTab extends StatelessWidget {
                 l.quietTopics,
                 l.quietTopicsHint,
                 (_) => QuietTopicsScreen(session: s),
+                status: count(
+                  s.tree.troubled
+                      .where((n) => n.trouble?.kind == TroubleKind.silent)
+                      .length,
+                  (n) => '$n',
+                ),
+                attention: true,
               ),
               _Tool(
                 Icons.rule,
@@ -96,7 +104,10 @@ class ToolsTab extends StatelessWidget {
                 Icons.table_chart_outlined,
                 l.tableView,
                 l.tableViewHint,
-                (_) => TableScreen(session: s),
+                (_) => TableScreen(
+                  session: s,
+                  filter: s.tree.topicCount <= 200 ? '#' : '',
+                ),
               ),
               _Tool(
                 Icons.stacked_line_chart,

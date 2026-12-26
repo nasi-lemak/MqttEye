@@ -406,6 +406,95 @@
   },
   "moreContrast": "More contrast",
   "moreContrastHint": "Draws a line around input fields",
+  "troubleTopics": "{n, plural, =1{1 topic needs attention} other{{n} topics need attention}}",
+  "@troubleTopics": {
+    "placeholders": {
+      "n": {
+        "type": "num"
+      }
+    }
+  },
+  "troubleSilent": "Silent for {time}, usually every {name}",
+  "@troubleSilent": {
+    "placeholders": {
+      "time": {
+        "type": "Object"
+      },
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "troubleBrokenJson": "Broken JSON since {time}",
+  "@troubleBrokenJson": {
+    "placeholders": {
+      "time": {
+        "type": "Object"
+      }
+    }
+  },
+  "troubleCheck": "{name}, since {time}",
+  "@troubleCheck": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      },
+      "time": {
+        "type": "Object"
+      }
+    }
+  },
+  "brokenJson": "Broken JSON",
+  "quietWatching": "{n, plural, =1{1 topic is later than usual, still watching} other{{n} topics are later than usual, still watching}}",
+  "@quietWatching": {
+    "placeholders": {
+      "n": {
+        "type": "num"
+      }
+    }
+  },
+  "historyAll": "All messages",
+  "historyChanges": "Only changes",
+  "historyChangesOf": "Changes of {name}",
+  "@historyChangesOf": {
+    "placeholders": {
+      "name": {
+        "type": "Object"
+      }
+    }
+  },
+  "historyShown": "{shown} of {count}",
+  "@historyShown": {
+    "placeholders": {
+      "shown": {
+        "type": "Object"
+      },
+      "count": {
+        "type": "Object"
+      }
+    }
+  },
+  "historyNoChange": "No change in the messages in memory",
+  "chartOlderGone": "Older values are no longer in memory. Settings says how many are kept.",
+  "compareShorter": "The messages in memory begin at {time}.",
+  "@compareShorter": {
+    "placeholders": {
+      "time": {
+        "type": "Object"
+      }
+    }
+  },
+  "seeWhatComesBack": "See what comes back",
+  "topicsOnly": "topics only",
+  "similarMessages": "{n, plural, =1{1 more like this} other{{n} more like this}}",
+  "@similarMessages": {
+    "placeholders": {
+      "n": {
+        "type": "num"
+      }
+    }
+  },
+  "show": "Show",
   "theDeviceKeyIsNotValid": "The device key is not valid Base64",
   "version": "Version",
   "uptime": "Uptime",
@@ -2887,7 +2976,6 @@
   "publishedOnly": "published only",
   "receivedOnly": "received only",
   "retainedOnly": "retained only",
-  "searchingPayloads": "searching payloads",
   "textOrWildcardEGHome": "Text or wildcard, e.g. home/#",
   "publishedHere": "Published here",
   "retainedOnly2": "Retained only",

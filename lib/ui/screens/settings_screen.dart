@@ -187,7 +187,9 @@ class SettingsScreen extends StatelessWidget {
               value: s.historyPerTopic,
               underline: const SizedBox.shrink(),
               items: [
-                for (final n in const [20, 50, 100, 200, 500, 1000, 2000])
+                for (final n in const [
+                  20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, //
+                ])
                   DropdownMenuItem(value: n, child: Text('$n')),
               ],
               onChanged: (v) => s.historyPerTopic = v!,

@@ -108,13 +108,55 @@ class Redactor {
 
   bool _on(Sensitive k) => options.kinds.contains(k);
 
+  /// People named in a field, to recognise them in text and topics as well:
+  /// "ask Tan Wei Ming", `badge/tan.wei.ming`.
+  final _people = <String>{};
+  RegExp? _peoplePattern;
+
+  /// Whether [m] may name someone. Looking at these messages first makes the
+  /// order of the messages irrelevant.
+  bool mayName(MqttMessageRecord m) {
+    final t = m.decoded.text;
+    return _on(Sensitive.personal) &&
+        t != null &&
+        t.length < 100000 &&
+        _nameHint.hasMatch(t);
+  }
+
+  static final _nameHint = RegExp(
+    r'name|nama|driver|operator|owner|patient|person|visitor|employee|staff|'
+    r'technician|engineer|inspector|supervisor|customer|guest|contact|signed|'
+    r'pemandu|pekerja|pelawat|pelanggan|pesakit|juruteknik|penyelia|'
+    r'[姓名司机员工访客联系人]',
+    caseSensitive: false,
+  );
+
+  static final _spelled = RegExp(r'^[a-z]+(?:[ ._-][a-z]+)+$');
+
+  void _remember(String name) {
+    if (name.length < 5 || _people.length >= 500) return;
+    if (!name.contains(' ') || !_fullName.hasMatch(name)) return;
+    if (!_people.add(name)) return;
+    final all = _people.toList()..sort((a, b) => b.length - a.length);
+    _peoplePattern = RegExp(
+      '(?<![A-Za-z])(?:${all.map((n) => n.split(' ').map(RegExp.escape).join('[ ._-]')).join('|')})(?![A-Za-z])',
+      caseSensitive: false,
+    );
+  }
+
   String _mark(Sensitive kind, String original) {
+    if (kind == Sensitive.personal) _remember(original);
     _hidden[kind] = (_hidden[kind] ?? 0) + 1;
     if (kind == Sensitive.secrets) {
       return '[${kind.label}]';
     }
     final known = _numbers.putIfAbsent(kind, () => {});
-    final n = known.putIfAbsent(original.toLowerCase(), () => known.length + 1);
+    var key = original.toLowerCase();
+    // siti.aminah is Siti Aminah.
+    if (kind == Sensitive.personal && _spelled.hasMatch(key)) {
+      key = key.replaceAll(RegExp('[._-]'), ' ');
+    }
+    final n = known.putIfAbsent(key, () => known.length + 1);
     return '[${kind.label}-$n]';
   }
 
@@ -229,7 +271,7 @@ class Redactor {
   static final _personLevel = RegExp(
     r'^(users?|persons?|people|owners?|drivers?|patients?|employees?|staff|'
     r'customers?|members?|residents?|tenants?|guests?|visitors?|students?|'
-    r'workers?|phones?|mobiles?|e?mails?|pengguna|pesakit|pelanggan|用户|患者)$',
+    r'workers?|phones?|mobiles?|e?mails?|badges?|operators?|pemandu|pekerja|pelawat|pengguna|pesakit|pelanggan|用户|患者)$',
     caseSensitive: false,
   );
 
@@ -468,11 +510,22 @@ class Redactor {
       caseSensitive: false,
     ).hasMatch(v),
     // The temperature of a heating plate, or a number plate.
-    'plate' => double.tryParse(v) == null,
+    'plate' || 'plat' => double.tryParse(v) == null,
+    // Often a mode or a company; a person has a name or an account.
+    'operator' ||
+    'technician' ||
+    'engineer' ||
+    'inspector' ||
+    'supervisor' => _fullName.hasMatch(v) || v.contains('@'),
     'card' || 'badge' => v.length >= 4 && v.contains(RegExp(r'\d')),
     _ when name.endsWith('_card') => v.length >= 4 && v.contains(RegExp(r'\d')),
     _ => true,
   };
+
+  static final _fullName = RegExp(
+    r'^[A-Z][a-z\u00c0-\u024f\u2019]+(?: (?:binti|bin|van|de|al|[A-Z]\.|[A-Z][a-z\u00c0-\u024f\u2019]*)){1,5}$'
+    r'|^[\u4e00-\u9fff]{2,4}$',
+  );
 
   static final _fewDigits = RegExp(r'^\d{1,3}$');
 
@@ -559,6 +612,11 @@ class Redactor {
     r'licen[sc]e_?plate|plate|vin|iban|card_?number|nama|telefon|emel|'
     r'date_of_birth|birth|geburtsdatum|tarikh_lahir|my_?kad|ic_?(no|number)|'
     r'no_?(ic|kp)|number_?plate|plate_?(no|number)|reg_?(no|number)|'
+    r'(vehicle|car|truck|lorry|van)_?(no|number|reg|plate|registration)|'
+    r'(no|nombor)_?(plat|kenderaan|kereta|lori|pendaftaran)|plat|'
+    r'pemandu|pengguna|pekerja|pelawat|pelanggan|pesakit|juruteknik|penyelia|'
+    r'operator|technician|engineer|inspector|supervisor|signed_?by|'
+    r'司机|驾驶员|操作员|员工|访客|技术员|'
     r'registration|rfid|badge|badge_?(no|id|number)|card_?(no|id|uid)|pan|'
     r'姓名|手机|手机号|电话|邮箱|用户|用户名|身份证|身份证号|车牌|车牌号)$'
     r'|(^|_)(user|owner|driver|patient|customer|person|employee|staff|member|'
@@ -904,6 +962,15 @@ class Redactor {
   );
 
   /// `my name is john tan`: typed in a hurry, but still a name.
+  static final _roleSaid = RegExp(
+    r'\b((?:[Dd]river|[Oo]perator|[Tt]echnician|[Ee]ngineer|[Ii]nspector|[Ss]upervisor|'
+    r'[Vv]isitor|[Pp]atient|[Pp]emandu|[Pp]elawat|[Jj]uruteknik|[Pp]enyelia|[Ee]ncik|[Pp]uan|Mr\.?|Mrs\.?|Ms\.?)[ :]{1,2})'
+    r'([A-Z][a-z]{1,20}(?: (?:binti|bin|[A-Z][a-z]{0,20})){1,4})',
+  );
+  static final _machineWord = RegExp(
+    r'\b(?:Board|Panel|Fault|Error|Mode|Station|Interface|Alarm|Status|Door|Stop|Start|Ready|Unit|Module|Input|Output|Side|Room|Call|Button|Warning|Temperature|Failure|Overheat|Request|Control|Access|Update|Version|On|Off|Not|Is|Has|Was)\b',
+  );
+
   static final _myName = RegExp(
     r'((?:my name is|nama saya(?: ialah)?) )([a-z\u00c0-\u024f]{2,30}(?: [a-z\u00c0-\u024f]{2,30})?)(?![\w\]])',
   );
@@ -1004,6 +1071,14 @@ class Redactor {
   String _text(String s, {bool name = false}) {
     if (s.isEmpty) return s;
     var out = _applyWords(s);
+    if (_peoplePattern case final p? when out.contains(p)) {
+      out = out.replaceAllMapped(
+        p,
+        // The same number however it is written.
+        (m) =>
+            _mark(Sensitive.personal, m[0]!.replaceAll(RegExp('[._-]'), ' ')),
+      );
+    }
     // Shorter than anything the patterns can find.
     if (out.length < 5) return out;
     if (_packedJson(out) case final packed?) return packed;
@@ -1080,6 +1155,12 @@ class Redactor {
       );
     }
     if (prose && _on(Sensitive.personal)) {
+      out = out.replaceAllMapped(
+        _roleSaid,
+        (m) => _machineWord.hasMatch(m[2]!)
+            ? m[0]!
+            : '${m[1]}${_mark(Sensitive.personal, m[2]!)}',
+      );
       out = out.replaceAllMapped(
         _myName,
         (m) => '${m[1]}${_mark(Sensitive.personal, m[2]!)}',

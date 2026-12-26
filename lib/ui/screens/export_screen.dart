@@ -458,6 +458,10 @@ class _SampleRow extends StatelessWidget {
                 maxLines: 4,
                 overflow: TextOverflow.ellipsis,
               ),
+            if (sample.similar > 0) ...[
+              const SizedBox(height: 2),
+              Text(l10n.similarMessages(sample.similar), style: before),
+            ],
           ],
         ),
       ),

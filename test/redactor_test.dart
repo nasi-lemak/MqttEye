@@ -253,6 +253,20 @@ void main() {
         ['WXY', 'VAB', 'QAA'],
       ),
       'a name in small letters': ('hi, my name is john tan', ['john', 'tan']),
+      'people and vehicles in Malay and by role': (
+        {
+          'pemandu': 'Tan Wei Ming',
+          'no_plat': 'WXY1234',
+          'vehicle_no': 'VAB88',
+          'operator': 'Siti Aminah',
+          '司机': '王小明',
+        },
+        ['Tan', 'WXY1234', 'VAB88', 'Siti', '王小明'],
+      ),
+      'a role and a name': (
+        'Driver Tan Wei Ming at gate 2, operator: Siti Aminah',
+        ['Wei', 'Siti'],
+      ),
       'number plates': (
         'gate opened for car WXY 1234, vehicle number: VAB 77, 车牌 京A12345, '
             'visitor 粤B·D8888',
@@ -307,6 +321,8 @@ void main() {
       '{"valve.local":true,"temp.internal":40,"mode":"stopped.it restarted"}',
       'Motor stopped.It restarted',
       '加热回路1号 输送管道3号 签名验证失败',
+      'Operator Panel Fault 3, Driver Board Overheat, Operator Mode Auto',
+      '{"operator":"auto","engineer":"on site"}',
       '3 Servo Drive fault, Sent Via Modbus 3, Checked by Watchdog',
       'truck CO2 412 ppm, plate T1 85 C, car PM 10',
       'press Street View, 5 Road closures, 2 pumps in Hall',
@@ -321,6 +337,18 @@ void main() {
       );
       expect(utf8.decode(r.message.payload), p);
     }
+  });
+
+  test('someone named once is recognised in other messages', () {
+    final r = Redactor(const RedactionOptions());
+    final named = msg({'driver': 'Tan Wei Ming'});
+    final text = msg('please ask Tan Wei Ming', topic: 'badge/tan.wei.ming');
+    expect(r.mayName(named), isTrue);
+    r.redact(named);
+    final out = r.redact(text).message;
+    expect(utf8.decode(out.payload), 'please ask [personal-1]');
+    expect(out.topic, 'badge/[personal-1]');
+    expect(r.topic('gate/tan_wei_ming/state'), 'gate/[personal-1]/state');
   });
 
   test('a topic says what its plain value is', () {

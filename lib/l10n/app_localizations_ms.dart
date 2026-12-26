@@ -708,6 +708,77 @@ class AppLocalizationsMs extends AppLocalizations {
   String get moreContrastHint => 'Melukis garisan di sekeliling medan input';
 
   @override
+  String troubleTopics(num n) {
+    return '$n topik perlu diperhatikan';
+  }
+
+  @override
+  String troubleSilent(Object time, Object name) {
+    return 'Senyap selama $time, biasanya setiap $name';
+  }
+
+  @override
+  String troubleBrokenJson(Object time) {
+    return 'JSON rosak sejak $time';
+  }
+
+  @override
+  String troubleCheck(Object name, Object time) {
+    return '$name, sejak $time';
+  }
+
+  @override
+  String get brokenJson => 'JSON rosak';
+
+  @override
+  String quietWatching(num n) {
+    return '$n topik lebih lewat daripada biasa, masih diperhatikan';
+  }
+
+  @override
+  String get historyAll => 'Semua mesej';
+
+  @override
+  String get historyChanges => 'Perubahan sahaja';
+
+  @override
+  String historyChangesOf(Object name) {
+    return 'Perubahan $name';
+  }
+
+  @override
+  String historyShown(Object shown, Object count) {
+    return '$shown daripada $count';
+  }
+
+  @override
+  String get historyNoChange =>
+      'Tiada perubahan dalam mesej yang ada dalam ingatan';
+
+  @override
+  String get chartOlderGone =>
+      'Nilai lebih lama tiada lagi dalam ingatan. Tetapan menentukan bilangan yang disimpan.';
+
+  @override
+  String compareShorter(Object time) {
+    return 'Mesej dalam ingatan bermula pada $time.';
+  }
+
+  @override
+  String get seeWhatComesBack => 'Lihat apa yang kembali';
+
+  @override
+  String get topicsOnly => 'topik sahaja';
+
+  @override
+  String similarMessages(num n) {
+    return '$n lagi yang serupa';
+  }
+
+  @override
+  String get show => 'Lihat';
+
+  @override
   String get theDeviceKeyIsNotValid => 'Kunci peranti bukan Base64 yang sah';
 
   @override
@@ -4036,9 +4107,6 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get retainedOnly => 'retained sahaja';
-
-  @override
-  String get searchingPayloads => 'mencari payload';
 
   @override
   String get textOrWildcardEGHome => 'Teks atau aksara bebas, cth. home/#';

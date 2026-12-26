@@ -63,7 +63,7 @@ class AppSettings extends ChangeNotifier {
     _compact = _prefs.getBool('compact') ?? false;
     _contrast = _prefs.getBool('contrast') ?? false;
     _language = _prefs.getString('language') ?? '';
-    _historyPerTopic = _prefs.getInt('historyPerTopic') ?? 200;
+    _historyPerTopic = _prefs.getInt('historyPerTopic') ?? 1000;
     _streamLimit = _prefs.getInt('streamLimit') ?? 5000;
     _highlightUpdates = _prefs.getBool('highlightUpdates') ?? true;
     _showDates = _prefs.getBool('showDates') ?? true;

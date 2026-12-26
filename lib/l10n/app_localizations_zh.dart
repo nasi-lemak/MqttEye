@@ -675,6 +675,75 @@ class AppLocalizationsZh extends AppLocalizations {
   String get moreContrastHint => '为输入框加上边框';
 
   @override
+  String troubleTopics(num n) {
+    return '$n 个主题需要留意';
+  }
+
+  @override
+  String troubleSilent(Object time, Object name) {
+    return '已有 $time 没有消息，平时每 $name 一次';
+  }
+
+  @override
+  String troubleBrokenJson(Object time) {
+    return '自 $time 起 JSON 不完整或有误';
+  }
+
+  @override
+  String troubleCheck(Object name, Object time) {
+    return '$name（自 $time 起）';
+  }
+
+  @override
+  String get brokenJson => 'JSON 不完整或有误';
+
+  @override
+  String quietWatching(num n) {
+    return '$n 个主题比平时晚，仍在观察';
+  }
+
+  @override
+  String get historyAll => '所有消息';
+
+  @override
+  String get historyChanges => '仅显示变化';
+
+  @override
+  String historyChangesOf(Object name) {
+    return '$name 的变化';
+  }
+
+  @override
+  String historyShown(Object shown, Object count) {
+    return '$shown/$count';
+  }
+
+  @override
+  String get historyNoChange => '内存中的消息没有变化';
+
+  @override
+  String get chartOlderGone => '更早的数值已不在内存中。保留数量可在设置中调整。';
+
+  @override
+  String compareShorter(Object time) {
+    return '内存中的消息从 $time 开始。';
+  }
+
+  @override
+  String get seeWhatComesBack => '查看返回的消息';
+
+  @override
+  String get topicsOnly => '仅搜索主题';
+
+  @override
+  String similarMessages(num n) {
+    return '另有 $n 条类似消息';
+  }
+
+  @override
+  String get show => '查看';
+
+  @override
   String get theDeviceKeyIsNotValid => '设备密钥不是有效的 Base64';
 
   @override
@@ -3895,9 +3964,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get retainedOnly => '仅保留消息';
-
-  @override
-  String get searchingPayloads => '搜索载荷';
 
   @override
   String get textOrWildcardEGHome => '文本或通配符，例如 home/#';

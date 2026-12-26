@@ -9,6 +9,7 @@ import '../../core/quiet_topics.dart';
 import '../../core/sparkplug.dart';
 import '../../core/topic_table.dart';
 import '../../core/topic_tree.dart';
+import '../../core/trouble.dart';
 import '../../models/mqtt_message.dart';
 import '../../services/app_settings.dart';
 import '../../services/broker_session.dart';
@@ -16,6 +17,7 @@ import '../../services/exporter.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/payload_line.dart';
+import '../widgets/trouble_view.dart';
 import 'export_screen.dart';
 import 'publish_tab.dart';
 import 'session_screen.dart';
@@ -58,10 +60,11 @@ class _TopicTreeTabState extends State<TopicTreeTab> {
     // Ages keep counting when nothing arrives.
     _clock = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted || !TickerMode.valuesOf(context).enabled) return;
-      if (_rows.length == 1 &&
+      if (session.view.pausedAt == null) session.lookForTrouble();
+      if (_rows.isNotEmpty &&
           _query.isEmpty &&
           session.view.pausedAt == null &&
-          session.tree.openOnly(_rows.single, DateTime.now())) {
+          session.tree.openFirstLook(_rows, DateTime.now())) {
         _recompute = true;
       }
       setState(() {});
@@ -204,6 +207,7 @@ class _TopicTreeTabState extends State<TopicTreeTab> {
                       ),
                     ),
             ),
+            TroubleStrip(session: session),
           ],
         );
         if (!wide) return list;
@@ -284,7 +288,8 @@ class _TopicTreeTabState extends State<TopicTreeTab> {
                   onChanged: _setQuery,
                 ),
               ),
-              if (low) ...[
+              // Beside a topic there is only room for the search.
+              if (low && !isWide(context)) ...[
                 const SizedBox(width: 12),
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 260),
@@ -670,7 +675,24 @@ class _TopicRowState extends State<_TopicRow>
         ? n.hasValue
               ? Text(l10n.noLongerInMemory, style: small)
               : null
-        : PayloadLine(last, size: 12.5, muted: muted);
+        : switch (paused == null ? n.trouble : null) {
+            Trouble(:final kind) when kind != TroubleKind.silent => Row(
+              children: [
+                Icon(
+                  Icons.error_outline,
+                  size: 14,
+                  color: context.colors.danger,
+                  semanticLabel: describeTrouble(n.trouble!),
+                ),
+                const SizedBox(width: 4),
+                Expanded(child: PayloadLine(last, size: 12.5, muted: muted)),
+              ],
+            ),
+            _ => PayloadLine(last, size: 12.5, muted: muted),
+          };
+    final hiddenTrouble = expanded
+        ? 0
+        : n.subtreeTrouble - (n.trouble == null ? 0 : 1);
     final pinned = widget.session.isPinned(n.path);
     final name = Row(
       mainAxisSize: MainAxisSize.min,
@@ -769,6 +791,31 @@ class _TopicRowState extends State<_TopicRow>
                   message: last,
                   at: paused,
                 ),
+              if (hiddenTrouble > 0) ...[
+                const SizedBox(width: 6),
+                Semantics(
+                  label: l10n.troubleTopics(hiddenTrouble),
+                  excludeSemantics: true,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.warning_amber_rounded,
+                        size: 15,
+                        color: context.colors.warning,
+                      ),
+                      const SizedBox(width: 2),
+                      Text(
+                        '$hiddenTrouble',
+                        style: small?.copyWith(
+                          color: context.colors.warning,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               if (n.hasChildren)
                 Padding(
                   padding: const EdgeInsets.only(left: 6),

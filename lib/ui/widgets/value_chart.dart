@@ -131,17 +131,37 @@ class MultiChart extends StatelessWidget {
     ];
   }
 
+  /// Reduces each piece between gaps by itself: afterwards, a gap could not
+  /// be told from the distance between two points that are left.
+  static List<ChartPoint?> thinned(List<ChartPoint?> points) {
+    if (points.length <= maxDrawnPoints) return points;
+    final out = <ChartPoint?>[];
+    var piece = <ChartPoint>[];
+    void close() {
+      if (piece.isEmpty) return;
+      final share = maxDrawnPoints * piece.length ~/ points.length;
+      out.addAll(downsample(piece, max(4, share)));
+      piece = [];
+    }
+
+    for (final p in points) {
+      if (p == null) {
+        close();
+        out.add(null);
+      } else {
+        piece.add(p);
+      }
+    }
+    close();
+    return out;
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final active = [
       for (final s in series)
-        if (s.points.isNotEmpty)
-          ChartSeries(
-            label: s.label,
-            color: s.color,
-            points: downsample(s.points),
-          ),
+        if (s.points.isNotEmpty) s,
     ];
     if (active.isEmpty) return const SizedBox.shrink();
 
@@ -169,7 +189,7 @@ class MultiChart extends StatelessWidget {
     final drawn = <List<ChartPoint?>>[];
     for (var i = 0; i < active.length; i++) {
       final s = active[i];
-      final pts = stepped ? s.points.cast<ChartPoint?>() : withGaps(s.points);
+      final pts = thinned(stepped ? s.points : withGaps(s.points));
       drawn.add(pts);
       // Points between two gaps have no line to show them.
       final alone = {
@@ -265,12 +285,16 @@ class MultiChart extends StatelessWidget {
                   reservedSize: 24,
                   interval: maxX / 3,
                   getTitlesWidget: (v, meta) {
-                    if (v == meta.max && v != 0) return const SizedBox.shrink();
                     final t = DateTime.fromMillisecondsSinceEpoch(
                       (t0 + v * 1000).round(),
                     );
                     return SideTitleWidget(
                       meta: meta,
+                      // The last one would stick out of the screen.
+                      fitInside: SideTitleFitInsideData.fromTitleMeta(
+                        meta,
+                        distanceFromEdge: 0,
+                      ),
                       child: Text(
                         maxX > 20 * 3600
                             ? '${t.day}.${t.month}. ${Fmt.time(t, millis: false).substring(0, 5)}'
@@ -296,12 +320,17 @@ class MultiChart extends StatelessWidget {
                         drawn[s.barIndex][s.spotIndex]!.time,
                       );
                       return LineTooltipItem(
-                        '${ser.label.isEmpty ? '' : '${ser.label}: '}${Fmt.number(real)}\n',
-                        TextStyle(
-                          color: ser.color,
-                          fontWeight: FontWeight.w700,
-                        ),
+                        ser.label.isEmpty ? '' : '● ',
+                        TextStyle(color: ser.color),
                         children: [
+                          TextSpan(
+                            text:
+                                '${ser.label.isEmpty ? '' : '${ser.label}: '}${Fmt.number(real)}\n',
+                            style: TextStyle(
+                              color: theme.colorScheme.onInverseSurface,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                           if (s == spots.last)
                             TextSpan(
                               text: time,

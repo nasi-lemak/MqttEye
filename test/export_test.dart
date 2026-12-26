@@ -76,6 +76,39 @@ void main() {
     expect(e.changed, 3);
   });
 
+  test('a name learned late is hidden early as well', () async {
+    final e = await Exporter.prepare(
+      ExportSource.messages([
+        msg('door/7', 'please ask Tan Wei Ming'),
+        msg('badge/tan.wei.ming', '1'),
+        msg('lorry/2', '{"driver":"Tan Wei Ming"}'),
+      ], name: 'x'),
+      format: ExportFormat.json,
+      options: const RedactionOptions(),
+      directory: dir,
+    );
+    final text = File(e.path).readAsStringSync().toLowerCase();
+    expect(text, isNot(contains('wei')));
+    expect('[personal-1]'.allMatches(text), hasLength(3));
+  });
+
+  test('the preview shows each kind of message once', () async {
+    final e = await Exporter.prepare(
+      ExportSource.messages([
+        for (var i = 1; i <= 50; i++)
+          msg('gw/wifi', '{"psk":"x$i","rssi":-$i}'),
+        msg('cam/x', '{"password":"abc"}'),
+      ], name: 'x'),
+      format: ExportFormat.json,
+      options: const RedactionOptions(),
+      directory: dir,
+    );
+    expect(
+      [for (final s in e.changedSamples) (s.topic, s.similar)],
+      [('gw/wifi', 49), ('cam/x', 0)],
+    );
+  });
+
   test('a branch keeps its shape', () async {
     final e = await Exporter.prepare(
       ExportSource.branch([

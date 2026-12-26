@@ -89,6 +89,12 @@ class DecodedPayload {
   bool get isBinary => kind == PayloadKind.binary;
   bool get isJson => kind == PayloadKind.json;
   bool get isEmpty => kind == PayloadKind.empty;
+
+  static final _jsonStart = RegExp(r'^\s*(\{\s*["}]|\[\s*[\[{"])');
+
+  /// Starts like JSON but can't be read as such, e.g. because it was cut off.
+  bool get isBrokenJson =>
+      kind == PayloadKind.text && _jsonStart.hasMatch(text ?? '');
 }
 
 class PayloadCodec {

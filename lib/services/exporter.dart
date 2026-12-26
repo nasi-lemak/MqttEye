@@ -68,7 +68,7 @@ class ExportSource {
 
 /// One line of the preview.
 class ExportSample {
-  const ExportSample({
+  ExportSample({
     required this.topic,
     required this.payload,
     this.topicBefore,
@@ -84,6 +84,9 @@ class ExportSample {
   final String? topicBefore;
   final String? payloadBefore;
   final Set<Sensitive> kinds;
+
+  /// Messages on the same topic that differ only in their numbers.
+  int similar = 0;
 }
 
 /// A finished file and what is in it.
@@ -123,6 +126,7 @@ class Exporter {
 
   static const maxSamples = 200;
   static const _previewLength = 4000;
+  static final _digits = RegExp(r'\d+(?:\.\d+)?');
 
   static String toJson(Iterable<MqttMessageRecord> messages) =>
       const JsonEncoder.withIndent('  ')
@@ -185,6 +189,10 @@ class Exporter {
   ) async {
     final redactor = Redactor(options ?? const RedactionOptions());
     final redact = options != null;
+    // Whom any message names must be hidden in all of them.
+    await for (final m in source.read()) {
+      if (redactor.mayName(m)) redactor.redact(m);
+    }
 
     var name = source.name;
     if (redact) {
@@ -228,7 +236,7 @@ class Exporter {
 
     var count = 0, changed = 0;
     final found = <Sensitive, int>{};
-    final changedSamples = <ExportSample>[];
+    final changedSamples = <String, ExportSample>{};
     final others = <String, ExportSample>{};
     final branch = <MqttMessageRecord>[];
     await for (final m in source.read()) {
@@ -237,8 +245,13 @@ class Exporter {
       r.hidden.forEach((k, n) => found[k] = (found[k] ?? 0) + n);
       if (r.changed) {
         changed++;
-        if (changedSamples.length < maxSamples) {
-          changedSamples.add(_sample(w, m, r.hidden.keys.toSet()));
+        final text = r.message.decoded.text ?? '';
+        final shape =
+            '${w.topic}|${(text.length > 1000 ? text.substring(0, 1000) : text).replaceAll(_digits, '0')}';
+        if (changedSamples[shape] case final same?) {
+          same.similar++;
+        } else if (changedSamples.length < maxSamples) {
+          changedSamples[shape] = _sample(w, m, r.hidden.keys.toSet());
         }
       } else if (others.length < maxSamples || others.containsKey(w.topic)) {
         others[w.topic] = _sample(w, m, const {});
@@ -287,7 +300,7 @@ class Exporter {
       messages: count,
       changed: changed,
       found: found,
-      changedSamples: changedSamples,
+      changedSamples: changedSamples.values.toList(),
       otherSamples: others.values.toList(),
     );
   }

@@ -14,6 +14,8 @@ import '../core/session_stats.dart';
 import '../core/sparkplug.dart';
 import '../core/topic_matcher.dart';
 import '../core/topic_tree.dart';
+import '../core/trouble.dart';
+import '../core/quiet_topics.dart';
 import '../models/connection_profile.dart';
 import '../models/alert_rule.dart';
 import '../models/custom_decoder.dart';
@@ -1372,6 +1374,58 @@ class BrokerSession extends ChangeNotifier {
       const Duration(seconds: 5),
       (_) => _checkSilence(),
     );
+  }
+
+  final _troubleScan = TroubleScan();
+
+  /// Looks for topics that need attention; called about once a second while
+  /// the workspace is on the screen.
+  void lookForTrouble() {
+    // Without a connection nothing can be learned.
+    if (isReplay || !isConnected) return;
+    if (_troubleScan.step(tree, _troubleOf)) notifyListeners();
+  }
+
+  Trouble? _troubleOf(TopicNode n) {
+    final last = n.last;
+    if (last == null || last.outgoing || n.path.startsWith(r'$')) return null;
+    final before = n.trouble;
+    // Silent until it speaks again, also across a lost connection.
+    if (before?.kind == TroubleKind.silent && before!.since == last.timestamp) {
+      return before;
+    }
+    if (!last.restored && !last.retain) {
+      if (QuietTopics.rhythm(n) case final r?
+          when observedSilence(n.path, last.timestamp) > r.limit) {
+        return Trouble(TroubleKind.silent, last.timestamp, usual: r.usual);
+      }
+    }
+    // A device often sends good and bad messages in turn: the latest few
+    // count, so that the mark doesn't blink.
+    DateTime since(TroubleKind k, MqttMessageRecord m) =>
+        before?.kind == k ? before!.since : m.timestamp;
+    final all = n.history.length;
+    for (var i = all - 1; i >= 0 && i >= all - 10; i--) {
+      final m = n.history.elementAt(i);
+      if (m.outgoing) continue;
+      for (final c in checks) {
+        if (!c.appliesTo(m)) continue;
+        final problems = c.problems(m);
+        if (problems.isEmpty) continue;
+        return Trouble(
+          TroubleKind.check,
+          since(TroubleKind.check, m),
+          detail: '${c.displayName}: ${problems.join(' · ')}',
+        );
+      }
+      if (m.isBrokenJson) {
+        return Trouble(
+          TroubleKind.brokenJson,
+          since(TroubleKind.brokenJson, m),
+        );
+      }
+    }
+    return null;
   }
 
   void _checkSilence() {

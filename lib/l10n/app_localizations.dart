@@ -1270,6 +1270,108 @@ abstract class AppLocalizations {
   /// **'Draws a line around input fields'**
   String get moreContrastHint;
 
+  /// No description provided for @troubleTopics.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 topic needs attention} other{{n} topics need attention}}'**
+  String troubleTopics(num n);
+
+  /// No description provided for @troubleSilent.
+  ///
+  /// In en, this message translates to:
+  /// **'Silent for {time}, usually every {name}'**
+  String troubleSilent(Object time, Object name);
+
+  /// No description provided for @troubleBrokenJson.
+  ///
+  /// In en, this message translates to:
+  /// **'Broken JSON since {time}'**
+  String troubleBrokenJson(Object time);
+
+  /// No description provided for @troubleCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'{name}, since {time}'**
+  String troubleCheck(Object name, Object time);
+
+  /// No description provided for @brokenJson.
+  ///
+  /// In en, this message translates to:
+  /// **'Broken JSON'**
+  String get brokenJson;
+
+  /// No description provided for @quietWatching.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 topic is later than usual, still watching} other{{n} topics are later than usual, still watching}}'**
+  String quietWatching(num n);
+
+  /// No description provided for @historyAll.
+  ///
+  /// In en, this message translates to:
+  /// **'All messages'**
+  String get historyAll;
+
+  /// No description provided for @historyChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Only changes'**
+  String get historyChanges;
+
+  /// No description provided for @historyChangesOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Changes of {name}'**
+  String historyChangesOf(Object name);
+
+  /// No description provided for @historyShown.
+  ///
+  /// In en, this message translates to:
+  /// **'{shown} of {count}'**
+  String historyShown(Object shown, Object count);
+
+  /// No description provided for @historyNoChange.
+  ///
+  /// In en, this message translates to:
+  /// **'No change in the messages in memory'**
+  String get historyNoChange;
+
+  /// No description provided for @chartOlderGone.
+  ///
+  /// In en, this message translates to:
+  /// **'Older values are no longer in memory. Settings says how many are kept.'**
+  String get chartOlderGone;
+
+  /// No description provided for @compareShorter.
+  ///
+  /// In en, this message translates to:
+  /// **'The messages in memory begin at {time}.'**
+  String compareShorter(Object time);
+
+  /// No description provided for @seeWhatComesBack.
+  ///
+  /// In en, this message translates to:
+  /// **'See what comes back'**
+  String get seeWhatComesBack;
+
+  /// No description provided for @topicsOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'topics only'**
+  String get topicsOnly;
+
+  /// No description provided for @similarMessages.
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, =1{1 more like this} other{{n} more like this}}'**
+  String similarMessages(num n);
+
+  /// No description provided for @show.
+  ///
+  /// In en, this message translates to:
+  /// **'Show'**
+  String get show;
+
   /// No description provided for @theDeviceKeyIsNotValid.
   ///
   /// In en, this message translates to:
@@ -6703,12 +6805,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'retained only'**
   String get retainedOnly;
-
-  /// No description provided for @searchingPayloads.
-  ///
-  /// In en, this message translates to:
-  /// **'searching payloads'**
-  String get searchingPayloads;
 
   /// No description provided for @textOrWildcardEGHome.
   ///

@@ -140,7 +140,11 @@ class _QuietTopicsScreenState extends State<QuietTopicsScreen> {
                 SizedBox(
                   height: 320,
                   child: EmptyState(
-                    icon: Icons.check_circle_outline,
+                    icon:
+                        _filter == _QuietFilter.overdue &&
+                            all.any((q) => q.isLate)
+                        ? Icons.hourglass_empty
+                        : Icons.check_circle_outline,
                     title: all.isEmpty
                         ? l10n.noTopicsYet
                         : _filter == _QuietFilter.overdue
@@ -150,7 +154,10 @@ class _QuietTopicsScreenState extends State<QuietTopicsScreen> {
                         _filter == _QuietFilter.overdue &&
                             all.isNotEmpty &&
                             session.isConnected
-                        ? l10n.everyTopicWithARegularRhythm
+                        ? switch (all.where((q) => q.isLate).length) {
+                            0 => l10n.everyTopicWithARegularRhythm,
+                            final n => l10n.quietWatching(n),
+                          }
                         : null,
                   ),
                 )

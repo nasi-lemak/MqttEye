@@ -757,6 +757,94 @@ class AppLocalizationsEn extends AppLocalizations {
   String get moreContrastHint => 'Draws a line around input fields';
 
   @override
+  String troubleTopics(num n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n topics need attention',
+      one: '1 topic needs attention',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String troubleSilent(Object time, Object name) {
+    return 'Silent for $time, usually every $name';
+  }
+
+  @override
+  String troubleBrokenJson(Object time) {
+    return 'Broken JSON since $time';
+  }
+
+  @override
+  String troubleCheck(Object name, Object time) {
+    return '$name, since $time';
+  }
+
+  @override
+  String get brokenJson => 'Broken JSON';
+
+  @override
+  String quietWatching(num n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n topics are later than usual, still watching',
+      one: '1 topic is later than usual, still watching',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get historyAll => 'All messages';
+
+  @override
+  String get historyChanges => 'Only changes';
+
+  @override
+  String historyChangesOf(Object name) {
+    return 'Changes of $name';
+  }
+
+  @override
+  String historyShown(Object shown, Object count) {
+    return '$shown of $count';
+  }
+
+  @override
+  String get historyNoChange => 'No change in the messages in memory';
+
+  @override
+  String get chartOlderGone =>
+      'Older values are no longer in memory. Settings says how many are kept.';
+
+  @override
+  String compareShorter(Object time) {
+    return 'The messages in memory begin at $time.';
+  }
+
+  @override
+  String get seeWhatComesBack => 'See what comes back';
+
+  @override
+  String get topicsOnly => 'topics only';
+
+  @override
+  String similarMessages(num n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n more like this',
+      one: '1 more like this',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get show => 'Show';
+
+  @override
   String get theDeviceKeyIsNotValid => 'The device key is not valid Base64';
 
   @override
@@ -4264,9 +4352,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get retainedOnly => 'retained only';
-
-  @override
-  String get searchingPayloads => 'searching payloads';
 
   @override
   String get textOrWildcardEGHome => 'Text or wildcard, e.g. home/#';

@@ -109,13 +109,6 @@ class _SessionScreenState extends State<SessionScreen> {
   @override
   Widget build(BuildContext context) {
     final view = session.view;
-    final tabs = [
-      TopicTreeTab(session: session),
-      StreamTab(session: session),
-      PublishTab(session: session),
-      DashboardTab(session: session),
-      ToolsTab(session: session),
-    ];
     final size = MediaQuery.sizeOf(context);
     // Phones on their side have no height to spare for a bar at the bottom.
     final wide = isWide(context) || size.height < 480 && size.width > 560;
@@ -123,6 +116,45 @@ class _SessionScreenState extends State<SessionScreen> {
         !session.isReplay &&
         (view.tab == WorkspaceTab.topics || view.tab == WorkspaceTab.stream);
 
+    final onPublish =
+        view.tab == WorkspaceTab.publish &&
+        !session.isReplay &&
+        !session.readOnly;
+    final strips = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // What comes and goes by itself is on top, so that the
+        // buttons below it stay where they are.
+        ListenableBuilder(
+          listenable: session,
+          builder: (context, _) => _ConnectionStrip(session: session),
+        ),
+        if (canPause && view.pausedAt != null)
+          StatusStrip(
+            icon: Icons.pause,
+            color: Theme.of(context).colorScheme.primary,
+            text: l10n.pausedAtStillReceiving(
+              Fmt.time(view.pausedAt!, millis: false),
+            ),
+            action: TextButton(
+              onPressed: view.resume,
+              child: Text(l10n.resume),
+            ),
+          ),
+        if (!session.isReplay) ...[
+          UnlockedBar(session: session),
+          AutomationBar(session: session),
+          _RecordingStrip(session: session),
+        ],
+      ],
+    );
+    final tabs = [
+      TopicTreeTab(session: session),
+      StreamTab(session: session),
+      PublishTab(session: session, strips: onPublish ? strips : null),
+      DashboardTab(session: session),
+      ToolsTab(session: session),
+    ];
     final Widget content = IndexedStack(
       index: view.tab,
       children: [
@@ -201,38 +233,7 @@ class _SessionScreenState extends State<SessionScreen> {
         bottomNavigationBar: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            SafeArea(
-              top: false,
-              bottom: wide,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  // What comes and goes by itself is on top, so that the
-                  // buttons below it stay where they are.
-                  ListenableBuilder(
-                    listenable: session,
-                    builder: (context, _) => _ConnectionStrip(session: session),
-                  ),
-                  if (canPause && view.pausedAt != null)
-                    StatusStrip(
-                      icon: Icons.pause,
-                      color: Theme.of(context).colorScheme.primary,
-                      text: l10n.pausedAtStillReceiving(
-                        Fmt.time(view.pausedAt!, millis: false),
-                      ),
-                      action: TextButton(
-                        onPressed: view.resume,
-                        child: Text(l10n.resume),
-                      ),
-                    ),
-                  if (!session.isReplay) ...[
-                    UnlockedBar(session: session),
-                    AutomationBar(session: session),
-                    _RecordingStrip(session: session),
-                  ],
-                ],
-              ),
-            ),
+            if (!onPublish) SafeArea(top: false, bottom: wide, child: strips),
             if (!wide)
               MediaQuery.withClampedTextScaling(
                 // Five labels share the width; larger text would wrap inside

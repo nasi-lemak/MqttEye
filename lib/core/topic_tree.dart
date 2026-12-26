@@ -2,6 +2,7 @@ import 'dart:collection';
 import 'dart:math';
 
 import '../models/mqtt_message.dart';
+import 'trouble.dart';
 import '../l10n/l10n.dart';
 
 /// Order of sibling nodes in [TopicTree.visibleNodes].
@@ -53,6 +54,13 @@ class TopicNode {
 
   /// Number of topics (nodes with a value) in this subtree, including self.
   int subtreeTopicCount = 0;
+
+  /// What is wrong with this topic; set by [TopicTree.setTrouble].
+  Trouble? get trouble => _trouble;
+  Trouble? _trouble;
+
+  /// Number of topics with trouble in this subtree, including self.
+  int subtreeTrouble = 0;
 
   /// Last time any message arrived in this subtree.
   DateTime? subtreeUpdatedAt;
@@ -310,12 +318,31 @@ class TopicTree {
     return node;
   }
 
+  /// Topics that need attention.
+  Iterable<TopicNode> get troubled => _troubled;
+  final _troubled = <TopicNode>{};
+
+  /// True when that changed what there is to see.
+  bool setTrouble(TopicNode node, Trouble? t) {
+    final before = node._trouble;
+    node._trouble = t;
+    if ((before == null) != (t == null)) {
+      for (TopicNode? n = node; n != null; n = n.parent) {
+        n.subtreeTrouble += t == null ? -1 : 1;
+      }
+      t == null ? _troubled.remove(node) : _troubled.add(node);
+      return true;
+    }
+    return before?.kind != t?.kind || before?.detail != t?.detail;
+  }
+
   /// Removes the value stored on [topic] (e.g. after its retained message was
   /// cleared) and prunes empty ancestors.
   void remove(String topic, [DateTime? at]) {
     at ??= DateTime.now();
     final node = _index[topic];
     if (node == null || !node.hasValue) return;
+    setTrouble(node, null);
     if (node.knownRetained) _retained--;
     node._knownRetained = false;
     node.history.clear();
@@ -428,6 +455,8 @@ class TopicTree {
     root.children.clear();
     root.subtreeMessageCount = 0;
     root.subtreeTopicCount = 0;
+    root.subtreeTrouble = 0;
+    _troubled.clear();
     root.subtreeUpdatedAt = null;
     _index.clear();
     _retained = 0;
@@ -532,18 +561,32 @@ class TopicTree {
     _structureVersion++;
   }
 
-  /// Opens [row] when it is all there is to see, so the first look at a broker
-  /// is not a single closed line. Never against the user, and only once the
-  /// first burst of stored messages is in: others may follow it.
-  bool openOnly(TreeRow row, DateTime now) {
-    final n = row.node;
-    final seen = n.firstSeen;
-    if (n._expanded != null || !n.hasChildren) return false;
-    if (seen != null && now.difference(seen) < const Duration(seconds: 1)) {
-      return false;
+  /// A tree with at most this many topics is shown open.
+  static const smallTree = 25;
+
+  /// Makes the first look at a broker more than a few closed lines: opens a
+  /// small tree, or the only row there is. Never against the user, and only
+  /// once the first burst of stored messages is in: others may follow.
+  bool openFirstLook(List<TreeRow> rows, DateTime now) {
+    bool untouched(TopicNode n) =>
+        n._expanded == null &&
+        n.hasChildren &&
+        !n.path.startsWith(r'$') &&
+        now.difference(n.firstSeen ?? now) >= const Duration(seconds: 1);
+    final system = _index[r'$SYS']?.subtreeTopicCount ?? 0;
+    var opened = false;
+    if (topicCount - system <= smallTree) {
+      for (final n in _index.values) {
+        if (!untouched(n)) continue;
+        n._expanded = true;
+        opened = true;
+      }
+    } else if (rows.length == 1 && untouched(rows.single.node)) {
+      setRowExpanded(rows.single, true);
+      return true;
     }
-    setRowExpanded(row, true);
-    return true;
+    if (opened) _structureVersion++;
+    return opened;
   }
 
   /// Opens everything above [topic]. False when there is no such topic.

@@ -176,6 +176,22 @@ class _CompareScreenState extends State<CompareScreen> {
                     ? Center(child: Text(l10n.waitingForNumericData))
                     : MultiChart(series: plotted, normalize: _normalize),
               ),
+              if (_window case final w?)
+                if (plotted.isNotEmpty)
+                  if (plotted
+                          .map((s) => s.points.first.time)
+                          .reduce((a, b) => a.isBefore(b) ? a : b)
+                      case final first
+                      when DateTime.now().difference(first) < w * 0.9)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        l10n.compareShorter(Fmt.time(first, millis: false)),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
               const SizedBox(height: 16),
               for (var i = 0; i < series.length; i++)
                 _legendRow(context, theme, series[i], i),

@@ -717,8 +717,11 @@ Future<void> renameTopic(
 /// A topic on one line. When it doesn't fit, the start is shortened: the last
 /// levels tell topics apart.
 class TopicText extends StatelessWidget {
-  const TopicText(this.topic, {super.key, this.style});
+  const TopicText(this.topic, {super.key, this.style, this.endOnly = false});
   final String topic;
+
+  /// Leaves out the first levels (`…/pump/state`) rather than the middle.
+  final bool endOnly;
   final TextStyle? style;
 
   @override
@@ -729,18 +732,33 @@ class TopicText extends StatelessWidget {
     if (cut <= 0) return text(topic);
     return LayoutBuilder(
       builder: (context, box) {
-        final painter = TextPainter(
-          text: TextSpan(
-            text: topic,
-            style: DefaultTextStyle.of(context).style.merge(style),
-          ),
-          maxLines: 1,
-          textDirection: Directionality.of(context),
-          textScaler: MediaQuery.textScalerOf(context),
-        )..layout();
-        final fits = painter.width <= box.maxWidth;
-        painter.dispose();
-        if (fits) return text(topic);
+        bool fits(String s) {
+          final painter = TextPainter(
+            text: TextSpan(
+              text: s,
+              style: DefaultTextStyle.of(context).style.merge(style),
+            ),
+            maxLines: 1,
+            textDirection: Directionality.of(context),
+            textScaler: MediaQuery.textScalerOf(context),
+          )..layout();
+          final ok = painter.width <= box.maxWidth;
+          painter.dispose();
+          return ok;
+        }
+
+        if (fits(topic)) return text(topic);
+        if (endOnly) {
+          var rest = topic;
+          do {
+            rest = rest.substring(rest.indexOf('/', 1) + 1);
+          } while (rest.contains('/') && !fits('…/$rest'));
+          return Semantics(
+            label: topic,
+            excludeSemantics: true,
+            child: text('…/$rest'),
+          );
+        }
         return Semantics(
           label: topic,
           excludeSemantics: true,

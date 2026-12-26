@@ -85,7 +85,7 @@ class SessionView extends ChangeNotifier {
   bool streamIncoming = true;
   bool streamOutgoing = true;
   bool streamRetainedOnly = false;
-  bool streamPayloads = false;
+  bool streamPayloads = true;
 
   final PublishDraft draft = PublishDraft();
 }
